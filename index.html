@@ -852,7 +852,6 @@
 
   <!-- 隱藏的攝影機來源與分析畫布 -->
   <video id="webcamVideo" autoplay playsinline muted></video>
-  <canvas id="procCanvas" width="120" height="90" style="display:none;"></canvas>
 
   <!-- 漂浮多巴胺特效文字 -->
   <div id="floatingFeedback"></div>
@@ -942,7 +941,7 @@
             </div>
           </div>
           <div class="metric-box">
-            <div class="label-xs">步幅 / 距離</div>
+            <div class="label-xs">等效步幅 / 距離</div>
             <div class="metric-val" style="color: #7bf0ff;">
               <span id="strideVal">0</span><span class="metric-unit">cm</span>
               <div style="font-size:11px; color:rgba(255,255,255,0.75); font-weight:600;" id="distHudVal">0 m</div>
@@ -955,7 +954,7 @@
             </div>
           </div>
           <div class="metric-box">
-            <div class="label-xs">功率 / 熱量</div>
+            <div class="label-xs">垂直功率 / 熱量</div>
             <div class="metric-val" style="color: var(--neon-gold);">
               <span id="powerVal">0</span><span class="metric-unit">W</span>
               <div style="font-size:11px; color:rgba(255,255,255,0.75); font-weight:600;"><span id="kcalVal">0.0</span> kcal</div>
@@ -1089,11 +1088,11 @@
           <div class="val" id="sumSpm">0 SPM</div>
         </div>
         <div class="summary-item">
-          <div class="label-xs">估算距離</div>
+          <div class="label-xs">等效距離</div>
           <div class="val" id="sumDist">0 m</div>
         </div>
         <div class="summary-item">
-          <div class="label-xs">消耗熱量</div>
+          <div class="label-xs">估算熱量</div>
           <div class="val" id="sumKcal">0 kcal</div>
         </div>
         <div class="summary-item">
@@ -1238,194 +1237,347 @@
     }
 
     // =========================================================================
-    // 2. 上半身運動生物力學視覺引擎（MediaPipe Pose 優先 + 像素光流自動備援）
+    // 2a. 踏步偵測核心（純數學、以真實時間計算，與畫面更新率無關）
+    //     肩部高度 → 低通濾波 → 波谷偵測 → 節律檢查 → 確認為踏步
+    // =========================================================================
+    class StepDetector {
+      constructor() {
+        this.sensitivity = 5.5;
+        this.onStep = null;          // (stepTime, vertCm, isBackfill)
+        this.reset();
+      }
+
+      reset() {
+        this.resetSignal();
+        this.resetRhythm();
+      }
+
+      resetSignal() {
+        this.filt = null;
+        this.lastT = 0;
+        this.dir = 0;                // 1 上升中、-1 下降中
+        this.hi = null; this.lo = null;
+        this.drop = 0;
+      }
+
+      resetRhythm() {
+        this.pending = [];           // 尚未確認的候選踏步
+        this.intervals = [];
+        this.lastStepT = 0;
+        this.locked = false;
+        this.cadence = 0;
+        this.vertCm = 0;
+      }
+
+      // 最小起伏門檻（公分）：靈敏度 1 → 2.6、5.5 → 1.7、10 → 0.8
+      get minCm() { return 2.8 - 0.2 * this.sensitivity; }
+
+      // 輸入肩部高度（公分，向上為正）與該影格時間（毫秒）
+      addSample(t, yCm, legsOk = true) {
+        if (this.filt !== null && t - this.lastT > 400) this.resetSignal();
+        if (this.filt === null) {
+          this.filt = yCm; this.lastT = t;
+          this.hi = { t, y: yCm }; this.lo = { t, y: yCm };
+          return;
+        }
+        if (t <= this.lastT) return;
+        const a = 1 - Math.exp(-(t - this.lastT) / 35);
+        this.filt += (yCm - this.filt) * a;
+        this.lastT = t;
+        const y = this.filt;
+        // 門檻隨近期起伏調高，避免一步內的小抖動被重複計算
+        const delta = Math.max(this.minCm, this.vertCm * 0.35);
+
+        if (this.dir >= 0) {
+          if (y > this.hi.y) this.hi = { t, y };
+          if (this.hi.y - y > delta) { this.dir = -1; this.lo = { t, y }; }
+        }
+        if (this.dir <= 0) {
+          if (y < this.lo.y) this.lo = { t, y };
+          if (y - this.lo.y > delta) {
+            const drop = this.hi.y - this.lo.y;
+            const wasDown = this.dir === -1;
+            this.dir = 1;
+            const valleyT = this.lo.t;
+            this.hi = { t, y };
+            // 單步起伏超過 22 公分屬於深蹲、坐下或走位，不是踏步
+            if (wasDown && drop <= 22 && legsOk) this.candidate(valleyT, drop);
+          }
+        }
+      }
+
+      // 節律檢查：連續 4 下、間隔規律，才開始計步（並補回前面幾下）
+      candidate(t, cm) {
+        const prev = this.locked ? this.lastStepT
+          : (this.pending.length ? this.pending[this.pending.length - 1].t : 0);
+        const dt = prev ? t - prev : Infinity;
+        if (dt < 250) return;                       // 高於 240 步/分，視為雜訊
+
+        if (this.locked) {
+          const med = this.median(this.intervals);
+          if (dt < med * 0.6) return;               // 突然多出來的一下
+          if (dt > 1300) { this.resetRhythm(); this.pending = [{ t, cm }]; return; }
+          if (dt < med * 1.5) this.pushInterval(dt); // 漏拍不納入步頻
+          this.accept(t, cm, false);
+          return;
+        }
+
+        if (dt > 850) this.pending = [];            // 慢於約 70 步/分，不是跑步
+        this.pending.push({ t, cm });
+        if (this.pending.length > 4) this.pending.shift();
+        if (this.pending.length === 4) {
+          const p = this.pending;
+          const iv = [1, 2, 3].map(i => p[i].t - p[i - 1].t);
+          const med = this.median(iv);
+          if (iv.every(v => Math.abs(v - med) <= med * 0.3)) {
+            this.locked = true;
+            this.intervals = iv;
+            this.pending = [];
+            this.cadence = 60000 / med;
+            p.forEach((s, i) => this.accept(s.t, s.cm, i < 3));
+          }
+        }
+      }
+
+      pushInterval(dt) {
+        this.intervals.push(dt);
+        if (this.intervals.length > 8) this.intervals.shift();
+        // 去掉最快與最慢再平均，比單看一步穩定
+        const s = [...this.intervals].sort((a, b) => a - b);
+        const mid = s.length >= 5 ? s.slice(1, -1) : s;
+        this.cadence = 60000 / (mid.reduce((x, v) => x + v, 0) / mid.length);
+      }
+
+      accept(t, cm, backfill) {
+        this.lastStepT = t;
+        this.vertCm = this.vertCm ? this.vertCm * 0.75 + cm * 0.25 : cm;
+        if (this.onStep) this.onStep(t, cm, backfill);
+      }
+
+      // 停下超過 1.3 秒就解除鎖定
+      tick(now) {
+        if (this.locked && now - this.lastStepT > 1300) this.resetRhythm();
+      }
+
+      median(arr) {
+        const s = [...arr].sort((a, b) => a - b), m = s.length >> 1;
+        return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+      }
+    }
+
+    // 節拍判定：鏡頭與辨識有固定延遲，所以先學會使用者的固定偏移，再看穩不穩
+    class BeatJudge {
+      constructor() { this.reset(); }
+      reset() { this.c = 0; this.s = 0; this.n = 0; }
+      judge(stepT, beatT, interval, cadence) {
+        const ph = ((stepT - beatT) / interval) * Math.PI * 2;
+        let err = 0;
+        if (this.n > 0) {
+          const d = ph - Math.atan2(this.s, this.c);
+          err = Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) / (Math.PI * 2);
+        }
+        const k = this.n < 6 ? 1 / (this.n + 1) : 0.15;
+        this.c += (Math.cos(ph) - this.c) * k;
+        this.s += (Math.sin(ph) - this.s) * k;
+        this.n++;
+        if (this.n <= 4) return 'learning';
+        const tempo = Math.abs(cadence * interval / 60000 - 1);
+        if (tempo <= 0.035 && err <= 0.12) return 'perfect';
+        if (tempo <= 0.07 && err <= 0.22) return 'good';
+        return 'off';
+      }
+    }
+
+    // 原地跑的能量消耗。依據 2024 Adult Compendium：原地慢跑 4.8 METs（代碼 12025）。
+    // 以 150 步/分對應 4.8，其他步頻為線性推估，僅供參考。
+    function inPlaceMets(spm) {
+      return Math.max(2.3, Math.min(6.5, 4.8 + (spm - 150) * 0.03));
+    }
+
+    // =========================================================================
+    // 2b. 鏡頭骨架追蹤（MediaPipe Pose）
     // =========================================================================
     class BiomechanicsTracker {
       constructor() {
         this.video = document.getElementById('webcamVideo');
-        this.procCanvas = document.getElementById('procCanvas');
-        this.procCtx = this.procCanvas.getContext('2d', { willReadFrequently: true });
         this.overlayCanvas = document.getElementById('camOverlay');
         this.overlayCtx = this.overlayCanvas.getContext('2d');
         this.waveCanvas = document.getElementById('waveCanvas');
         this.waveCtx = this.waveCanvas.getContext('2d');
 
-        this.W = 120;
-        this.H = 90;
-        this.prevGray = null;
-        this.prevProfile = null;
         this.active = false;
         this.stream = null;
-
-        // MediaPipe Pose 狀態
         this.pose = null;
         this.poseReady = false;
+        this.poseFailed = false;
         this.poseBusy = false;
         this.latestLandmarks = null;
         this.lastPoseTime = 0;
+        this.lastVideoTime = -1;
+        this.frameT = 0;
+        this.fps = 0;
 
-        // 生物力學追蹤狀態
         this.heightCm = 170;
-        this.vy = 0;
-        this.smoothVy = 0;
-        this.posY = 0;               // 視覺化波形值
-        this.baseShoulderY = null;   // 靜止/滑動平均肩部基準線
-        this.prevShoulderY = null;
-        this.prevLeftWrist = null;
-        this.prevRightWrist = null;
-        this.voCm = 0;               // 垂直振幅 (cm)
-        this.waveHistory = new Array(100).fill(0);
-        this.lastVySign = 0;
-        this.peakAmplitude = 0;
-        this.lastStepTime = 0;
-
-        this.cadence = 0;            // SPM
-        this.leftArmEnergy = 0;
-        this.rightArmEnergy = 0;
-        this.symmetry = 100;
-        this.armDrive = 0;
-        this.sensitivity = 5.5;
+        this.detector = new StepDetector();
+        this.detector.onStep = (t, cm, backfill) => {
+          this.lastStepTime = t;
+          if (this.onStepCallback) this.onStepCallback(this.cadence, t, backfill);
+        };
         this.onStepCallback = null;
+        this.waveHistory = new Array(100).fill(0);
+        this.resetMotion();
+      }
+
+      get cadence() { return this.detector.cadence; }
+      get voCm() { return this.detector.vertCm; }
+      get moving() { return this.detector.locked; }
+      get sensitivity() { return this.detector.sensitivity; }
+      set sensitivity(v) { this.detector.sensitivity = v; }
+
+      resetMotion() {
+        this.detector.reset();
+        this.lastStepTime = 0;
+        this.widths = [];
+        this.arms = [];
+        this.knees = [];
+        this.armDrive = 0;
+        this.symmetry = null;        // null = 看不到雙手，不顯示數字
+        this.waveBase = null;
+        this.posY = 0;
+        this.lastRawY = null;
       }
 
       async initMediaPipe() {
-        if (this.pose || typeof window.Pose === 'undefined') return;
+        if (this.pose) return;
+        if (typeof window.Pose === 'undefined') { this.poseFailed = true; return; }
         try {
           this.pose = new window.Pose({
             locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/${file}`
           });
           this.pose.setOptions({
-            modelComplexity: 0, // 輕量級模型，確保 MacBook 即時高幀率
-            smoothLandmarks: true,
+            modelComplexity: 0,
+            smoothLandmarks: false,  // 內建平滑會壓低起伏並增加延遲，改用自己的濾波
             enableSegmentation: false,
-            minDetectionConfidence: 0.5,
-            minTrackingConfidence: 0.5
+            minDetectionConfidence: 0.6,
+            minTrackingConfidence: 0.6
           });
-          this.pose.onResults((results) => this.handlePoseResults(results));
+          this.pose.onResults((r) => this.handlePoseResults(r));
+          await this.pose.initialize();
           this.poseReady = true;
         } catch (err) {
-          console.warn('MediaPipe 初始化失敗，將使用像素光流備援：', err);
-          this.poseReady = false;
+          console.warn('MediaPipe 初始化失敗：', err);
+          this.pose = null;
+          this.poseFailed = true;
         }
       }
 
       handlePoseResults(results) {
-        this.poseBusy = false;
-        const now = performance.now();
-        if (!results || !results.poseLandmarks) {
-          this.latestLandmarks = null;
-          return;
+        if (!this.active) return;
+        const t = this.frameT;
+        if (this.lastResultT) {
+          const gap = t - this.lastResultT;
+          if (gap > 0 && gap < 2000) this.fps = this.fps ? this.fps * 0.9 + (1000 / gap) * 0.1 : 1000 / gap;
         }
+        this.lastResultT = t;
 
-        const lm = results.poseLandmarks;
+        const lm = results && results.poseLandmarks;
+        const ok = lm && lm[11].visibility > 0.6 && lm[12].visibility > 0.6 &&
+          [lm[11], lm[12]].every(p => p.x > 0 && p.x < 1 && p.y > 0 && p.y < 1);
+        if (!ok) { this.latestLandmarks = null; return; }
         this.latestLandmarks = lm;
-        this.lastPoseTime = now;
+        this.lastPoseTime = t;
 
-        const nose = lm[0];
-        const lSh = lm[11], rSh = lm[12];
-        const lEl = lm[13], rEl = lm[14];
-        const lWr = lm[15], rWr = lm[16];
+        // 座標先換回像素：畫面寬高不同，直接混用會讓垂直起伏失真
+        const W = this.video.videoWidth || 640, H = this.video.videoHeight || 480;
+        const px = (i) => ({ x: lm[i].x * W, y: lm[i].y * H, v: lm[i].visibility });
+        const lSh = px(11), rSh = px(12);
 
-        // 1. 取得上半身質心代表點（優先雙肩中點，若遮擋則參考鼻子）
-        const hasShoulders = lSh && rSh && lSh.visibility > 0.35 && rSh.visibility > 0.35;
-        const comY = hasShoulders ? (lSh.y + rSh.y) * 0.5 : (nose ? nose.y : null);
-        if (comY === null) return;
+        // 比例尺：肩寬 ≈ 0.23 × 身高。取近 3 秒的較寬值，轉身或晃動時比例尺不會亂跳
+        this.widths.push({ t, w: Math.hypot(lSh.x - rSh.x, lSh.y - rSh.y) });
+        while (this.widths[0].t < t - 3000) this.widths.shift();
+        const sorted = this.widths.map(o => o.w).sort((a, b) => a - b);
+        const refW = Math.max(W * 0.04, sorted[Math.floor((sorted.length - 1) * 0.8)]);
+        const cmPerPx = (this.heightCm * 0.23) / refW;
 
-        // 2. 利用「肩寬 ≈ 0.23 × 身高」將歸一化座標校正為真實公尺/公分
-        const shoulderWidthNorm = hasShoulders
-          ? Math.max(0.08, Math.hypot(lSh.x - rSh.x, lSh.y - rSh.y))
-          : 0.22;
-        const metersPerNorm = ((this.heightCm / 100) * 0.23) / shoulderWidthNorm;
-
-        // 計算相對於動態基準線的垂直位移 (cm)
-        if (this.baseShoulderY === null) {
-          this.baseShoulderY = comY;
-          this.prevShoulderY = comY;
+        const shY = (lSh.y + rSh.y) / 2;
+        // 一個影格內跳動超過 30 公分，代表換人或辨識跳點，重新開始
+        if (this.lastRawY !== null && Math.abs(shY - this.lastRawY) * cmPerPx > 30) {
+          this.detector.resetSignal();
+          this.waveBase = null;
         }
-        this.baseShoulderY = this.baseShoulderY * 0.92 + comY * 0.08;
-        const dispCm = (this.baseShoulderY - comY) * metersPerNorm * 100; // 正值代表向上彈起
+        this.lastRawY = shY;
+        const yCm = -shY * cmPerPx;
 
-        // 垂直速度 (歸一化位移 * 放大係數，正值代表向下落地，負值代表向上蹬伸)
-        const dyNorm = comY - this.prevShoulderY;
-        this.prevShoulderY = comY;
-        const dyCm = dyNorm * metersPerNorm * 100;
+        this.waveBase = this.waveBase === null ? yCm : this.waveBase + (yCm - this.waveBase) * 0.06;
+        this.posY = (yCm - this.waveBase) * 0.6;
 
-        this.smoothVy = this.smoothVy * 0.45 + dyCm * 0.55;
-        this.posY = dispCm * 0.45; // 給波形圖使用
+        this.trackArms(t, px, lSh, rSh, cmPerPx);
+        this.detector.addSample(t, yCm, this.legsMoving(t, px, cmPerPx));
+      }
 
-        // 更新即時垂直振幅估計 (VO in cm，典型跑步為 4~12 cm)
-        const instVo = Math.min(16, Math.abs(dispCm) * 1.85);
-        this.voCm = this.voCm * 0.85 + instVo * 0.15;
+      // 看得到雙膝時，要求膝蓋真的有左右交替；看不到就不限制
+      legsMoving(t, px, cmPerPx) {
+        const l = px(25), r = px(26), H = this.video.videoHeight || 480;
+        const seen = l.v > 0.65 && r.v > 0.65 && l.y < H * 0.98 && r.y < H * 0.98;
+        if (!seen) { this.knees = []; return true; }
+        this.knees.push({ t, d: (l.y - r.y) * cmPerPx });
+        while (this.knees[0].t < t - 1200) this.knees.shift();
+        if (t - this.knees[0].t < 700) return true;
+        const d = this.knees.map(k => k.d);
+        return Math.max(...d) - Math.min(...d) >= 4;
+      }
 
-        // 3. 左右臂擺動動能（結合手肘與手腕相對於肩膀的運動速度）
-        const calcArmSpeed = (wrist, elbow, prev, shoulder) => {
-          const pt = (wrist && wrist.visibility > 0.3) ? wrist : (elbow && elbow.visibility > 0.3 ? elbow : null);
-          if (!pt || !shoulder) return { spd: 0, pt: null };
-          const relX = pt.x - shoulder.x;
-          const relY = pt.y - shoulder.y;
-          let spd = 0;
-          if (prev) {
-            spd = Math.hypot(relX - prev.x, relY - prev.y) * metersPerNorm * 100 * 3.5;
-          }
-          return { spd: Math.min(35, spd), pt: { x: relX, y: relY } };
+      // 擺臂：比較 1.6 秒內左右手相對肩膀的活動範圍
+      trackArms(t, px, lSh, rSh, cmPerPx) {
+        const l = px(15), r = px(16), both = l.v > 0.5 && r.v > 0.5;
+        this.arms.push({
+          t, both,
+          lx: (l.x - lSh.x) * cmPerPx, ly: (l.y - lSh.y) * cmPerPx,
+          rx: (r.x - rSh.x) * cmPerPx, ry: (r.y - rSh.y) * cmPerPx
+        });
+        while (this.arms[0].t < t - 1600) this.arms.shift();
+        const s = this.arms.filter(a => a.both);
+        if (s.length < 10 || s.length < this.arms.length * 0.7) {
+          this.symmetry = null; this.armDrive = 0; return;
+        }
+        const range = (k) => {
+          const v = s.map(a => a[k]).sort((a, b) => a - b);
+          return v[Math.floor((v.length - 1) * 0.95)] - v[Math.floor((v.length - 1) * 0.05)];
         };
-
-        const leftRes = calcArmSpeed(lWr, lEl, this.prevLeftWrist, lSh);
-        const rightRes = calcArmSpeed(rWr, rEl, this.prevRightWrist, rSh);
-        if (leftRes.pt) this.prevLeftWrist = leftRes.pt;
-        if (rightRes.pt) this.prevRightWrist = rightRes.pt;
-
-        this.leftArmEnergy = this.leftArmEnergy * 0.78 + leftRes.spd * 0.22;
-        this.rightArmEnergy = this.rightArmEnergy * 0.78 + rightRes.spd * 0.22;
-        this.armDrive = (this.leftArmEnergy + this.rightArmEnergy) * 0.5;
-
-        const totalArm = this.leftArmEnergy + this.rightArmEnergy;
-        if (totalArm > 1.8) {
-          const rawSym = 1 - Math.abs(this.leftArmEnergy - this.rightArmEnergy) / (totalArm + 1.5);
-          this.symmetry = this.symmetry * 0.85 + (rawSym * 100) * 0.15;
-        }
-
-        // 4. 精準踏步偵測：偵測質心由「下墜落地 (+)」轉為「上彈推進 (-)」的過零點
-        const ampThresholdCm = Math.max(0.25, 1.55 - this.sensitivity * 0.12);
-        this.peakAmplitude = Math.max(this.peakAmplitude * 0.90, Math.abs(this.smoothVy));
-
-        const curSign = this.smoothVy > 0.12 ? 1 : (this.smoothVy < -0.12 ? -1 : this.lastVySign);
-        if (
-          this.lastVySign === 1 &&
-          curSign === -1 &&
-          this.peakAmplitude > ampThresholdCm &&
-          (now - this.lastStepTime) > 220
-        ) {
-          this.registerStep(now);
-          this.peakAmplitude = 0;
-        }
-        this.lastVySign = curSign;
+        const L = Math.hypot(range('lx'), range('ly')), R = Math.hypot(range('rx'), range('ry'));
+        this.armDrive = (L + R) / 2;
+        // 雙手幾乎沒擺動時，對稱度沒有意義
+        this.symmetry = this.armDrive < 8 ? null : (Math.min(L, R) / Math.max(L, R)) * 100;
       }
 
       async startCamera() {
+        this.stopCamera();
         try {
           this.stream = await navigator.mediaDevices.getUserMedia({
-            video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+            video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 }, facingMode: 'user' },
             audio: false
           });
           this.video.srcObject = this.stream;
           await this.video.play();
-          this.active = true;
-          this.prevGray = null;
-          this.prevProfile = null;
-          this.baseShoulderY = null;
-          this.latestLandmarks = null;
-
-          // 非同步初始化 MediaPipe Pose
-          document.getElementById('inputSourceBadge').textContent = '載入 MediaPipe 骨架...';
-          document.getElementById('inputSourceBadge').style.color = '#ffd700';
-          await this.initMediaPipe();
-          return true;
         } catch (err) {
           console.error('Webcam error:', err);
-          showToast('無法開啟 MacBook 鏡頭（請確認瀏覽器權限，或改用「鍵盤模擬體驗」）。');
+          this.stopCamera();
+          showToast('無法開啟鏡頭。請確認瀏覽器權限，或改用鍵盤模擬。');
           return false;
         }
+        this.setBadge('載入骨架辨識...', '#ffd700');
+        await this.initMediaPipe();
+        if (!this.poseReady) {
+          this.stopCamera();
+          this.poseFailed = false;
+          showToast('骨架辨識載入失敗。請確認網路後重新整理頁面，或改用鍵盤模擬。', 6000);
+          return false;
+        }
+        this.lastVideoTime = -1;
+        this.lastResultT = 0;
+        this.fps = 0;
+        this.active = true;
+        return true;
       }
 
       stopCamera() {
@@ -1435,174 +1587,55 @@
           this.stream.getTracks().forEach(t => t.stop());
           this.stream = null;
         }
+        this.video.srcObject = null;
       }
 
-      // 處理每一幀上半身影像
+      setBadge(text, color) {
+        const b = document.getElementById('inputSourceBadge');
+        b.textContent = text;
+        b.style.color = color;
+      }
+
       processFrame(now) {
+        this.detector.tick(now);
         if (!this.active || this.video.readyState < 2) {
           this.drawDemoOverlay();
           return;
         }
-
-        // 優先將影格送入 MediaPipe Pose 進行骨架追蹤
-        if (this.poseReady && this.pose && !this.poseBusy) {
+        // 同一個影格只分析一次
+        if (!this.poseBusy && this.video.currentTime !== this.lastVideoTime) {
+          this.lastVideoTime = this.video.currentTime;
+          this.frameT = now;
           this.poseBusy = true;
-          this.pose.send({ image: this.video }).catch(() => {
-            this.poseBusy = false;
-            this.poseReady = false;
-          });
+          this.pose.send({ image: this.video })
+            .catch((e) => console.warn('骨架辨識錯誤：', e))
+            .finally(() => { this.poseBusy = false; });
         }
 
-        const usingMediaPipe = this.poseReady && (now - this.lastPoseTime < 900) && this.latestLandmarks;
-        const badge = document.getElementById('inputSourceBadge');
-        if (usingMediaPipe) {
-          badge.textContent = 'MediaPipe 骨架追蹤';
-          badge.style.color = '#39ff14';
+        const seen = this.latestLandmarks && now - this.lastPoseTime < 600;
+        if (!seen) {
+          this.posY = 0;
+          this.setBadge('找不到雙肩，請入鏡', '#ff7ae0');
+        } else if (this.fps && this.fps < 12) {
+          this.setBadge(`影格太低（${Math.round(this.fps)}），可能漏步`, '#ffd700');
+        } else if (this.moving) {
+          this.setBadge('計步中', '#39ff14');
         } else {
-          // 若 MediaPipe 尚未就緒或離線，使用原本的像素光流演算法備援
-          if (!this.poseReady) {
-            badge.textContent = '像素光流備援模式';
-            badge.style.color = '#00f5ff';
-          }
-          this.processPixelFallback(now);
+          this.setBadge('已鎖定，開始跑', '#00f5ff');
         }
-
-        // 更新波形與畫面
         this.pushWave(this.posY);
-        this.drawCameraOverlay(usingMediaPipe);
+        this.drawCameraOverlay(seen);
       }
 
-      // 原本的 1D 垂直互相關備援演算法
-      processPixelFallback(now) {
-        // 鏡像繪製到低解析度分析畫布
-        this.procCtx.save();
-        this.procCtx.scale(-1, 1);
-        this.procCtx.drawImage(this.video, -this.W, 0, this.W, this.H);
-        this.procCtx.restore();
-
-        const imgData = this.procCtx.getImageData(0, 0, this.W, this.H).data;
-        const gray = new Uint8Array(this.W * this.H);
-        for (let i = 0, j = 0; i < imgData.length; i += 4, j++) {
-          gray[j] = (imgData[i] * 77 + imgData[i + 1] * 150 + imgData[i + 2] * 29) >> 8;
-        }
-
-        const cx1 = 32, cx2 = 88, cy1 = 8, cy2 = 78;
-        const profLen = cy2 - cy1;
-        const currProfile = new Float32Array(profLen);
-        for (let y = cy1; y < cy2; y++) {
-          let sum = 0;
-          const row = y * this.W;
-          for (let x = cx1; x < cx2; x++) {
-            sum += gray[row + x];
-          }
-          currProfile[y - cy1] = sum / (cx2 - cx1);
-        }
-
-        let centerMotion = 0, leftMotion = 0, rightMotion = 0;
-
-        if (this.prevGray && this.prevProfile) {
-          let cCount = 0, lCount = 0, rCount = 0;
-          for (let y = 10; y < 85; y++) {
-            const row = y * this.W;
-            for (let x = 6; x < 114; x++) {
-              const diff = Math.abs(gray[row + x] - this.prevGray[row + x]);
-              if (x >= cx1 && x < cx2 && y < cy2) {
-                centerMotion += diff; cCount++;
-              } else if (x < 32 && y >= 30) {
-                leftMotion += diff; lCount++;
-              } else if (x >= 88 && y >= 30) {
-                rightMotion += diff; rCount++;
-              }
-            }
-          }
-          centerMotion /= Math.max(1, cCount);
-          leftMotion /= Math.max(1, lCount);
-          rightMotion /= Math.max(1, rCount);
-
-          this.leftArmEnergy = this.leftArmEnergy * 0.8 + leftMotion * 0.2;
-          this.rightArmEnergy = this.rightArmEnergy * 0.8 + rightMotion * 0.2;
-          this.armDrive = (this.leftArmEnergy + this.rightArmEnergy) * 0.5;
-
-          const totalArm = this.leftArmEnergy + this.rightArmEnergy;
-          if (totalArm > 2.5) {
-            const rawSym = 1 - Math.abs(this.leftArmEnergy - this.rightArmEnergy) / (totalArm + 2);
-            this.symmetry = this.symmetry * 0.85 + (rawSym * 100) * 0.15;
-          }
-
-          const maxShift = 6;
-          let bestDy = 0, bestError = Infinity;
-          if (centerMotion > 1.8) {
-            for (let dy = -maxShift; dy <= maxShift; dy++) {
-              let err = 0, cnt = 0;
-              for (let i = maxShift; i < profLen - maxShift; i++) {
-                err += Math.abs(currProfile[i] - this.prevProfile[i - dy]);
-                cnt++;
-              }
-              err /= cnt;
-              if (err < bestError) { bestError = err; bestDy = dy; }
-            }
-          }
-
-          this.vy = bestDy;
-          this.smoothVy = this.smoothVy * 0.55 + this.vy * 0.45;
-          this.posY = this.posY * 0.82 + this.smoothVy;
-          this.voCm = this.voCm * 0.88 + Math.min(12, Math.abs(this.posY) * 2.2) * 0.12;
-
-          const motionThreshold = Math.max(1.8, 12.5 - this.sensitivity * 1.0);
-          const vyThreshold = Math.max(0.28, 1.35 - this.sensitivity * 0.10);
-          this.peakAmplitude = Math.max(this.peakAmplitude * 0.92, Math.abs(this.smoothVy));
-
-          const curSign = this.smoothVy > 0.15 ? 1 : (this.smoothVy < -0.15 ? -1 : this.lastVySign);
-          if (
-            this.lastVySign === 1 &&
-            curSign === -1 &&
-            centerMotion > motionThreshold * 0.55 &&
-            this.peakAmplitude > vyThreshold &&
-            (now - this.lastStepTime) > 230
-          ) {
-            this.registerStep(now);
-            this.peakAmplitude = 0;
-          }
-          this.lastVySign = curSign;
-        }
-
-        this.prevGray = gray;
-        this.prevProfile = currProfile;
-      }
-
-      registerStep(now) {
-        if (this.lastStepTime > 0) {
-          const dt = (now - this.lastStepTime) / 1000;
-          if (dt < 1.6) {
-            const instSpm = Math.min(220, Math.max(60, 60 / dt));
-            this.cadence = this.cadence === 0 ? instSpm : (this.cadence * 0.65 + instSpm * 0.35);
-          } else {
-            this.cadence = 100;
-          }
-        } else {
-          this.cadence = 110;
-        }
-        this.lastStepTime = now;
-        if (this.onStepCallback) this.onStepCallback(this.cadence, now);
-      }
-
-      // 模擬模式手動觸發踏步
+      // 鍵盤模擬：同樣要通過節律檢查
       triggerSimulatedStep(now) {
         this.posY = 4.2;
-        this.voCm = 6.8 + Math.random() * 1.8;
-        this.leftArmEnergy = 12 + Math.random() * 5;
-        this.rightArmEnergy = 12 + Math.random() * 5;
-        this.symmetry = 92 + Math.random() * 7;
-        this.armDrive = 13;
-        this.registerStep(now);
+        this.symmetry = 96;
+        this.armDrive = 20;
+        this.detector.candidate(now, 7);
       }
 
-      decayMetrics(now) {
-        if (now - this.lastStepTime > 1200) {
-          this.cadence *= 0.94;
-          this.voCm *= 0.92;
-          if (this.cadence < 15) this.cadence = 0;
-        }
+      decayMetrics() {
         if (!this.active) {
           this.posY *= 0.85;
           this.pushWave(this.posY);
@@ -1727,31 +1760,11 @@
           return;
         }
 
-        // 備援模式：繪製區域偵測框
-        const cx = w * (32 / 120), cw = w * (56 / 120), cy = h * (8 / 90), ch = h * (70 / 90);
-        const bounceGlow = Math.min(1, Math.abs(this.posY) / 3);
-        ctx.strokeStyle = `rgba(0, 245, 255, ${0.45 + bounceGlow * 0.55})`;
-        ctx.lineWidth = 2;
-        ctx.strokeRect(cx, cy, cw, ch);
-
-        const lGlow = Math.min(1, this.leftArmEnergy / 18);
-        const rGlow = Math.min(1, this.rightArmEnergy / 18);
-
-        ctx.strokeStyle = `rgba(255, 0, 170, ${0.35 + lGlow * 0.65})`;
-        ctx.fillStyle = `rgba(255, 0, 170, ${lGlow * 0.25})`;
-        ctx.fillRect(w * 0.05, h * 0.33, w * 0.20, h * 0.6);
-        ctx.strokeRect(w * 0.05, h * 0.33, w * 0.20, h * 0.6);
-
-        ctx.strokeStyle = `rgba(57, 255, 20, ${0.35 + rGlow * 0.65})`;
-        ctx.fillStyle = `rgba(57, 255, 20, ${rGlow * 0.25})`;
-        ctx.fillRect(w * 0.75, h * 0.33, w * 0.20, h * 0.6);
-        ctx.strokeRect(w * 0.75, h * 0.33, w * 0.20, h * 0.6);
-
-        ctx.fillStyle = '#fff';
-        ctx.font = 'bold 10px sans-serif';
-        ctx.fillText('L-ARM', w * 0.07, h * 0.30);
-        ctx.fillText('HEAD/COM', cx + 14, cy + 13);
-        ctx.fillText('R-ARM', w * 0.77, h * 0.30);
+        ctx.fillStyle = '#ff7ae0';
+        ctx.font = 'bold 13px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('請讓頭和雙肩入鏡', w / 2, h / 2);
+        ctx.textAlign = 'left';
       }
 
       drawDemoOverlay() {
@@ -1779,6 +1792,7 @@
     const gameCanvas = document.getElementById('gameCanvas');
     const gCtx = gameCanvas.getContext('2d');
     const tracker = new BiomechanicsTracker();
+    const beatJudge = new BeatJudge();
 
     const state = {
       running: false,
@@ -1868,44 +1882,37 @@
     }
 
     // 每次偵測到有效踏步時觸發多巴胺回饋與生物力學步幅/距離計算
-    tracker.onStepCallback = (cadence, now) => {
+    tracker.onStepCallback = (cadence, now, backfill) => {
       if (!state.running) return;
 
       state.stepCount++;
       state.combo = Math.min(20, state.combo + 1);
 
-      // 生物力學步幅估算：下肢長 L_leg ≈ 0.53 * H，結合步頻、垂直振幅與擺臂動能
-      const heightM = state.heightCm / 100;
-      const legLen = heightM * 0.53;
-      const cadenceFactor = Math.min(1.45, Math.max(0.55, cadence / 155));
-      const voFactor = Math.min(1.22, Math.max(0.82, 0.85 + (tracker.voCm || 6.5) * 0.032));
-      const armFactor = Math.min(1.18, Math.max(0.92, 0.94 + Math.min(20, tracker.armDrive) * 0.012));
-      state.stepLengthM = Math.min(1.55, Math.max(0.42, legLen * 0.88 * cadenceFactor * voFactor * armFactor));
-      state.distMeters += state.stepLengthM;
-
       // BPM 節拍同步判定
       let beatBonus = 0;
-      if (state.targetBpm > 0) {
+      if (state.targetBpm > 0 && !backfill) {
         const beatInterval = 60000 / state.targetBpm;
-        const distPrev = Math.abs(now - state.lastBeatTime);
-        const distNext = Math.abs(state.nextBeatTime - now);
-        const errMs = Math.min(distPrev, distNext);
+        const verdict = beatJudge.judge(now, state.lastBeatTime, beatInterval, cadence);
         const judgeEl = document.getElementById('beatJudgeText');
-        state.beatSyncTotal++;
+        if (verdict !== 'learning') state.beatSyncTotal++;
 
-        if (errMs <= beatInterval * 0.22) {
+        if (verdict === 'learning') {
+          judgeEl.textContent = '抓你的節奏中';
+          judgeEl.style.color = '#aaa';
+        } else if (verdict === 'perfect') {
           state.beatSyncHits++;
           beatBonus = 30;
           state.dopamine = Math.min(100, state.dopamine + 4);
           judgeEl.textContent = '✨ PERFECT BEAT!';
           judgeEl.style.color = '#ffd700';
-        } else if (errMs <= beatInterval * 0.38) {
+        } else if (verdict === 'good') {
           state.beatSyncHits += 0.7;
           beatBonus = 12;
           judgeEl.textContent = '👍 GOOD SYNC';
           judgeEl.style.color = '#39ff14';
         } else {
-          judgeEl.textContent = '⚡ 調整節奏';
+          judgeEl.textContent = cadence > state.targetBpm * 1.035 ? '⚡ 放慢一點'
+            : (cadence < state.targetBpm * 0.965 ? '⚡ 加快一點' : '⚡ 調整節奏');
           judgeEl.style.color = '#ff7ae0';
         }
       }
@@ -1926,6 +1933,8 @@
           spawnFloatingText('🌈 HYPER OVERDRIVE! 2x SCORE', '#ffd700', 50, 36);
         }
       }
+
+      if (backfill) return; // 補回的前幾步只計數，不重播音效
 
       // 視覺彈跳與音效
       state.cameraBounce = 14;
@@ -1968,9 +1977,9 @@
         ]
       },
       distance: {
-        name: '距離目標',
+        name: '等效距離',
         icon: '📏',
-        prompt: '設定目標跑步距離：',
+        prompt: '設定等效距離：',
         unit: '公尺',
         defaultVal: 500,
         min: 50,
@@ -2058,10 +2067,12 @@
 
       if (!state.running) return;
 
-      state.elapsed += dt;
+      // 只有真的在跑才計時，停下來會暫停
+      const moving = tracker.moving;
+      if (moving) state.elapsed += dt;
 
       // 倒數計時（僅限時間目標模式）
-      if (state.goalType === 'time' && state.duration > 0) {
+      if (moving && state.goalType === 'time' && state.duration > 0) {
         state.timeLeft = Math.max(0, state.timeLeft - dt);
       }
 
@@ -2119,32 +2130,28 @@
         }
       }
 
-      // 運動生物力學指標換算（基於身高下肢比例、步幅與垂直振幅）
+      // 指標換算
       const spm = tracker.cadence;
       const stepFreq = spm / 60;
-      // 跑步速度公式：v (m/s) = 步幅 L_step (m) × 步頻 f (Hz)，再換算為 km/h
-      const targetSpeed = spm > 25 && state.stepLengthM > 0
-        ? Math.min(20, state.stepLengthM * stepFreq * 3.6)
-        : 0;
+      const mets = moving ? inPlaceMets(spm) : 0;
+      // 原地跑沒有位移。等效時速 = 在平地消耗同樣熱量的速度（淨耗能約 1 kcal/公斤/公里）
+      const targetSpeed = moving ? mets - 1 : 0;
       state.speedKmh += (targetSpeed - state.speedKmh) * Math.min(1, dt * 4);
+      state.stepLengthM = moving ? (targetSpeed / 3.6) / stepFreq : 0;
 
-      // 估算機械功率（彈簧-質點模型：對抗重力垂直做功 + 水平動能近似）
-      const realVoM = Math.max(0.04, Math.min(0.14, tracker.voCm / 100 || 0.075));
-      const targetPower = spm > 25
-        ? Math.round(state.weightKg * 9.81 * realVoM * stepFreq * 2.15 + tracker.armDrive * 2.0)
-        : 0;
+      // 垂直功率 = 體重 × 重力 × 每步起伏 × 每秒步數（只算把身體抬起來的部分）
+      const targetPower = moving ? state.weightKg * 9.81 * (tracker.voCm / 100) * stepFreq : 0;
       state.powerW += (targetPower - state.powerW) * Math.min(1, dt * 5);
 
-      // METs 與卡路里累計
-      if (state.speedKmh > 1) {
-        const mets = 2.5 + state.speedKmh * 0.72;
-        const kcalPerSec = (mets * 3.5 * state.weightKg) / (200 * 60);
-        state.kcalTotal += kcalPerSec * dt;
-
-        state.spmSum += spm;
-        state.spmSamples++;
-        state.symSum += tracker.symmetry;
-        state.symSamples++;
+      if (moving) {
+        state.kcalTotal += (mets * 3.5 * state.weightKg) / (200 * 60) * dt;
+        state.distMeters += (targetSpeed / 3.6) * dt;
+        state.spmSum += spm * dt;
+        state.spmSamples += dt;
+        if (tracker.symmetry !== null) {
+          state.symSum += tracker.symmetry * dt;
+          state.symSamples += dt;
+        }
       }
 
       // 突發微挑戰（變動獎勵機制）
@@ -2245,7 +2252,7 @@
       document.getElementById('voVal').textContent = tracker.voCm.toFixed(1);
       document.getElementById('powerVal').textContent = Math.round(state.powerW);
       document.getElementById('kcalVal').textContent = state.kcalTotal.toFixed(1);
-      document.getElementById('symVal').textContent = tracker.cadence > 20 ? Math.round(tracker.symmetry) : '--';
+      document.getElementById('symVal').textContent = tracker.moving && tracker.symmetry !== null ? Math.round(tracker.symmetry) : '--';
 
       if (state.targetBpm > 0) {
         const syncPct = state.beatSyncTotal > 0
@@ -2265,7 +2272,7 @@
         statusEl.textContent = '⚡ 熱身加速中';
         statusEl.style.color = '#00f5ff';
       } else {
-        statusEl.textContent = '待機中（開始原地踏步）';
+        statusEl.textContent = state.elapsed > 0 ? '⏸ 已暫停計時' : '跑起來才開始計時';
         statusEl.style.color = '#aaa';
       }
     }
@@ -2431,7 +2438,7 @@
     }
 
     function loop(now) {
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      const dt = Math.min(0.25, (now - lastTime) / 1000);
       lastTime = now;
       updateGame(dt, now);
       renderGame(now);
@@ -2473,9 +2480,8 @@
       state.particles = [];
       state.challengeActive = false;
       state.nextChallengeAt = 15;
-      tracker.cadence = 0;
-      tracker.voCm = 0;
-      tracker.lastStepTime = 0;
+      tracker.resetMotion();
+      beatJudge.reset();
       tracker.heightCm = state.heightCm;
       document.getElementById('dopamineWrap').classList.remove('overdrive-active');
       document.getElementById('challengeBanner').classList.remove('show');
@@ -2505,7 +2511,14 @@
       updateHUD();
     }
 
+    let starting = false;
     async function startGame(useCamera) {
+      if (starting) return; // 防止連點重複開鏡頭
+      starting = true;
+      try { await beginSession(useCamera); } finally { starting = false; }
+    }
+
+    async function beginSession(useCamera) {
       audio.init();
       state.heightCm = Math.max(120, Math.min(220, Number(document.getElementById('heightInput').value) || 170));
       state.weightKg = Math.max(30, Math.min(150, Number(document.getElementById('weightInput').value) || 65));
@@ -2522,8 +2535,7 @@
         document.getElementById('demoHint').style.display = 'none';
       } else {
         tracker.stopCamera();
-        document.getElementById('inputSourceBadge').textContent = '鍵盤模擬模式';
-        document.getElementById('inputSourceBadge').style.color = '#ff7ae0';
+        tracker.setBadge('鍵盤模擬模式', '#ff7ae0');
         document.getElementById('demoHint').style.display = 'block';
       }
 
@@ -2539,6 +2551,7 @@
 
     function finishSession() {
       state.running = false;
+      tracker.stopCamera();
       audio.playFanfare();
       document.getElementById('demoHint').style.display = 'none';
 
