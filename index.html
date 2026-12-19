@@ -2219,7 +2219,7 @@
       { xp: 2100, name: '黃金戰神', unlock: '五向全武裝',   main: '#f5b82e', trim: '#2d3f66', glow: '#8ff0e0' }
     ];
     const BOSS_NAMES = ['鋼顎挖掘王', '霜翼母機', '熔核巨兵', '星蝕之眼'];
-    const STAGE_NAMES = ['不夜城上空', '極地要塞', '熔岩裂谷', '星海前線'];
+    const STAGE_NAMES = ['碧海群島', '極地要塞', '熔岩裂谷', '星海前線'];
     const WEAPON_NAMES = { vulcan: '散射機砲', laser: '貫穿雷射' };
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -2913,7 +2913,7 @@
     // ---- 地面：漫畫畫格裡的戰場。每一關畫一張可以上下無縫接起來的長圖 ----
     // 背景的線用同色系深色，純黑粗線只留給會動的東西，邊跑邊看才分得清楚
     const STAGE_LOOK = [
-      { base: '#ecd6ae', road: '#dfc498', top: ['#fcf1d8', '#f3c3a2', '#cde3d5'], wall: '#dcbf97', lit: '#2a9d8f', line: '#a3836a', smoke: '#fffaf0', foe: ['#d9452f', '#f5b82e'] },
+      { base: '#86b9d4', road: '#b9dfe2', top: ['#f6e3b4', '#8fb573', '#6f9c62'], wall: '#f3ead2', lit: '#d9452f', line: '#4a7391', smoke: '#fffaf0', foe: ['#d9452f', '#f5b82e'] },
       { base: '#a8d3cb', road: '#cbe6de', top: ['#f3f6e8', '#e1eee4', '#fbfbf1'], wall: '#86bab3', lit: '#ee8a4c', line: '#558f8c', smoke: '#fbfbf1', foe: ['#2f5580', '#f5b82e'] },
       { base: '#dda07c', road: '#f5b82e', top: ['#cc7f5d', '#c07152', '#d98f6b'], wall: '#a15b45', lit: '#f5b82e', line: '#7d4334', smoke: '#f7dcc0', foe: ['#1f8a80', '#f5b82e'] },
       { base: '#263a62', road: '#3a5580', top: ['#6b90a6', '#5c8097', '#7ea3b4'], wall: '#3b5877', lit: '#f5b82e', line: '#141e3a', smoke: '#a9c3c9', foe: ['#e0654a', '#f5b82e'] }
@@ -2942,13 +2942,9 @@
       g.fillStyle = L.base; g.fillRect(0, 0, W, H);
 
       // 1. 地表
-      if (stage === 0) {                        // 街道：路面、車燈、路口的暖光網點
-        for (let i = -Math.ceil(field.x / b); i * b + field.x < W + b; i++) for (let r = -1; r <= N; r++) {
-          const x = field.x + i * b, y = r * b;
-          g.fillStyle = L.road; g.fillRect(x - b * 0.11, y, b * 0.22, b); g.fillRect(x, y - b * 0.11, b, b * 0.22);
-          if (rnd(i, r, 1) < 0.4) halo(x, y, b * 0.6, '#f3bf7c');
-          for (let k = 0; k < 3; k++) oval(g, x + (k % 2 ? 1 : -1) * b * 0.045, y + rnd(i, r, 10 + k) * b, b * 0.022, b * 0.06, k % 2 ? '#d9452f' : '#fffaf0');
-        }
+      if (stage === 0) {                        // 海面：深淺水色的網點、浪花
+        each(16, 1, (x, y, v) => halo(x, y, b * (0.8 + v), '#6fa6c6', 0.8));
+        each(90, 5, (x, y, v) => { g.strokeStyle = v < 0.5 ? '#e6f3ef' : '#6298b8'; g.lineWidth = b * 0.03; g.lineCap = 'round'; g.beginPath(); for (const k of [0, 1]) { g.moveTo(x + k * b * 0.17, y); g.quadraticCurveTo(x + (k + 0.5) * b * 0.17, y - b * 0.09, x + (k + 1) * b * 0.17, y); } g.stroke(); });
       } else if (stage === 1) {                 // 冰原：浮冰、水波
         each(58, 1, (x, y, v) => { const R = b * (0.35 + v * 0.7), p = (d) => Array.from({ length: 8 }, (_, i) => { const q = R * (0.72 + 0.28 * Math.sin(i * 2.3 + v * 20)); return [x + Math.cos(i / 8 * TAU) * q * 1.25, y + Math.sin(i / 8 * TAU) * q + d]; }); poly(g, p(b * 0.1), '#6fb0ab'); line(p(b * 0.1)); poly(g, p(0), L.road); line(p(0)); });
         each(50, 5, (x, y, v) => { g.strokeStyle = 'rgba(255,255,255,0.75)'; g.lineWidth = b * 0.035; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + b * 0.12, y - b * 0.1, x + b * 0.24, y); g.stroke(); });
@@ -2980,8 +2976,50 @@
         poly(g, [[x + w, y - h], [x + w, y + d - h], [x + w * 0.45, y + d - h]], mix(col, L.wall, 0.28));
         line([[x, y - h], [x + w, y - h], [x + w, y + d], [x, y + d]]); line([[x, y - h], [x + w, y - h], [x + w, y + d - h], [x, y + d - h]]);
       };
+      // 群島：淺灘、沙灘、樹林，島上有燈塔、小屋和椰子樹；海上有帆船。中間只放小島，大島在兩側
+      const islands = () => {
+        const M = Math.max(3, Math.round(H / (b * 2.3))), ch = H / M, cw = b * 2, list = [];
+        for (let r = -1; r <= M; r++) for (let i = -Math.ceil(field.x / cw); i * cw + field.x < W; i++) {
+          const n = (r + M) % M, v = (k) => { const q = Math.sin(i * 127.1 + n * 311.7 + k * 74.7 + 5) * 43758.5453; return q - Math.floor(q); }, lane = i >= 0 && i < 3;
+          list.push({ x: field.x + (i + 0.5 + (v(1) - 0.5) * 0.35) * cw, y: (r + 0.5 + (v(2) - 0.5) * 0.35) * ch, v, lane, kind: v(3) < (lane ? 0.42 : 0.68) ? 'isle' : v(3) < (lane ? 0.6 : 0.86) ? 'boat' : '', R: b * (lane ? 0.42 + v(4) * 0.16 : 0.72 + v(4) * 0.3) });
+        }
+        const coast = (o, k, dy = 0) => Array.from({ length: 30 }, (_, j) => { const a = j / 30 * TAU, q = o.R * k * (0.86 + 0.14 * Math.sin(a * 2 + o.v(5) * 6) + 0.08 * Math.sin(a * 3 + o.v(6) * 6)); return [o.x + Math.cos(a) * q * 1.1, o.y + Math.sin(a) * q + dy]; });
+        const palm = (x, y, s) => {
+          g.strokeStyle = L.line; g.lineWidth = s * 0.2; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + s * 0.1, y - s * 0.5, x + s * 0.25, y - s); g.stroke();
+          for (const [k, c] of [[1, '#3f6f5c'], [0.72, '#7fb069']]) for (let j = 0; j < 6; j++) { const a = j / 6 * TAU + 0.3; oval(g, x + s * 0.25 + Math.cos(a) * s * 0.42, y - s + Math.sin(a) * s * 0.34, s * 0.42 * k, s * 0.17 * k, c, a); }
+        };
+        const tower = (x, y, s) => {
+          const at = (k) => s * (0.24 - k * 0.09), seg = (a, c, col) => poly(g, [[x - at(a), y - a * s * 1.7], [x + at(a), y - a * s * 1.7], [x + at(c), y - c * s * 1.7], [x - at(c), y - c * s * 1.7]], col);
+          for (let k = 0; k < 4; k++) seg(k / 4, (k + 1) / 4, k % 2 ? L.lit : '#fffaf0');
+          line([[x - at(0), y], [x + at(0), y], [x + at(1), y - s * 1.7], [x - at(1), y - s * 1.7]]);
+          g.fillStyle = '#ffd45e'; g.fillRect(x - s * 0.12, y - s * 1.95, s * 0.24, s * 0.25); line([[x - s * 0.12, y - s * 1.95], [x + s * 0.12, y - s * 1.95], [x + s * 0.12, y - s * 1.7], [x - s * 0.12, y - s * 1.7]]);
+          const cap = [[x - s * 0.2, y - s * 1.95], [x, y - s * 2.2], [x + s * 0.2, y - s * 1.95]]; poly(g, cap, L.lit); line(cap);
+        };
+        const hut = (x, y, s) => {
+          g.fillStyle = '#fffaf0'; g.fillRect(x - s * 0.4, y - s * 0.45, s * 0.8, s * 0.45); line([[x - s * 0.4, y - s * 0.45], [x + s * 0.4, y - s * 0.45], [x + s * 0.4, y], [x - s * 0.4, y]]);
+          g.fillStyle = L.line; g.fillRect(x - s * 0.1, y - s * 0.28, s * 0.2, s * 0.28);
+          const roof = [[x - s * 0.55, y - s * 0.4], [x - s * 0.3, y - s * 0.85], [x + s * 0.3, y - s * 0.85], [x + s * 0.55, y - s * 0.4]]; poly(g, roof, '#e8936a'); line(roof);
+        };
+        const boat = (x, y, s) => {
+          for (const k of [-1, 1]) { g.strokeStyle = '#e6f3ef'; g.lineWidth = s * 0.09; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + k * s * 0.45, y + s * 0.2); g.quadraticCurveTo(x + k * s * 0.8, y + s * 0.4, x + k * s * 1.05, y + s * 0.75); g.stroke(); }
+          const hull = [[x - s * 0.65, y], [x + s * 0.7, y], [x + s * 0.42, y + s * 0.34], [x - s * 0.45, y + s * 0.34]]; poly(g, hull, '#c98a5e'); line(hull);
+          for (const [p, c] of [[[[x + s * 0.04, y - s * 1.25], [x + s * 0.04, y - s * 0.1], [x + s * 0.68, y - s * 0.1]], '#fffaf0'], [[[x - s * 0.06, y - s * 1.05], [x - s * 0.06, y - s * 0.1], [x - s * 0.52, y - s * 0.1]], '#f3cf86']]) { poly(g, p, c); line(p); }
+        };
+        for (const o of list) if (o.kind === 'isle') { poly(g, coast(o, 1.42), '#9dcfdb'); poly(g, coast(o, 1.24), L.road); }
+        for (const o of list) {
+          const { x, y, R, v } = o;
+          if (o.kind === 'boat') boat(x, y, b * (o.lane ? 0.32 : 0.46));
+          if (o.kind !== 'isle') continue;
+          poly(g, coast(o, 1, b * 0.07), '#c9a877'); line(coast(o, 1, b * 0.07)); poly(g, coast(o, 1), L.top[0]); line(coast(o, 1));
+          const wood = coast(o, 0.7, -b * 0.03); poly(g, wood, L.top[1]); g.save(); g.clip(); dots(g, x - R, y - R, x + R, y + R, gap, L.top[2], (a, c) => clamp(((a - x) + (c - y)) / R * 0.8 + 0.2, 0, 0.95)); g.restore(); line(wood, 0.022);
+          const s = b * (o.lane ? 0.28 : 0.4), what = v(7);
+          palm(x - R * 0.45, y - R * 0.12, s * 0.9); palm(x + R * 0.42, y - R * 0.2, s);
+          if (what < 0.36) tower(x, y + R * 0.1, s * 1.15); else if (what < 0.75) hut(x, y + R * 0.15, s * 1.25); else palm(x, y + R * 0.05, s * 1.2);
+          palm(x - R * 0.25, y + R * 0.48, s * 0.8);
+        }
+      };
       const build = (i, r) => {
-        const lane = i >= 0 && i < 6, v = rnd(i, r, 3), q = rnd(i, r, 4), x = field.x + i * b, y = r * b, skip = [0.1, 0.62, 0.52, 0.72][stage];
+        const lane = i >= 0 && i < 6, v = rnd(i, r, 3), q = rnd(i, r, 4), x = field.x + i * b, y = r * b, skip = [0, 0.62, 0.52, 0.72][stage];
         if (v < skip + (lane ? 0.12 : -0.14)) return;
         const m = b * (0.13 + q * 0.06), w = b - m * 2, d = w * (0.8 + q * 0.2), h = b * (lane ? 0.16 + q * 0.2 : 0.45 + q * 0.85), X1 = x + m, Y1 = y + m, col = L.top[Math.floor(q * 3)], ty = Y1 - h, cx = X1 + w / 2, cy = ty + d / 2;
         if (stage === 2) {                      // 玄武岩柱：六角形一根一根
@@ -3003,15 +3041,16 @@
         if (!lane && q > 0.45) box(X1 + w * 0.2, Y1 + d * 0.12 - h, w * 0.6, d * 0.55, b * 0.2, L.top[2], L.wall);
         // 牆上的燈
         const nx = Math.max(3, Math.round(w / (b * 0.15))), ny = Math.floor(h / (b * 0.16));
-        for (let a = 0; a < nx; a++) for (let c = 0; c < ny; c++) if (rnd(i * 9 + a, r, 20 + c) < (stage ? 0.25 : 0.55)) { g.fillStyle = L.lit; g.fillRect(X1 + w * (a + 0.22) / nx, ty + d + b * (0.05 + c * 0.16), w / nx * 0.56, b * 0.085); }
+        for (let a = 0; a < nx; a++) for (let c = 0; c < ny; c++) if (rnd(i * 9 + a, r, 20 + c) < 0.25) { g.fillStyle = L.lit; g.fillRect(X1 + w * (a + 0.22) / nx, ty + d + b * (0.05 + c * 0.16), w / nx * 0.56, b * 0.085); }
         if (lane || q <= 0.45) {                // 屋頂設備
-          if (v > (lane ? 0.95 : 0.86) && stage < 2) {          // 停機坪
+          if (v > (lane ? 0.95 : 0.86) && stage === 1) {        // 停機坪
             oval(g, cx, cy, w * 0.36, d * 0.36, L.lit); g.strokeStyle = L.line; g.lineWidth = b * 0.035; g.stroke();
             g.beginPath(); for (const s of [-1, 1]) { g.moveTo(cx + s * w * 0.11, cy - d * 0.15); g.lineTo(cx + s * w * 0.11, cy + d * 0.15); } g.moveTo(cx - w * 0.11, cy); g.lineTo(cx + w * 0.11, cy); g.stroke();
           } else for (let k = 0; k < 2; k++) { const a = X1 + w * (0.16 + k * 0.38), c = ty + d * (0.2 + rnd(i, r, 50 + k) * 0.35), s = b * 0.13, p = [[a, c], [a + s * 1.3, c], [a + s * 1.3, c + s], [a, c + s]]; poly(g, p, mix(col, L.wall, 0.4)); line(p, 0.022); }
         } else { const ay = ty - b * 0.1; g.fillStyle = L.line; g.fillRect(cx - b * 0.016, ay - b * 0.3, b * 0.032, b * 0.34); oval(g, cx, ay - b * 0.3, b * 0.07, b * 0.07, L.line); oval(g, cx, ay - b * 0.3, b * 0.045, b * 0.045, '#d9452f'); }
       };
-      for (let r = -2; r <= N + 2; r++) for (let i = -Math.ceil(field.x / b); i * b + field.x < W; i++) build(i, r);
+      if (!stage) islands();
+      else for (let r = -2; r <= N + 2; r++) for (let i = -Math.ceil(field.x / b); i * b + field.x < W; i++) build(i, r);
       // 中間蓋一層同色薄墨，子彈和敵人才跳得出來
       g.globalAlpha = 0.42; g.fillStyle = L.base; g.fillRect(field.x, 0, field.w, H); g.globalAlpha = 1;
       ground.tile = tile;
@@ -3043,6 +3082,10 @@
       if (stage) for (let i = 0; i < 16; i++) { // 飄過的雪、火星、星塵
         const x = X((i * 37.3) % 100) + Math.sin(t * 0.9 + i) * field.S * 4, y = ((i * 0.173 * field.h) + fx.scroll * field.S * 1.5 + t * 20) % field.h, q = field.S * (0.35 + i % 3 * 0.15);
         oval(gCtx, x, y, q, q, stage === 1 ? '#fff8e7' : L.lit);
+      }
+      else for (let i = 0; i < 5; i++) {        // 海鷗，只在兩側飛
+        const x = X([6, 94, 14, 88, 2][i]) + Math.sin(t * 0.5 + i * 2) * field.S * 4, y = (i * 0.23 * field.h + fx.scroll * field.S * 1.25 + t * 12) % (field.h + 60) - 30, s = field.S * 2.6, f = Math.sin(t * 5 + i) * 0.25;
+        for (const [w, c] of [[1.1, L.line], [0.55, '#fffaf0']]) { gCtx.strokeStyle = c; gCtx.lineWidth = field.S * w; gCtx.lineCap = gCtx.lineJoin = 'round'; gCtx.beginPath(); gCtx.moveTo(x - s, y - s * f); gCtx.quadraticCurveTo(x - s * 0.5, y - s * 0.5, x, y); gCtx.quadraticCurveTo(x + s * 0.5, y - s * 0.5, x + s, y - s * f); gCtx.stroke(); }
       }
       gCtx.drawImage(ground.vignette, 0, 0);
       if (state.overdrive) {                    // 核心全開：放射線
