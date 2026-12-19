@@ -1,4 +1,4 @@
-# Dopa Runner 原地跑步遊戲 🏃
+# Dopa Man 原地跑步遊戲 🏃
 
 對著電腦鏡頭原地跑，你的腳步就是裝甲的動力：每一步都會開火，跑得越快火力越強，跑得越久裝甲越進化。
 
@@ -6,7 +6,7 @@
 
 ## 怎麼打開
 
-線上玩：<https://weiduck.github.io/dopa-runner/>（要允許瀏覽器使用鏡頭）
+線上玩：<https://weiduck.github.io/dopa-man/>（要允許瀏覽器使用鏡頭）
 
 也可以下載後自己開：單一 `index.html`，用瀏覽器開就好。鏡頭模式需要網路（骨架辨識 MediaPipe Pose 從 CDN 載入）。影像只在瀏覽器裡算，不上傳、不存檔。
 

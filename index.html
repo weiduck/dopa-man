@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dopa Runner — 多巴胺生物力學原地跑步遊戲</title>
+  <title>Dopa Man — 用跑步驅動裝甲的原地跑步遊戲</title>
   <!-- MediaPipe Pose 骨架關鍵點追蹤函式庫 -->
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/pose.js" crossorigin="anonymous"></script>
   <style>
@@ -1013,7 +1013,7 @@
   <!-- 開始選單彈窗 -->
   <div class="modal-backdrop" id="startModal">
     <div class="modal-card">
-      <div class="game-title">Dopa Runner</div>
+      <div class="game-title">Dopa Man</div>
       <div class="subtitle">
         你的腳步就是裝甲的動力。原地跑，每一步都會開火。<br>
         跑得越快火力越強，跑得越久裝甲越進化，一路打倒首領！
@@ -2494,9 +2494,9 @@
     }
 
     // 歷來戰績，只存在這個瀏覽器
-    const RECORD_KEY = 'dopa-runner-record';
+    const RECORD_KEY = 'dopa-man-record';
     function loadRecord() {
-      try { return { kills: 0, bosses: 0, level: 0, ...JSON.parse(localStorage.getItem(RECORD_KEY) || '{}') }; }
+      try { return { kills: 0, bosses: 0, level: 0, ...JSON.parse(localStorage.getItem(RECORD_KEY) || localStorage.getItem('dopa-runner-record') || '{}') }; }
       catch { return { kills: 0, bosses: 0, level: 0 }; }
     }
     function saveRecord() {
