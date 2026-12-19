@@ -1127,11 +1127,11 @@
       <div class="body-params-row">
         <div class="param-group">
           <label for="heightInput">身高：</label>
-          <input type="number" id="heightInput" value="170" min="120" max="220" /> cm
+          <input type="number" id="heightInput" value="180" min="120" max="220" /> cm
         </div>
         <div class="param-group">
           <label for="weightInput">體重：</label>
-          <input type="number" id="weightInput" value="65" min="30" max="150" /> kg
+          <input type="number" id="weightInput" value="88" min="30" max="150" /> kg
         </div>
       </div>
 
@@ -1552,7 +1552,7 @@
         this.frameT = 0;
         this.fps = 0;
 
-        this.heightCm = 170;
+        this.heightCm = 180;
         this.detector = new StepDetector();
         this.detector.onStep = (t, cm, backfill) => {
           this.lastStepTime = t;
@@ -2385,8 +2385,8 @@
       duration: 60,        // 0 代表非倒數模式
       timeLeft: 60,
       elapsed: 0,
-      heightCm: 170,       // 使用者身高 (cm)
-      weightKg: 65,        // 使用者體重 (kg)
+      heightCm: 180,       // 使用者身高 (cm)
+      weightKg: 88,        // 使用者體重 (kg)
       score: 0,
       combo: 1,
       stepCount: 0,
@@ -3567,8 +3567,8 @@
 
     async function beginSession(useCamera) {
       audio.init();
-      state.heightCm = Math.max(120, Math.min(220, Number(document.getElementById('heightInput').value) || 170));
-      state.weightKg = Math.max(30, Math.min(150, Number(document.getElementById('weightInput').value) || 65));
+      state.heightCm = Math.max(120, Math.min(220, Number(document.getElementById('heightInput').value) || 180));
+      state.weightKg = Math.max(30, Math.min(150, Number(document.getElementById('weightInput').value) || 88));
       if (state.goalType !== 'endless') {
         const cfg = GOAL_CONFIGS[state.goalType];
         const rawVal = parseFloat(document.getElementById('goalTargetInput').value);
