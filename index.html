@@ -6,15 +6,15 @@
   <title>Dopa Man — 用跑步驅動的飛行射擊遊戲</title>
   <!-- MediaPipe Pose 骨架關鍵點追蹤函式庫 -->
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/pose.js" crossorigin="anonymous"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Bangers&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg-dark: #070510;
-      --neon-cyan: #00f5ff;
-      --neon-pink: #ff00aa;
-      --neon-gold: #ffd700;
-      --neon-green: #39ff14;
-      --panel-bg: rgba(12, 10, 26, 0.72);
-      --border-glow: rgba(0, 245, 255, 0.35);
+      --ink: #14141c;
+      --page: #ffd21a;
+      --blue: #0a7fd0;
+      --red: #e8334a;
+      --orange: #d95f00;
+      --green: #0c8f5a;
     }
 
     * {
@@ -25,8 +25,8 @@
     }
 
     body {
-      background: var(--bg-dark);
-      color: #eef6ff;
+      background: var(--page);
+      color: var(--ink);
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang TC", "Microsoft JhengHei", sans-serif;
       overflow: hidden;
       height: 100vh;
@@ -55,10 +55,8 @@
     }
 
     .glass-panel {
-      background: var(--panel-bg);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid var(--border-glow);
+      background: var(--ink);
+      border: 2px solid var(--ink);
       border-radius: 16px;
       box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 0 18px rgba(0, 245, 255, 0.06);
       pointer-events: auto;
@@ -81,15 +79,15 @@
       font-size: 11px;
       letter-spacing: 1.5px;
       text-transform: uppercase;
-      color: rgba(255, 255, 255, 0.65);
+      color: rgba(20, 20, 28, 0.78);
     }
 
     .score-value {
       font-size: 36px;
       font-weight: 800;
       letter-spacing: 1px;
-      color: #fff;
-      text-shadow: 0 0 16px var(--neon-cyan);
+      color: var(--ink);
+      text-shadow: none;
       line-height: 1.1;
     }
 
@@ -103,8 +101,8 @@
       font-size: 13px;
       font-weight: 700;
       background: rgba(255, 0, 170, 0.22);
-      border: 1px solid rgba(255, 0, 170, 0.6);
-      color: #ff7ae0;
+      border: 2px solid var(--ink);
+      color: var(--ink);
       transition: transform 0.12s ease;
     }
 
@@ -118,8 +116,8 @@
     .mini-fill { height: 100%; width: 0; border-radius: 999px; background: #b18cff; }
     .mini-fill.shield { background: #00c8ff; }
     .mini-fill.shield.down { background: #ff5f5f; }
-    .mini-fill.fire { background: linear-gradient(90deg, #ffd700, #ff5f2e); }
-    .record-line { text-align: center; font-size: 13px; color: var(--neon-gold); margin-bottom: 8px; }
+    .mini-fill.fire { background: #ff8a1a; }
+    .record-line { text-align: center; font-size: 13px; color: var(--orange); margin-bottom: 8px; }
     .record-line:empty { display: none; }
 
     /* 中央多巴胺能量條與倒數 */
@@ -143,8 +141,8 @@
     .timer-text {
       font-size: 24px;
       font-variant-numeric: tabular-nums;
-      color: var(--neon-cyan);
-      text-shadow: 0 0 12px rgba(0, 245, 255, 0.6);
+      color: var(--blue);
+      text-shadow: none;
     }
 
     .dopamine-bar-wrap {
@@ -163,7 +161,7 @@
 
     .bar-track {
       height: 12px;
-      background: rgba(255, 255, 255, 0.1);
+      background: #fff;
       border-radius: 999px;
       overflow: hidden;
       position: relative;
@@ -173,8 +171,8 @@
       height: 100%;
       width: 0%;
       border-radius: 999px;
-      background: linear-gradient(90deg, var(--neon-cyan), var(--neon-pink), var(--neon-gold));
-      box-shadow: 0 0 14px var(--neon-pink);
+      background: linear-gradient(90deg, var(--blue), var(--red), var(--orange));
+      box-shadow: 0 0 14px var(--red);
       transition: width 0.15s ease-out;
     }
 
@@ -192,7 +190,7 @@
       padding: 8px 18px;
       border-radius: 999px;
       background: linear-gradient(90deg, rgba(255, 0, 170, 0.85), rgba(255, 166, 0, 0.85));
-      color: #fff;
+      color: var(--ink);
       font-weight: 800;
       font-size: 14px;
       box-shadow: 0 0 24px rgba(255, 0, 170, 0.6);
@@ -215,20 +213,19 @@
     }
 
     .icon-btn {
-      background: var(--panel-bg);
-      border: 1px solid var(--border-glow);
-      color: #fff;
+      background: var(--ink);
+      border: 2px solid var(--ink);
+      color: var(--ink);
       padding: 10px 14px;
       border-radius: 12px;
       cursor: pointer;
       font-size: 13px;
       font-weight: 600;
-      backdrop-filter: blur(10px);
       transition: all 0.15s ease;
     }
 
     .icon-btn:hover {
-      border-color: var(--neon-cyan);
+      border-color: var(--blue);
       box-shadow: 0 0 14px rgba(0, 245, 255, 0.35);
       transform: translateY(-1px);
     }
@@ -249,7 +246,7 @@
     .panel-title {
       font-size: 12px;
       font-weight: 700;
-      color: var(--neon-cyan);
+      color: var(--blue);
       letter-spacing: 1px;
       margin-bottom: 10px;
       display: flex;
@@ -265,8 +262,8 @@
     }
 
     .metric-box {
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: #fff;
+      border: 2px solid var(--ink);
       border-radius: 10px;
       padding: 8px 10px;
     }
@@ -281,16 +278,16 @@
     .metric-unit {
       font-size: 11px;
       font-weight: 500;
-      color: rgba(255, 255, 255, 0.55);
+      color: rgba(20, 20, 28, 0.78);
       margin-left: 3px;
     }
 
     #waveCanvas {
       width: 100%;
       height: 54px;
-      background: rgba(0, 0, 0, 0.35);
+      background: #fff;
       border-radius: 8px;
-      border: 1px solid rgba(0, 245, 255, 0.2);
+      border: 2px solid var(--ink);
       display: block;
     }
 
@@ -307,7 +304,7 @@
       border-radius: 10px;
       overflow: hidden;
       background: #0b0918;
-      border: 1px solid rgba(0, 245, 255, 0.3);
+      border: 2px solid var(--ink);
     }
 
     #camOverlay {
@@ -328,13 +325,13 @@
       align-items: center;
       justify-content: space-between;
       font-size: 11px;
-      color: rgba(255, 255, 255, 0.75);
+      color: rgba(20, 20, 28, 0.78);
       gap: 8px;
     }
 
     input[type="range"] {
       flex: 1;
-      accent-color: var(--neon-cyan);
+      accent-color: var(--blue);
       cursor: pointer;
     }
 
@@ -344,7 +341,6 @@
       inset: 0;
       z-index: 30;
       background: rgba(5, 3, 14, 0.78);
-      backdrop-filter: blur(10px);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -362,7 +358,7 @@
       overflow-y: auto;
       padding: 28px 30px;
       text-align: center;
-      border: 1px solid rgba(0, 245, 255, 0.45);
+      border: 2px solid var(--ink);
       background: rgba(14, 11, 32, 0.92);
       border-radius: 24px;
       box-shadow: 0 0 60px rgba(0, 245, 255, 0.18), 0 0 30px rgba(255, 0, 170, 0.15);
@@ -372,7 +368,7 @@
       font-size: 40px;
       font-weight: 900;
       letter-spacing: 3px;
-      background: linear-gradient(90deg, var(--neon-cyan), #fff, var(--neon-pink));
+      background: linear-gradient(90deg, var(--blue), #fff, var(--red));
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       margin-bottom: 6px;
@@ -380,7 +376,7 @@
 
     .subtitle {
       font-size: 14px;
-      color: rgba(255, 255, 255, 0.78);
+      color: rgba(20, 20, 28, 0.78);
       margin-bottom: 22px;
       line-height: 1.6;
     }
@@ -396,16 +392,16 @@
       flex: 1;
       padding: 10px;
       border-radius: 12px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      color: #fff;
+      background: #fff;
+      border: 2px solid var(--ink);
+      color: var(--ink);
       cursor: pointer;
       transition: all 0.15s;
     }
 
     .mode-btn.active {
       background: rgba(0, 245, 255, 0.18);
-      border-color: var(--neon-cyan);
+      border-color: var(--blue);
       box-shadow: 0 0 15px rgba(0, 245, 255, 0.3);
     }
 
@@ -417,7 +413,7 @@
 
     .mode-btn span {
       font-size: 11px;
-      color: rgba(255, 255, 255, 0.65);
+      color: rgba(20, 20, 28, 0.78);
     }
 
     .weight-row {
@@ -427,16 +423,16 @@
       gap: 10px;
       margin-bottom: 22px;
       font-size: 13px;
-      color: rgba(255, 255, 255, 0.8);
+      color: rgba(20, 20, 28, 0.78);
     }
 
     .weight-row input {
       width: 72px;
       padding: 6px 10px;
       border-radius: 8px;
-      border: 1px solid rgba(0, 245, 255, 0.4);
-      background: rgba(0, 0, 0, 0.4);
-      color: #fff;
+      border: 2px solid var(--ink);
+      background: #fff;
+      color: var(--ink);
       font-weight: 700;
       text-align: center;
     }
@@ -455,7 +451,7 @@
       font-weight: 800;
       cursor: pointer;
       color: #060410;
-      background: linear-gradient(90deg, var(--neon-cyan), #69ffdb);
+      background: linear-gradient(90deg, var(--blue), #69ffdb);
       box-shadow: 0 0 24px rgba(0, 245, 255, 0.45);
       transition: transform 0.15s, box-shadow 0.15s;
     }
@@ -468,9 +464,9 @@
     .btn-secondary {
       padding: 12px 20px;
       border-radius: 14px;
-      border: 1px solid rgba(255, 0, 170, 0.55);
+      border: 2px solid var(--ink);
       background: rgba(255, 0, 170, 0.14);
-      color: #ff9be5;
+      color: var(--ink);
       font-size: 14px;
       font-weight: 700;
       cursor: pointer;
@@ -485,8 +481,8 @@
       margin-top: 18px;
       text-align: left;
       font-size: 12px;
-      color: rgba(255, 255, 255, 0.65);
-      background: rgba(255, 255, 255, 0.04);
+      color: rgba(20, 20, 28, 0.78);
+      background: #fff;
       padding: 12px 14px;
       border-radius: 12px;
       line-height: 1.6;
@@ -500,16 +496,16 @@
     }
 
     .summary-item {
-      background: rgba(255, 255, 255, 0.06);
+      background: #fff;
       border-radius: 12px;
       padding: 12px 8px;
-      border: 1px solid rgba(255, 255, 255, 0.1);
+      border: 2px solid var(--ink);
     }
 
     .summary-item .val {
       font-size: 22px;
       font-weight: 800;
-      color: var(--neon-cyan);
+      color: var(--blue);
       margin-top: 4px;
     }
 
@@ -525,7 +521,7 @@
       position: absolute;
       font-weight: 900;
       font-size: 22px;
-      text-shadow: 0 0 14px currentColor;
+      text-shadow: none;
       animation: floatUp 0.9s ease-out forwards;
       white-space: nowrap;
     }
@@ -543,12 +539,12 @@
       transform: translateX(-50%);
       z-index: 12;
       background: rgba(255, 0, 170, 0.25);
-      border: 1px solid rgba(255, 0, 170, 0.6);
+      border: 2px solid var(--ink);
       padding: 8px 18px;
       border-radius: 999px;
       font-size: 13px;
       font-weight: 700;
-      color: #ffd0f2;
+      color: var(--ink);
       display: none;
     }
 
@@ -582,16 +578,16 @@
       width: 14px;
       height: 14px;
       border-radius: 50%;
-      background: var(--neon-pink);
-      box-shadow: 0 0 10px var(--neon-pink);
+      background: var(--red);
+      box-shadow: 0 0 10px var(--red);
       transform: scale(0.85);
       transition: transform 0.08s ease-out, background 0.08s ease-out, box-shadow 0.08s ease-out;
     }
 
     .beat-dot.pulse {
       transform: scale(1.45);
-      background: var(--neon-gold);
-      box-shadow: 0 0 20px var(--neon-gold);
+      background: var(--orange);
+      box-shadow: 0 0 20px var(--orange);
     }
 
     .beat-judge {
@@ -611,7 +607,7 @@
       gap: 14px;
       margin-bottom: 16px;
       font-size: 13px;
-      color: rgba(255, 255, 255, 0.85);
+      color: rgba(20, 20, 28, 0.78);
     }
 
     .param-group {
@@ -624,9 +620,9 @@
       width: 68px;
       padding: 6px 8px;
       border-radius: 8px;
-      border: 1px solid rgba(0, 245, 255, 0.4);
-      background: rgba(0, 0, 0, 0.45);
-      color: #fff;
+      border: 2px solid var(--ink);
+      background: #fff;
+      color: var(--ink);
       font-weight: 700;
       text-align: center;
     }
@@ -638,7 +634,7 @@
 
     .bpm-selector-label {
       font-size: 12px;
-      color: rgba(255, 255, 255, 0.72);
+      color: rgba(20, 20, 28, 0.78);
       margin-bottom: 8px;
     }
 
@@ -652,9 +648,9 @@
     .bpm-btn {
       padding: 7px 11px;
       border-radius: 10px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      color: #ddd;
+      background: #fff;
+      border: 2px solid var(--ink);
+      color: var(--ink);
       font-size: 12px;
       font-weight: 700;
       cursor: pointer;
@@ -663,8 +659,8 @@
 
     .bpm-btn.active {
       background: rgba(255, 0, 170, 0.22);
-      border-color: var(--neon-pink);
-      color: #fff;
+      border-color: var(--red);
+      color: var(--ink);
       box-shadow: 0 0 12px rgba(255, 0, 170, 0.35);
     }
 
@@ -676,8 +672,8 @@
       transform: translate(-50%, -20px);
       z-index: 60;
       background: rgba(20, 12, 38, 0.94);
-      border: 1px solid var(--neon-pink);
-      color: #fff;
+      border: 2px solid var(--ink);
+      color: var(--ink);
       padding: 12px 22px;
       border-radius: 12px;
       font-size: 13px;
@@ -729,9 +725,9 @@
     .goal-type-btn {
       padding: 8px 4px;
       border-radius: 11px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      color: #ddd;
+      background: #fff;
+      border: 2px solid var(--ink);
+      color: var(--ink);
       font-size: 12px;
       font-weight: 700;
       cursor: pointer;
@@ -744,14 +740,14 @@
 
     .goal-type-btn.active {
       background: rgba(0, 245, 255, 0.18);
-      border-color: var(--neon-cyan);
-      color: #fff;
+      border-color: var(--blue);
+      color: var(--ink);
       box-shadow: 0 0 14px rgba(0, 245, 255, 0.3);
     }
 
     .goal-config-box {
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(0, 245, 255, 0.25);
+      background: #fff;
+      border: 2px solid var(--ink);
       border-radius: 14px;
       padding: 10px 14px;
       display: flex;
@@ -769,7 +765,7 @@
       justify-content: space-between;
       gap: 10px;
       font-size: 13px;
-      color: rgba(255, 255, 255, 0.88);
+      color: rgba(20, 20, 28, 0.78);
     }
 
     .goal-input-group {
@@ -782,9 +778,9 @@
       width: 84px;
       padding: 6px 8px;
       border-radius: 8px;
-      border: 1px solid rgba(0, 245, 255, 0.45);
-      background: rgba(0, 0, 0, 0.48);
-      color: var(--neon-cyan);
+      border: 2px solid var(--ink);
+      background: #fff;
+      color: var(--blue);
       font-size: 15px;
       font-weight: 800;
       text-align: center;
@@ -800,8 +796,8 @@
       padding: 4px 10px;
       border-radius: 999px;
       background: rgba(0, 245, 255, 0.1);
-      border: 1px solid rgba(0, 245, 255, 0.3);
-      color: #b8faff;
+      border: 2px solid var(--ink);
+      color: var(--ink);
       font-size: 11px;
       font-weight: 700;
       cursor: pointer;
@@ -811,8 +807,8 @@
     .goal-preset-chip:hover,
     .goal-preset-chip.active {
       background: rgba(0, 245, 255, 0.28);
-      border-color: var(--neon-cyan);
-      color: #fff;
+      border-color: var(--blue);
+      color: var(--ink);
     }
 
     /* HUD 目標進度條 */
@@ -829,7 +825,7 @@
       height: 100%;
       width: 0%;
       border-radius: 999px;
-      background: linear-gradient(90deg, var(--neon-green), var(--neon-cyan));
+      background: linear-gradient(90deg, var(--green), var(--blue));
       box-shadow: 0 0 12px rgba(57, 255, 20, 0.6);
       transition: width 0.2s ease-out;
     }
@@ -843,14 +839,14 @@
       font-size: 13px;
       font-weight: 800;
       background: rgba(57, 255, 20, 0.18);
-      border: 1px solid var(--neon-green);
-      color: var(--neon-green);
+      border: 2px solid var(--ink);
+      color: var(--green);
     }
 
     .goal-badge.partial {
       background: rgba(0, 245, 255, 0.16);
-      border-color: var(--neon-cyan);
-      color: var(--neon-cyan);
+      border-color: var(--blue);
+      color: var(--blue);
     }
 
     /* 左右兩欄儀表板，中間整條留給戰場 */
@@ -874,6 +870,60 @@
       .biomech-panel, .score-card .armor-row:last-child { display: none; }
       .challenge-banner { top: 50%; font-size: 12px; }
     }
+
+    /* ===== 美式漫畫外觀：白底、粗黑框、實心陰影 ===== */
+    .glass-panel { background: #fff; border: 3px solid var(--ink); border-radius: 4px; box-shadow: 5px 5px 0 var(--ink); }
+    .score-value, .timer-text, .metric-val, .summary-item .val { font-family: Bangers, "PingFang TC", "Microsoft JhengHei", sans-serif; font-weight: 400; letter-spacing: 1px; }
+    .score-value { font-size: 44px; line-height: 1; color: var(--red); }
+    .timer-text { font-size: 30px; line-height: 1; color: var(--ink); }
+    .metric-val { font-size: 22px; line-height: 1.1; }
+    .combo-badge { background: #ffe14a; border: 2px solid var(--ink); color: var(--ink); border-radius: 4px; transform: rotate(-2deg); }
+    .combo-badge.pop { transform: rotate(-2deg) scale(1.18); }
+    .bar-track, .armor-hud .bar-track { height: 12px; background: #fff; border: 2px solid var(--ink); border-radius: 0; }
+    .mini-fill, .bar-fill, .goal-bar-fill { border-radius: 0; box-shadow: none; }
+    .mini-fill { background: #7a3cc2; }
+    .mini-fill.shield { background: #18b5b0; }
+    .mini-fill.shield.down { background: #e8334a; }
+    .mini-fill.fire { background: #ff8a1a; }
+    .bar-fill { background: #ffc21a; }
+    .overdrive-active .bar-fill { background: #e8334a; }
+    .goal-bar-fill { background: #36c24a; }
+    .metric-box { border-radius: 4px; }
+    .icon-btn, .btn-primary, .btn-secondary, .mode-btn, .bpm-btn, .goal-type-btn, .goal-preset-chip {
+      background: #fff; color: var(--ink); border: 2.5px solid var(--ink); border-radius: 4px; box-shadow: 3px 3px 0 var(--ink); font-weight: 800;
+    }
+    .icon-btn:hover, .btn-primary:hover, .btn-secondary:hover, .goal-preset-chip:hover { border-color: var(--ink); color: var(--ink); background: #fff3a8; transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--ink); }
+    .bpm-btn, .goal-preset-chip { box-shadow: none; }
+    .btn-primary { background: var(--red); color: #fff; font-size: 18px; box-shadow: 5px 5px 0 var(--ink); }
+    .btn-primary:hover { background: #ff4b62; color: #fff; box-shadow: 6px 6px 0 var(--ink); }
+    .goal-type-btn.active, .bpm-btn.active, .goal-preset-chip.active, .mode-btn.active { background: #ffd21a; color: var(--ink); border-color: var(--ink); }
+    .modal-backdrop { background: rgba(20, 20, 40, 0.45); }
+    .modal-card { background: #fff; border: 4px solid var(--ink); border-radius: 6px; box-shadow: 10px 10px 0 var(--ink); }
+    .game-title {
+      background: none; -webkit-text-fill-color: #ffd21a; color: #ffd21a; -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill;
+      font-family: Bangers, "PingFang TC", "Microsoft JhengHei", sans-serif; font-size: 62px; line-height: 1.15; transform: rotate(-2deg);
+    }
+    .goal-config-box, .tips-box, .summary-item { border: 2px solid var(--ink); border-radius: 4px; background: #eef8ff; }
+    .tips-box { background: #fff8d6; }
+    .goal-input-group input, .param-group input, .weight-row input { background: #fff; color: var(--ink); border: 2px solid var(--ink); border-radius: 4px; }
+    .goal-badge, .goal-badge.partial { background: #36c24a; color: #fff; border: 2.5px solid var(--ink); border-radius: 4px; }
+    .goal-badge.partial { background: #ff8a1a; }
+    .float-msg { font-size: 27px; text-shadow: none; -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; }
+    .toast-msg { background: #fff; color: var(--ink); border: 3px solid var(--ink); border-radius: 4px; box-shadow: 5px 5px 0 var(--ink); font-weight: 800; }
+    .demo-hint, .challenge-banner { background: #ffe14a; color: var(--ink); border: 3px solid var(--ink); border-radius: 4px; box-shadow: 4px 4px 0 var(--ink); }
+    .demo-hint { white-space: nowrap; }
+    .challenge-banner { background: var(--red); color: #fff; }
+    .beat-dot { background: var(--red); border: 2px solid var(--ink); box-shadow: none; }
+    .beat-dot.pulse { background: #ffd21a; box-shadow: none; }
+    .cam-wrapper, #waveCanvas { border: 2px solid var(--ink); border-radius: 0; background: #eef8ff; }
+    .goal-type-btn.active { box-shadow: 3px 3px 0 var(--ink); }
+    .bpm-btn.active, .goal-preset-chip.active { box-shadow: none; }
+    .metric-unit, .metric-val div { font-family: -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif; letter-spacing: 0; }
+    .modal-card { padding: 20px 28px; }
+    .subtitle { margin-bottom: 14px; }
+    .bpm-btn { padding: 7px 8px; }
+    @media (max-height: 800px) { .game-title { font-size: 50px; margin-bottom: 2px; } .goal-selector-wrap, .body-params-row, .bpm-selector-wrap { margin-bottom: 10px; } .btn-primary { padding: 11px 20px; } .btn-secondary { padding: 10px 18px; } .tips-box { margin-top: 14px; } }
+    @media (max-width: 979px) { .score-value { font-size: 32px; } .timer-pill { flex-wrap: wrap; } }
   </style>
 </head>
 <body>
@@ -916,44 +966,44 @@
       <div class="glass-panel biomech-panel">
         <div class="panel-title">
           <span>🧬 運動生物力學即時分析</span>
-          <span id="biomechStatus" style="color: var(--neon-green);">待機中</span>
+          <span id="biomechStatus" style="color: var(--green);">待機中</span>
         </div>
         <div class="metrics-grid">
           <div class="metric-box">
             <div class="label-xs">即時步頻</div>
-            <div class="metric-val" style="color: var(--neon-cyan);">
+            <div class="metric-val" style="color: var(--blue);">
               <span id="spmVal">0</span><span class="metric-unit">SPM</span>
             </div>
           </div>
           <div class="metric-box">
             <div class="label-xs">等效時速</div>
-            <div class="metric-val" style="color: var(--neon-pink);">
+            <div class="metric-val" style="color: var(--red);">
               <span id="speedVal">0.0</span><span class="metric-unit">km/h</span>
             </div>
           </div>
           <div class="metric-box">
             <div class="label-xs">等效步幅 / 距離</div>
-            <div class="metric-val" style="color: #7bf0ff;">
+            <div class="metric-val" style="color: var(--blue);">
               <span id="strideVal">0</span><span class="metric-unit">cm</span>
-              <div style="font-size:11px; color:rgba(255,255,255,0.75); font-weight:600;" id="distHudVal">0 m</div>
+              <div style="font-size:11px; color:rgba(20,20,28,0.78); font-weight:600;" id="distHudVal">0 m</div>
             </div>
           </div>
           <div class="metric-box">
             <div class="label-xs">垂直振幅 VO</div>
-            <div class="metric-val" style="color: #c58cff;">
+            <div class="metric-val" style="color: #7a3cc2;">
               <span id="voVal">0.0</span><span class="metric-unit">cm</span>
             </div>
           </div>
           <div class="metric-box">
             <div class="label-xs">垂直功率 / 熱量</div>
-            <div class="metric-val" style="color: var(--neon-gold);">
+            <div class="metric-val" style="color: var(--orange);">
               <span id="powerVal">0</span><span class="metric-unit">W</span>
-              <div style="font-size:11px; color:rgba(255,255,255,0.75); font-weight:600;"><span id="kcalVal">0.0</span> kcal</div>
+              <div style="font-size:11px; color:rgba(20,20,28,0.78); font-weight:600;"><span id="kcalVal">0.0</span> kcal</div>
             </div>
           </div>
           <div class="metric-box">
             <div class="label-xs">擺臂對稱度</div>
-            <div class="metric-val" style="color: var(--neon-green);">
+            <div class="metric-val" style="color: var(--green);">
               <span id="symVal">--</span><span class="metric-unit">%</span>
             </div>
           </div>
@@ -990,8 +1040,8 @@
         <!-- 自訂運動目標進度條 -->
         <div class="glass-panel goal-progress-wrap" id="goalProgressWrap">
           <div class="dopamine-header">
-            <span id="goalProgressLabel" style="color: var(--neon-green);">🎯 時間目標：0 / 1 分鐘</span>
-            <span id="goalProgressPct" style="color: var(--neon-green);">0%</span>
+            <span id="goalProgressLabel" style="color: var(--green);">🎯 時間目標：0 / 1 分鐘</span>
+            <span id="goalProgressPct" style="color: var(--green);">0%</span>
           </div>
           <div class="bar-track" style="height: 9px;">
             <div class="goal-bar-fill" id="goalProgressFill"></div>
@@ -1002,10 +1052,10 @@
         <div class="glass-panel bpm-sync-bar hidden" id="bpmSyncBar">
           <div class="beat-pulse-wrap">
             <div class="beat-dot" id="beatDot"></div>
-            <span id="bpmTargetLabel" style="color: var(--neon-pink);">🎵 160 BPM</span>
+            <span id="bpmTargetLabel" style="color: var(--red);">🎵 160 BPM</span>
           </div>
-          <div class="beat-judge" id="beatJudgeText" style="color: #aaa;">跟隨鼓點踏步</div>
-          <div style="color: var(--neon-cyan);">同步率 <span id="beatSyncRate">--</span>%</div>
+          <div class="beat-judge" id="beatJudgeText" style="color: #666a78;">跟隨鼓點踏步</div>
+          <div style="color: var(--blue);">同步率 <span id="beatSyncRate">--</span>%</div>
         </div>
 
       </div>
@@ -1014,7 +1064,7 @@
       <div class="glass-panel camera-panel">
         <div class="panel-title">
           <span>📷 上半身視覺追蹤</span>
-          <span id="inputSourceBadge" style="color: var(--neon-cyan);">待啟動</span>
+          <span id="inputSourceBadge" style="color: var(--blue);">待啟動</span>
         </div>
         <div class="cam-wrapper">
           <canvas id="camOverlay" width="240" height="180"></canvas>
@@ -1276,7 +1326,7 @@
         });
       }
 
-      // BPM 節拍同步訓練：賽博龐克電子鼓點 + 合成貝斯脈衝
+      // BPM 節拍同步訓練：電子鼓點 + 合成貝斯脈衝
       playBeatPulse(beatIndex, overdrive = false) {
         if (!this.enabled || !this.ctx) return;
         const now = this.ctx.currentTime;
@@ -1650,7 +1700,7 @@
           showToast('無法開啟鏡頭。請確認瀏覽器權限，或改用鍵盤模擬。');
           return false;
         }
-        this.setBadge('載入骨架辨識...', '#ffd700');
+        this.setBadge('載入骨架辨識...', '#d95f00');
         await this.initMediaPipe();
         if (!this.poseReady) {
           this.stopCamera();
@@ -1700,13 +1750,13 @@
         const seen = this.latestLandmarks && now - this.lastPoseTime < 600;
         if (!seen) {
           this.posY = 0;
-          this.setBadge('找不到雙肩，請入鏡', '#ff7ae0');
+          this.setBadge('找不到雙肩，請入鏡', '#d81b60');
         } else if (this.fps && this.fps < 12) {
-          this.setBadge(`影格太低（${Math.round(this.fps)}），可能漏步`, '#ffd700');
+          this.setBadge(`影格太低（${Math.round(this.fps)}），可能漏步`, '#d95f00');
         } else if (this.moving) {
-          this.setBadge('計步中', '#39ff14');
+          this.setBadge('計步中', '#0c8f5a');
         } else {
-          this.setBadge('已鎖定，開始跑', '#00f5ff');
+          this.setBadge('已鎖定，開始跑', '#0a7fd0');
         }
         this.pushWave(this.posY);
         this.drawCameraOverlay(seen);
@@ -1739,18 +1789,16 @@
         ctx.clearRect(0, 0, w, h);
 
         // 繪製中央基準線
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.strokeStyle = 'rgba(20, 20, 28, 0.25)';
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(0, h / 2);
         ctx.lineTo(w, h / 2);
         ctx.stroke();
 
-        // 繪製霓虹波形曲線
-        ctx.strokeStyle = '#00f5ff';
-        ctx.lineWidth = 2;
-        ctx.shadowColor = '#00f5ff';
-        ctx.shadowBlur = 6;
+        // 繪製波形曲線
+        ctx.strokeStyle = '#e8334a';
+        ctx.lineWidth = 3;
         ctx.beginPath();
         const stepX = w / (this.waveHistory.length - 1);
         for (let i = 0; i < this.waveHistory.length; i++) {
@@ -1761,7 +1809,6 @@
           else ctx.lineTo(x, y);
         }
         ctx.stroke();
-        ctx.shadowBlur = 0;
       }
 
       drawCameraOverlay(usingMediaPipe = false) {
@@ -1775,8 +1822,8 @@
         ctx.drawImage(this.video, -w, 0, w, h);
         ctx.restore();
 
-        // 半透明賽博濾鏡
-        ctx.fillStyle = 'rgba(7, 5, 22, 0.28)';
+        // 淡淡壓暗，骨架線才清楚
+        ctx.fillStyle = 'rgba(20, 20, 60, 0.14)';
         ctx.fillRect(0, 0, w, h);
 
         if (usingMediaPipe && this.latestLandmarks) {
@@ -1788,27 +1835,24 @@
             return { x: (1 - p.x) * w, y: p.y * h };
           };
 
-          // 繪製上半身霓虹骨架連線
+          // 繪製上半身骨架連線
           const links = [
-            [11, 12, '#00f5ff'], // 雙肩
-            [11, 13, '#ff00aa'], [13, 15, '#ff00aa'], // 左臂
-            [12, 14, '#39ff14'], [14, 16, '#39ff14'], // 右臂
+            [11, 12, '#ffe14a'], // 雙肩
+            [11, 13, '#ff4b62'], [13, 15, '#ff4b62'], // 左臂
+            [12, 14, '#36d6ff'], [14, 16, '#36d6ff'], // 右臂
           ];
 
-          ctx.lineWidth = 2.5;
+          ctx.lineWidth = 4;
           links.forEach(([a, b, color]) => {
             const p1 = pt(a), p2 = pt(b);
             if (p1 && p2) {
               ctx.strokeStyle = color;
-              ctx.shadowColor = color;
-              ctx.shadowBlur = 8;
               ctx.beginPath();
               ctx.moveTo(p1.x, p1.y);
               ctx.lineTo(p2.x, p2.y);
               ctx.stroke();
             }
           });
-          ctx.shadowBlur = 0;
 
           // 繪製上半身質心基準點（雙肩中點）與鼻子連線
           const lSh = pt(11), rSh = pt(12), nose = pt(0);
@@ -1816,36 +1860,36 @@
             const midX = (lSh.x + rSh.x) * 0.5;
             const midY = (lSh.y + rSh.y) * 0.5;
             if (nose) {
-              ctx.strokeStyle = 'rgba(0, 245, 255, 0.5)';
+              ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
               ctx.lineWidth = 1.5;
               ctx.beginPath();
               ctx.moveTo(nose.x, nose.y);
               ctx.lineTo(midX, midY);
               ctx.stroke();
             }
-            ctx.fillStyle = '#ffd700';
+            ctx.fillStyle = '#ffe14a';
             ctx.beginPath();
             ctx.arc(midX, midY, 5, 0, Math.PI * 2);
             ctx.fill();
           }
 
-          // 繪製關鍵關節發光節點
+          // 繪製關鍵關節節點
           [0, 11, 12, 13, 14, 15, 16].forEach((idx) => {
             const p = pt(idx);
             if (!p) return;
-            ctx.fillStyle = idx === 0 ? '#00f5ff' : '#ffffff';
+            ctx.fillStyle = idx === 0 ? '#ffe14a' : '#ffffff';
             ctx.beginPath();
             ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
             ctx.fill();
           });
 
-          ctx.fillStyle = '#39ff14';
+          ctx.fillStyle = '#a6ff6b';
           ctx.font = 'bold 10px sans-serif';
           ctx.fillText('POSE LOCKED', 8, 14);
           return;
         }
 
-        ctx.fillStyle = '#ff7ae0';
+        ctx.fillStyle = '#ffffff';
         ctx.font = 'bold 13px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('請讓頭和雙肩入鏡', w / 2, h / 2);
@@ -1856,15 +1900,15 @@
         const ctx = this.overlayCtx;
         const w = this.overlayCanvas.width;
         const h = this.overlayCanvas.height;
-        ctx.fillStyle = '#0d0a1f';
+        ctx.fillStyle = '#eef8ff';
         ctx.fillRect(0, 0, w, h);
-        ctx.strokeStyle = 'rgba(0, 245, 255, 0.3)';
+        ctx.strokeStyle = '#14141c';
         ctx.strokeRect(10, 10, w - 20, h - 20);
-        ctx.fillStyle = '#00f5ff';
+        ctx.fillStyle = '#14141c';
         ctx.font = 'bold 13px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('模擬感測模式', w / 2, h / 2 - 8);
-        ctx.fillStyle = 'rgba(255,255,255,0.6)';
+        ctx.fillStyle = 'rgba(20,20,28,0.75)';
         ctx.font = '11px sans-serif';
         ctx.fillText('按 [Space] 模擬踏步與擺臂', w / 2, h / 2 + 14);
         ctx.textAlign = 'left';
@@ -1877,17 +1921,17 @@
     //     即時步頻 → 火力與靈活度；累積踏步 → 裝甲等級；停下來時戰場凍結
     // =========================================================================
     const ARMOR_LEVELS = [
-      { xp: 0,    name: '原型裝甲', unlock: '脈衝機砲',     main: '#5d6b85', trim: '#9fb4d6', glow: '#00f5ff' },
-      { xp: 25,   name: '雙砲裝甲', unlock: '雙管機砲',     main: '#3f6fa8', trim: '#a9d8ff', glow: '#00f5ff' },
-      { xp: 75,   name: '散射裝甲', unlock: '三向散射',     main: '#1f8fa6', trim: '#b8fff6', glow: '#5dfff0' },
-      { xp: 160,  name: '飛彈裝甲', unlock: '追蹤飛彈',     main: '#5a4bc4', trim: '#d3c9ff', glow: '#b18cff' },
-      { xp: 320,  name: '僚機裝甲', unlock: '護衛僚機',     main: '#8a35c9', trim: '#f1c8ff', glow: '#ff7ae0' },
-      { xp: 650,  name: '重砲裝甲', unlock: '爆裂彈',       main: '#20263a', trim: '#39ff14', glow: '#39ff14' },
-      { xp: 1200, name: '星核裝甲', unlock: '護盾加速回充', main: '#e8eefc', trim: '#00c8ff', glow: '#00f5ff' },
-      { xp: 2100, name: '極光裝甲', unlock: '五向全武裝',   main: '#f7f4ff', trim: '#ff5fd2', glow: '#fff59d' }
+      { xp: 0,    name: '原型裝甲', unlock: '脈衝機砲',     main: '#dbe3ee', trim: '#8fa3bf', glow: '#ff8a1a' },
+      { xp: 25,   name: '雙砲裝甲', unlock: '雙管機砲',     main: '#ffffff', trim: '#3f8ff0', glow: '#ff8a1a' },
+      { xp: 75,   name: '散射裝甲', unlock: '三向散射',     main: '#ffffff', trim: '#18b5b0', glow: '#ff6a1a' },
+      { xp: 160,  name: '飛彈裝甲', unlock: '追蹤飛彈',     main: '#ffffff', trim: '#7a4be0', glow: '#ffd21a' },
+      { xp: 320,  name: '僚機裝甲', unlock: '護衛僚機',     main: '#ffffff', trim: '#f0489a', glow: '#ffd21a' },
+      { xp: 650,  name: '重砲裝甲', unlock: '爆裂彈',       main: '#56627f', trim: '#36c24a', glow: '#ffd21a' },
+      { xp: 1200, name: '星核裝甲', unlock: '護盾加速回充', main: '#ffffff', trim: '#ffb61a', glow: '#e8334a' },
+      { xp: 2100, name: '極光裝甲', unlock: '五向全武裝',   main: '#ffe26a', trim: '#e8334a', glow: '#ffffff' }
     ];
     const BOSS_NAMES = ['鏽蝕巨像', '雷暴母艦', '黑曜堡壘', '虛空引擎'];
-    const STAGE_NAMES = ['霓虹都會', '夜海航道', '熔岩荒原', '環軌星港'];
+    const STAGE_NAMES = ['晴空都會', '碧海航道', '熔岩荒原', '環軌星港'];
     const WEAPON_NAMES = { vulcan: '散射機砲', laser: '貫穿雷射' };
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -2394,7 +2438,7 @@
       }
     }
 
-    function spawnFloatingText(text, color = '#00f5ff', xPct = 50, yPct = 42) {
+    function spawnFloatingText(text, color = '#8df0ff', xPct = 50, yPct = 42) {
       const container = document.getElementById('floatingFeedback');
       const el = document.createElement('div');
       el.className = 'float-msg';
@@ -2429,10 +2473,10 @@
     const Y = (y) => y * field.S;
 
     const ITEM_LOOK = {
-      gem: { color: '#5dfff0', text: '' },
-      power: { color: '#ffd700', text: 'P' },
-      shield: { color: '#39ff14', text: 'S' },
-      weapon: { color: '#ff7ae0', text: 'W' }
+      gem: { color: '#5ff0e0', text: '' },
+      power: { color: '#ffd21a', text: 'P' },
+      shield: { color: '#6be05a', text: 'S' },
+      weapon: { color: '#ff8ac8', text: 'W' }
     };
 
     const combat = new Combat((type, data) => {
@@ -2445,17 +2489,17 @@
         if (fx.sparks.length < 40) fx.sparks.push({ x: data.x, y: data.y, t: 0 });
       } else if (type === 'kill') {
         const boss = data.kind === 'boss', x = X(data.x), y = Y(data.y);
-        spawnParticles(x, y, boss ? '#ffd700' : '#ff8a3d', boss ? 70 : 12);
-        fx.rings.push({ x, y, r: data.r * field.S * 0.6, t: 0, color: boss ? '#ffd700' : '#ff8a3d', big: boss });
+        spawnParticles(x, y, boss ? '#ffe14a' : '#ff8a1a', boss ? 50 : 8);
+        fx.rings.push({ x, y, r: data.r * field.S * 0.6, t: 0, big: boss, seed: combat.kills, word: boss ? '轟！' : combat.kills % 3 === 0 ? ['砰！', '碰！', '鏘！'][combat.kills / 3 % 3] : '' });
         audio.playExplosion(boss);
         const pts = { scout: 60, tank: 150, boss: 800 }[data.kind] * (state.overdrive ? 2 : 1);
         state.score += pts;
         if (boss) {
           state.shake = 16;
           audio.playFanfare();
-          spawnFloatingText(`💥 擊破「${data.name}」 +${pts}`, '#ffd700', 50, 36);
+          spawnFloatingText(`💥 擊破「${data.name}」 +${pts}`, '#ffe14a', 50, 36);
           const stage = STAGE_NAMES[(combat.wave - 1) % STAGE_NAMES.length];
-          setTimeout(() => state.running && spawnFloatingText(`第 ${combat.wave} 關　${stage}`, '#7bf0ff', 50, 30), 1300);
+          setTimeout(() => state.running && spawnFloatingText(`第 ${combat.wave} 關　${stage}`, '#8df0ff', 50, 30), 1300);
         }
       } else if (type === 'item') {
         const L = ITEM_LOOK[data.kind];
@@ -2469,204 +2513,305 @@
         audio.playFanfare();
         spawnFloatingText(`🦾 裝甲 Lv.${combat.level}：${data.unlock}`, data.glow, 50, 56);
       } else if (type === 'boss') {
-        spawnFloatingText(`⚠️ WARNING　首領「${data.name}」`, '#ff5f5f', 50, 40);
+        spawnFloatingText(`⚠️ WARNING　首領「${data.name}」`, '#ff6b7c', 50, 40);
       } else if (type === 'hurt') {
         fx.hurtFlash = 1;
         state.shake = Math.max(state.shake, 9);
         audio.playHit();
       } else if (type === 'overheat') {
-        spawnFloatingText('🛡️ 護盾重啟中，繼續跑！', '#ff9f5f', 50, 60);
+        spawnFloatingText('🛡️ 護盾重啟中，繼續跑！', '#ffb04a', 50, 60);
       } else if (type === 'reboot') {
-        spawnFloatingText('🛡️ 護盾恢復！', '#39ff14', 50, 60);
+        spawnFloatingText('🛡️ 護盾恢復！', '#a6ff6b', 50, 60);
       }
     });
 
-    function poly(pts, fill, stroke, lw = 2) {
+    // ---- 美式漫畫畫法：粗黑線、平塗、右側壓一塊陰影 ----
+    const INK = '#14141c';
+    const inkW = () => Math.max(1.6, field.S * 0.46);
+
+    function path(pts) {
       gCtx.beginPath();
       pts.forEach(([x, y], i) => (i ? gCtx.lineTo(x, y) : gCtx.moveTo(x, y)));
       gCtx.closePath();
-      if (fill) { gCtx.fillStyle = fill; gCtx.fill(); }
-      if (stroke) { gCtx.strokeStyle = stroke; gCtx.lineWidth = lw; gCtx.stroke(); }
     }
 
-    function limb(x1, y1, x2, y2, w1, w2, fill, stroke) {
-      const a = Math.atan2(y2 - y1, x2 - x1) + Math.PI / 2;
-      const c = Math.cos(a), s = Math.sin(a);
-      poly([[x1 + c * w1, y1 + s * w1], [x2 + c * w2, y2 + s * w2], [x2 - c * w2, y2 - s * w2], [x1 - c * w1, y1 - s * w1]], fill, stroke, 1.5);
+    // 塗色 → 右側陰影 → 墨線
+    function toon(pts, fill, lw = inkW()) {
+      path(pts);
+      gCtx.fillStyle = fill; gCtx.fill();
+      let a = Infinity, b = -Infinity, t = Infinity, d = -Infinity;
+      for (const [x, y] of pts) { a = Math.min(a, x); b = Math.max(b, x); t = Math.min(t, y); d = Math.max(d, y); }
+      gCtx.save(); gCtx.clip();
+      gCtx.fillStyle = 'rgba(20,20,70,0.24)';
+      gCtx.fillRect(a + (b - a) * 0.66, t, b - a, d - t);
+      gCtx.restore();
+      path(pts);
+      gCtx.lineJoin = 'round'; gCtx.strokeStyle = INK; gCtx.lineWidth = lw; gCtx.stroke();
     }
 
-    // 發光圓點先畫好重複貼，比每次算陰影快很多
-    const glowCache = {};
-    function glow(color, x, y, r, alpha = 1) {
-      let c = glowCache[color];
-      if (!c) {
-        c = glowCache[color] = document.createElement('canvas');
-        c.width = c.height = 64;
-        const g = c.getContext('2d'), rg = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-        rg.addColorStop(0, color); rg.addColorStop(0.35, color + '99'); rg.addColorStop(1, color + '00');
-        g.fillStyle = rg; g.fillRect(0, 0, 64, 64);
+    function inkDot(x, y, r, fill, lw = inkW()) {
+      gCtx.beginPath(); gCtx.arc(x, y, r, 0, Math.PI * 2);
+      gCtx.fillStyle = fill; gCtx.fill();
+      if (lw) { gCtx.strokeStyle = INK; gCtx.lineWidth = lw; gCtx.stroke(); }
+    }
+
+    // 爆炸星形
+    function burst(x, y, r, fill, seed = 1, n = 11, lw = inkW()) {
+      const pts = [];
+      for (let i = 0; i < n * 2; i++) {
+        const j = Math.abs(Math.sin((i + 1) * 12.9898 + seed * 78.233) * 43758.5453) % 1;
+        const k = r * (i % 2 ? 0.58 : 0.95 + j * 0.4), a = i / n * Math.PI;
+        pts.push([x + Math.cos(a) * k, y + Math.sin(a) * k]);
       }
-      gCtx.globalAlpha = alpha;
-      gCtx.drawImage(c, x - r, y - r, r * 2, r * 2);
-      gCtx.globalAlpha = 1;
+      path(pts);
+      gCtx.fillStyle = fill; gCtx.fill();
+      if (lw) { gCtx.lineJoin = 'round'; gCtx.strokeStyle = INK; gCtx.lineWidth = lw; gCtx.stroke(); }
+    }
+
+    function flame(x, y, w, len) {
+      for (const [k, c] of [[1, '#ff8a1a'], [0.6, '#ffe14a']]) {
+        path([[x - w * k, y], [x + w * k, y], [x + w * 0.35 * k, y + len * 0.7 * k], [x, y + len * k], [x - w * 0.45 * k, y + len * 0.6 * k]]);
+        gCtx.fillStyle = c; gCtx.fill();
+        if (k === 1) { gCtx.lineJoin = 'round'; gCtx.strokeStyle = INK; gCtx.lineWidth = inkW() * 0.8; gCtx.stroke(); }
+      }
+    }
+
+    function shout(text, x, y, size, fill, rot = -0.12) {
+      gCtx.save();
+      gCtx.translate(x, y); gCtx.rotate(rot);
+      gCtx.font = `900 ${Math.round(size)}px "PingFang TC", "Microsoft JhengHei", sans-serif`;
+      gCtx.textAlign = 'center'; gCtx.textBaseline = 'middle'; gCtx.lineJoin = 'round';
+      gCtx.strokeStyle = INK; gCtx.lineWidth = size * 0.28; gCtx.strokeText(text, 0, 0);
+      gCtx.fillStyle = fill; gCtx.fillText(text, 0, 0);
+      gCtx.restore();
     }
 
     // ---- 地面：每一關畫一張可以上下無縫接起來的長圖 ----
-    const ground = { key: '', tile: null };
+    // 背景只用同色系的細線，黑色粗線留給會動的東西，邊跑邊看才分得清楚
+    const STAGE_LOOK = [
+      { base: '#4dbdf3', dot: 'rgba(255,255,255,0.30)', cloud: '#ffffff', line: '#1c7fbd', foe: ['#e8334a', '#7a3cc2'] },
+      { base: '#22b8b4', dot: 'rgba(255,255,255,0.26)', cloud: '#ffffff', line: '#0d7c80', foe: ['#ff6a1a', '#b3263a'] },
+      { base: '#f59a4c', dot: 'rgba(150,30,20,0.20)', cloud: '#8d5a5e', line: '#5e3439', foe: ['#3f7be8', '#2c3590'] },
+      { base: '#5a48b8', dot: 'rgba(255,255,255,0.16)', cloud: '#8f7fe6', line: '#3b2d8c', foe: ['#ff9d1a', '#d92f6b'] }
+    ];
+    const ground = { key: '', tile: null, dots: null, frame: null, clouds: [] };
+    function newCanvas(w, h) {
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h));
+      return c;
+    }
     function buildGround(stage) {
-      const key = `${stage}|${Math.round(field.w)}|${field.h}`;
+      const key = `${stage}|${Math.round(field.w)}|${gameCanvas.width}|${field.h}`;
       if (ground.key === key) return;
       ground.key = key;
-      const c = document.createElement('canvas');
-      const W = c.width = Math.max(1, Math.ceil(field.w)), H = c.height = Math.max(1, Math.ceil(field.h * 1.4));
+      const L = STAGE_LOOK[stage];
+      const c = newCanvas(field.w, field.h * 1.4), W = c.width, H = c.height;
       const g = c.getContext('2d'), u = W / 100;
       let seed = 7 + stage * 101;
       const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
       const wrap = (fn) => { for (const dy of [-H, 0, H]) { g.save(); g.translate(0, dy); fn(); g.restore(); } };
-      const blob = (x, y, r, n, seedR) => {
+      const blob = (x, y, r, sr) => {
         g.beginPath();
-        for (let i = 0; i < n; i++) {
-          const a = i / n * Math.PI * 2, k = r * (0.75 + seedR[i] * 0.5);
+        sr.forEach((s, i) => {
+          const a = i / sr.length * Math.PI * 2, k = r * (0.75 + s * 0.5);
           g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * k, y + Math.sin(a) * k);
-        }
+        });
         g.closePath();
       };
-      if (stage === 0) {          // 霓虹都會：街廓、樓頂、車燈
-        g.fillStyle = '#090616'; g.fillRect(0, 0, W, H);
+      const seeds = (n) => Array.from({ length: n }, rnd);
+      g.lineJoin = 'round';
+      g.fillStyle = L.base; g.fillRect(0, 0, W, H);
+
+      if (stage === 0) {          // 晴空都會：從高空看下去的街廓
         const cols = 5, cw = W / cols, rows = Math.round(H / cw), rh = H / rows;
+        const roof = ['#8fd8fa', '#a9e2fc', '#7ccdf5', '#bfeafd'];
         for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) {
-          const x = k * cw + cw * 0.1, y = r * rh + rh * 0.1, w = cw * 0.8, h = rh * 0.8;
-          g.fillStyle = '#110d26'; g.fillRect(x, y, w, h);
-          const split = 0.35 + rnd() * 0.3, hue = ['#1d3a5f', '#3d1d55', '#1a4650', '#2a2350'];
-          for (const [bx, by, bw, bh] of [[x, y, w, h * split - 3], [x, y + h * split + 3, w * 0.48, h * (1 - split) - 3], [x + w * 0.54, y + h * split + 3, w * 0.46, h * (1 - split) - 3]]) {
-            g.fillStyle = '#1a1535'; g.fillRect(bx, by, bw, bh);
-            g.strokeStyle = hue[Math.floor(rnd() * 4)]; g.lineWidth = 2; g.strokeRect(bx + 1, by + 1, bw - 2, bh - 2);
-            for (let i = 0; i < 7; i++) if (rnd() < 0.6) {
-              g.fillStyle = rnd() < 0.5 ? 'rgba(255,200,120,.38)' : 'rgba(90,220,255,.3)';
-              g.fillRect(bx + 5 + rnd() * (bw - 14), by + 5 + rnd() * (bh - 12), 3, 3);
-            }
+          const x = k * cw + cw * 0.09, y = r * rh + rh * 0.09, w = cw * 0.82, h = rh * 0.82, s = 0.35 + rnd() * 0.3;
+          if (rnd() < 0.16) {     // 公園
+            g.fillStyle = '#7fdcae'; g.strokeStyle = '#3fae93'; g.lineWidth = 2; g.fillRect(x, y, w, h); g.strokeRect(x, y, w, h);
+            for (let i = 0; i < 6; i++) { g.fillStyle = '#4fc08f'; g.beginPath(); g.arc(x + w * (0.15 + rnd() * 0.7), y + h * (0.15 + rnd() * 0.7), u * 1.5, 0, Math.PI * 2); g.fill(); }
+            continue;
+          }
+          for (const [bx, by, bw, bh] of [[x, y, w, h * s - 3], [x, y + h * s + 3, w * 0.48, h * (1 - s) - 3], [x + w * 0.54, y + h * s + 3, w * 0.46, h * (1 - s) - 3]]) {
+            g.fillStyle = '#2f9fdb'; g.fillRect(bx + u * 0.8, by + u * 0.8, bw, bh);
+            g.fillStyle = roof[Math.floor(rnd() * 4)]; g.fillRect(bx, by, bw, bh);
+            g.strokeStyle = '#2b95d1'; g.lineWidth = 2; g.strokeRect(bx, by, bw, bh);
+            g.strokeRect(bx + bw * 0.2, by + bh * 0.2, bw * 0.28, bh * 0.28);
           }
         }
-        for (let k = 1; k < cols; k++) for (let i = 0; i < 16; i++) {
-          g.fillStyle = i % 2 ? 'rgba(255,95,120,.55)' : 'rgba(255,240,200,.5)';
-          g.fillRect(k * cw + (i % 2 ? 3 : -5), rnd() * H, 2, 8);
-        }
-      } else if (stage === 1) {   // 夜海航道：波光、島嶼
-        g.fillStyle = '#04121f'; g.fillRect(0, 0, W, H);
-        for (let i = 0; i < 260; i++) {
-          g.strokeStyle = `rgba(70,170,210,${0.06 + rnd() * 0.16})`; g.lineWidth = 1.5;
-          const x = rnd() * W, y = rnd() * H, l = u * (2 + rnd() * 5);
-          g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + l / 2, y - u * 0.8, x + l, y); g.stroke();
+      } else if (stage === 1) {   // 碧海航道：浪花、沙灘小島
+        g.lineCap = 'round';
+        for (let i = 0; i < 150; i++) {
+          g.strokeStyle = rnd() < 0.5 ? 'rgba(255,255,255,.5)' : 'rgba(10,120,130,.4)'; g.lineWidth = 2.5;
+          const x = rnd() * W, y = rnd() * H, l = u * (3 + rnd() * 4);
+          g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + l / 4, y - u * 1.3, x + l / 2, y); g.quadraticCurveTo(x + l * 0.75, y - u * 1.3, x + l, y); g.stroke();
         }
         for (let i = 0; i < 6; i++) {
-          const x = rnd() < 0.5 ? rnd() * W * 0.25 : W * (0.75 + rnd() * 0.25), y = H * (i + rnd() * 0.5) / 6, r = u * (7 + rnd() * 9), sr = Array.from({ length: 11 }, rnd);
+          const x = i % 2 ? rnd() * W * 0.2 : W * (0.8 + rnd() * 0.2), y = H * (i + rnd() * 0.5) / 6, r = u * (9 + rnd() * 8), sr = seeds(13);
           wrap(() => {
-            g.fillStyle = 'rgba(60,190,200,.18)'; blob(x, y, r * 1.2, 11, sr); g.fill();
-            g.fillStyle = '#10241f'; g.strokeStyle = '#2d5a4c'; g.lineWidth = 2; blob(x, y, r, 11, sr); g.fill(); g.stroke();
-            g.fillStyle = '#1b3a2e'; blob(x, y, r * 0.55, 11, sr); g.fill();
-            g.fillStyle = '#ffd27a'; g.fillRect(x, y, 3, 3);
+            g.fillStyle = '#8fe6df'; blob(x, y, r * 1.25, sr); g.fill();
+            g.fillStyle = '#ffe3a0'; g.strokeStyle = '#c99a4a'; g.lineWidth = 2.5; blob(x, y, r, sr); g.fill(); g.stroke();
+            g.fillStyle = '#6ccf7a'; g.strokeStyle = '#35935a'; blob(x, y, r * 0.68, sr); g.fill(); g.stroke();
+            g.fillStyle = '#4ab567'; blob(x - r * 0.1, y - r * 0.1, r * 0.3, sr); g.fill();
           });
         }
-      } else if (stage === 2) {   // 熔岩荒原：岩板裂縫
-        g.fillStyle = '#2b0d08'; g.fillRect(0, 0, W, H);
-        for (let i = 0; i < 70; i++) {
-          const x = rnd() * W, y = rnd() * H, r = u * (6 + rnd() * 9), sr = Array.from({ length: 8 }, rnd), d = 18 + Math.floor(rnd() * 12);
-          wrap(() => { g.fillStyle = `rgb(${d + 8},${d - 2},${d})`; g.strokeStyle = 'rgba(255,95,30,.32)'; g.lineWidth = 2; blob(x, y, r, 8, sr); g.fill(); g.stroke(); });
+      } else if (stage === 2) {   // 熔岩荒原：岩板之間露出熔岩
+        for (let i = 0; i < 64; i++) {
+          const x = rnd() * W, y = rnd() * H, r = u * (6 + rnd() * 8), sr = seeds(8), tone = ['#c9705a', '#bd6453', '#d47d62'][Math.floor(rnd() * 3)];
+          wrap(() => { g.fillStyle = tone; g.strokeStyle = '#8d4038'; g.lineWidth = 2.5; blob(x, y, r, sr); g.fill(); g.stroke(); });
         }
-        for (let i = 0; i < 5; i++) {
-          const x = rnd() * W, y = rnd() * H, r = u * (3 + rnd() * 4), sr = Array.from({ length: 12 }, rnd);
-          wrap(() => { g.fillStyle = 'rgba(255,90,20,.25)'; blob(x, y, r * 1.5, 12, sr); g.fill(); g.fillStyle = 'rgba(255,150,40,.5)'; blob(x, y, r, 12, sr); g.fill(); });
+        for (let i = 0; i < 6; i++) {
+          const x = rnd() * W, y = rnd() * H, r = u * (4 + rnd() * 4), sr = seeds(12);
+          wrap(() => { g.fillStyle = '#f5823a'; g.strokeStyle = '#8d4038'; g.lineWidth = 3; blob(x, y, r * 1.35, sr); g.fill(); g.stroke(); g.fillStyle = '#ffc95a'; blob(x, y, r * 0.8, sr); g.fill(); });
         }
-      } else {                    // 環軌星港：星空、艙板
-        g.fillStyle = '#04040d'; g.fillRect(0, 0, W, H);
-        for (let i = 0; i < 220; i++) { g.fillStyle = `rgba(220,230,255,${0.15 + rnd() * 0.6})`; const s = 1 + rnd() * 1.6; g.fillRect(rnd() * W, rnd() * H, s, s); }
-        for (let i = 0; i < 5; i++) {
-          const left = i % 2, w = u * (16 + rnd() * 16), h = H / 5 * (0.5 + rnd() * 0.3), x = left ? 0 : W - w, y = H / 5 * i;
-          g.fillStyle = '#10142a'; g.strokeStyle = '#34406e'; g.lineWidth = 2; g.fillRect(x, y, w, h); g.strokeRect(x, y, w, h);
-          for (let k = 1; k < 5; k++) { g.beginPath(); g.moveTo(x, y + h * k / 5); g.lineTo(x + w, y + h * k / 5); g.stroke(); }
-          for (let k = 0; k < 6; k++) { g.fillStyle = k % 2 ? '#00c8ff88' : '#ff5fd288'; g.fillRect(x + rnd() * (w - 6), y + rnd() * (h - 6), 5, 3); }
+      } else {                    // 環軌星港：星星、行星、艙板
+        for (let i = 0; i < 90; i++) {
+          const x = rnd() * W, y = rnd() * H, s = u * (0.3 + rnd() * 0.9);
+          g.fillStyle = rnd() < 0.3 ? '#ffe9a0' : '#cfc6ff';
+          g.beginPath(); g.moveTo(x, y - s); g.lineTo(x + s * 0.3, y - s * 0.3); g.lineTo(x + s, y); g.lineTo(x + s * 0.3, y + s * 0.3); g.lineTo(x, y + s); g.lineTo(x - s * 0.3, y + s * 0.3); g.lineTo(x - s, y); g.lineTo(x - s * 0.3, y - s * 0.3); g.closePath(); g.fill();
+        }
+        const px = W * 0.7, py = H * 0.35, pr = u * 15;
+        wrap(() => {
+          g.fillStyle = '#e58fc0'; g.strokeStyle = '#3b2d8c'; g.lineWidth = 3; g.beginPath(); g.arc(px, py, pr, 0, Math.PI * 2); g.fill(); g.stroke();
+          g.fillStyle = '#f3b3d6'; for (const [a, b, r] of [[-0.35, -0.3, 0.25], [0.25, 0.1, 0.17], [-0.2, 0.45, 0.14]]) { g.beginPath(); g.arc(px + a * pr, py + b * pr, r * pr, 0, Math.PI * 2); g.fill(); }
+        });
+        for (let i = 0; i < 4; i++) {
+          const w = u * (14 + rnd() * 12), h = H / 4 * (0.4 + rnd() * 0.3), x = i % 2 ? 0 : W - w, y = H / 4 * i;
+          g.fillStyle = '#7d6cd8'; g.strokeStyle = '#3b2d8c'; g.lineWidth = 3; g.fillRect(x, y, w, h); g.strokeRect(x, y, w, h);
+          for (let k = 1; k < 4; k++) { g.beginPath(); g.moveTo(x, y + h * k / 4); g.lineTo(x + w, y + h * k / 4); g.stroke(); }
+          for (let k = 0; k < 4; k++) { g.fillStyle = k % 2 ? '#8ce8ff' : '#ffd95a'; g.fillRect(x + w * 0.35, y + h * (k + 0.35) / 4, w * 0.3, h * 0.07); }
         }
       }
       ground.tile = c;
+
+      // 網點：固定在畫面上，上方粗、往下變細
+      const d = ground.dots = newCanvas(field.w, field.h), dg = d.getContext('2d'), step = Math.max(8, u * 2.1);
+      dg.fillStyle = L.dot;
+      for (let j = 0, y = 0; y < d.height; j++, y += step) for (let x = j % 2 * step / 2; x < d.width + step; x += step) {
+        const r = step * 0.4 * (1 - y / d.height);
+        if (r > 0.5) { dg.beginPath(); dg.arc(x, y, r, 0, Math.PI * 2); dg.fill(); }
+      }
+      // 戰場兩側：黃底橘網點
+      const f = ground.frame = newCanvas(gameCanvas.width, field.h), fg = f.getContext('2d');
+      fg.fillStyle = '#ffd21a'; fg.fillRect(0, 0, f.width, f.height);
+      fg.fillStyle = 'rgba(255,106,26,0.5)';
+      for (let j = 0, y = 0; y < f.height + 18; j++, y += 18) for (let x = j % 2 * 9; x < f.width + 18; x += 18) {
+        if (x > field.x + 18 && x < field.x + field.w - 18) continue;
+        fg.beginPath(); fg.arc(x, y, 7.5 * y / f.height, 0, Math.PI * 2); fg.fill();
+      }
+      // 雲先畫好三種重複貼
+      ground.clouds = [0, 1, 2].map(i => {
+        const r = field.S * (8 + i * 2.5), cl = newCanvas(r * 5, r * 3), cg = cl.getContext('2d');
+        const puffs = [[1.2, 1.7, 0.8], [2.1, 1.25, 1], [3.1, 1.45, 0.95], [3.9, 1.85, 0.65], [2.5, 1.95, 0.8]];
+        for (const [grow, col] of [[Math.max(2, field.S * 0.35), L.line], [0, L.cloud]]) {
+          cg.fillStyle = col;
+          for (const [a, b, k] of puffs) { cg.beginPath(); cg.arc(a * r, b * r, k * r + grow, 0, Math.PI * 2); cg.fill(); }
+        }
+        return cl;
+      });
     }
 
-    const clouds = Array.from({ length: 7 }, (_, i) => ({ x: Math.random() * 100, y: i / 7, r: 18 + Math.random() * 20, k: 1.5 + Math.random() * 0.8 }));
-    const CLOUD_COLORS = ['#5a3d9a', '#2f7a9a', '#8a3a20', '#3a4aa0'];
+    const clouds = Array.from({ length: 6 }, (_, i) => ({ x: (i * 43 + 8) % 100, y: i / 6, n: i % 3, k: 1.5 + (i * 0.37 % 0.8) }));
 
     function drawGround() {
       const stage = (combat.wave - 1) % STAGE_NAMES.length;
       buildGround(stage);
-      const H = ground.tile.height, off = (fx.scroll * field.S) % H;
+      const H = ground.tile.height, off = Math.round(fx.scroll * field.S) % H;
       gCtx.drawImage(ground.tile, field.x, off);
       gCtx.drawImage(ground.tile, field.x, off - H);
+      gCtx.drawImage(ground.dots, field.x, 0);
+      gCtx.globalAlpha = 0.85;
       for (const c of clouds) {
-        const span = combat.H + c.r * 2;
-        glow(CLOUD_COLORS[stage], X(c.x), Y((c.y * span + fx.scroll * c.k) % span - c.r), c.r * field.S, 0.2);
+        const img = ground.clouds[c.n], span = field.h + img.height;
+        gCtx.drawImage(img, X(c.x) - img.width / 2, (c.y * span + fx.scroll * field.S * c.k) % span - img.height);
       }
-      if (state.overdrive) { gCtx.fillStyle = 'rgba(120,0,110,0.22)'; gCtx.fillRect(field.x, 0, field.w, field.h); }
+      gCtx.globalAlpha = 1;
+      if (state.overdrive) {      // 核心全開：從主角身上放射出去的漫畫集中線
+        const x = X(combat.p.x), y = Y(combat.p.y), R = field.h * 1.5, spin = performance.now() * 0.0004;
+        gCtx.fillStyle = 'rgba(255,225,74,0.5)';
+        gCtx.beginPath();
+        for (let i = 0; i < 14; i++) {
+          const a = i / 14 * Math.PI * 2 + spin;
+          gCtx.moveTo(x, y); gCtx.lineTo(x + Math.cos(a) * R, y + Math.sin(a) * R); gCtx.lineTo(x + Math.cos(a + 0.2) * R, y + Math.sin(a + 0.2) * R);
+        }
+        gCtx.fill();
+      }
       // 速度線
       const p = clamp((fx.speed - 24) / 50, 0, 1);
       if (p > 0.05) {
-        gCtx.strokeStyle = state.overdrive ? '#ffd700' : '#9fefff';
-        gCtx.lineWidth = 1.5;
-        gCtx.globalAlpha = 0.1 + p * 0.22;
+        gCtx.strokeStyle = '#fff'; gCtx.lineCap = 'round';
+        gCtx.lineWidth = Math.max(2, field.S * 0.4);
+        gCtx.globalAlpha = 0.35 + p * 0.45;
         gCtx.beginPath();
-        for (let i = 0; i < 16; i++) {
-          const x = X((i * 37.7) % 100), len = Y(6 + p * 16), y = ((i * 0.317 * field.h) + fx.scroll * field.S * 5) % (field.h + len) - len;
+        for (let i = 0; i < 14; i++) {
+          const x = X((i * 37.7) % 100), len = Y(5 + p * 13), y = ((i * 0.317 * field.h) + fx.scroll * field.S * 5) % (field.h + len) - len;
           gCtx.moveTo(x, y); gCtx.lineTo(x, y + len);
         }
         gCtx.stroke();
-        gCtx.globalAlpha = 1;
+        gCtx.globalAlpha = 1; gCtx.lineCap = 'butt';
       }
     }
 
+    const BOSS_LOOK = [['#e8334a', '#7a3cc2'], ['#ffb61a', '#3a49b8'], ['#e8334a', '#463f5e'], ['#22b8b4', '#e0408a']];
+
     function drawEnemy(e) {
-      const r = e.r * field.S, t = performance.now() * 0.001;
-      const c = { scout: '#ff5f5f', tank: '#ff9f3d', boss: ['#ff7a3d', '#5d9dff', '#c05dff', '#ff3d7f'][e.model || 0] }[e.kind];
-      const lit = e.flash > 0.4, white = e.kind === 'boss' ? '#5b4668' : '#ffffff'; // 首領一直中彈，只微亮
-      const body = lit ? white : '#1c1426', plate = lit ? white : '#34253f';
+      const r = e.r * field.S, t = performance.now() * 0.001, boss = e.kind === 'boss';
+      const stage = (combat.wave - 1) % STAGE_LOOK.length, m = e.model || 0;
+      let [c1, c2] = boss ? BOSS_LOOK[m] : STAGE_LOOK[stage].foe;
+      if (e.flash > 0.4) { if (boss) c1 = '#ff8f8f'; else c1 = c2 = '#ffffff'; } // 首領一直中彈，只微亮
+      const at = (pts) => pts.map(([x, y]) => [x * r, y * r]);
+      const both = (pts, col) => { for (const s of [-1, 1]) toon(at(pts.map(([x, y]) => [x * s, y])), col); };
+      const jet = (x, y, w) => { gCtx.save(); gCtx.translate(x * r, y * r); gCtx.rotate(Math.PI); flame(0, 0, w * r, r * (0.55 + Math.random() * 0.2)); gCtx.restore(); };
       gCtx.save();
       gCtx.translate(X(e.x), Y(e.y));
+      let eye = 0.24;
       if (e.kind === 'scout') {
-        glow('#ff9f3d', 0, -r * 1.05, r * (0.6 + Math.random() * 0.2), 0.9);
-        poly([[-r * 0.25, -r * 0.5], [-r * 1.35, -r * 0.8], [-r * 1.1, r * 0.35], [-r * 0.25, r * 0.4]], body, c);
-        poly([[r * 0.25, -r * 0.5], [r * 1.35, -r * 0.8], [r * 1.1, r * 0.35], [r * 0.25, r * 0.4]], body, c);
-        poly([[0, r * 1.1], [r * 0.38, 0], [r * 0.25, -r * 0.9], [-r * 0.25, -r * 0.9], [-r * 0.38, 0]], plate, c);
+        jet(0, -0.8, 0.2);
+        both([[0.3, -0.35], [1.35, -0.8], [1.15, 0.5], [0.35, 0.45]], c1);
+        toon(at([[-0.5, -0.8], [0.5, -0.8], [0.58, 0.35], [0, 1.1], [-0.58, 0.35]]), c2);
       } else if (e.kind === 'tank') {
-        for (const s of [-1, 1]) {
-          glow('#ff9f3d', s * r * 0.55, -r * 1.05, r * (0.45 + Math.random() * 0.15), 0.9);
-          poly([[s * r * 0.5, -r * 0.6], [s * r * 1.45, -r * 0.25], [s * r * 1.45, r * 0.35], [s * r * 0.5, r * 0.55]], body, c, 2.5);
-          poly([[s * r * 1.05, 0], [s * r * 1.3, 0], [s * r * 1.3, r * 0.95], [s * r * 1.05, r * 0.95]], plate, c, 1.5);
-        }
-        poly([[-r * 0.6, -r * 0.9], [r * 0.6, -r * 0.9], [r * 0.7, r * 0.3], [0, r * 1.05], [-r * 0.7, r * 0.3]], plate, c, 3);
+        both([[0.95, 0], [1.3, 0], [1.22, 1.05], [1.02, 1.05]], '#2b3a67');
+        for (const s of [-1, 1]) jet(s * 0.5, -0.85, 0.18);
+        both([[0.4, -0.6], [1.5, -0.35], [1.5, 0.35], [0.5, 0.6]], c2);
+        toon(at([[-0.6, -0.9], [0.6, -0.9], [0.72, 0.3], [0, 1.05], [-0.72, 0.3]]), c1);
       } else {
-        const m = e.model;
-        for (const s of [-1, 1]) {
-          for (let i = 0; i < 2 + (m % 2); i++) glow(c, s * r * (0.3 + i * 0.35), -r * 0.95, r * (0.32 + Math.random() * 0.08), 0.9);
-          const f = Math.sin(t * 2 + s) * r * 0.04;
-          if (m === 1) poly([[s * r * 0.4, -r * 0.8], [s * r * 1.9, -r * 0.1 + f], [s * r * 1.5, r * 0.55 + f], [s * r * 0.4, r * 0.5]], body, c, 3);
-          else if (m === 2) poly([[s * r * 0.5, -r * 0.7], [s * r * 1.5, -r * 0.75], [s * r * 1.6, r * 0.6], [s * r * 0.5, r * 0.75]], body, c, 4);
-          else if (m === 3) {
-            poly([[s * r * 0.3, -r * 0.9], [s * r * 1.75, -r * 1 + f], [s * r * 1.15, -r * 0.2], [s * r * 0.4, 0]], body, c, 3);
-            poly([[s * r * 0.4, 0], [s * r * 1.3, r * 0.1], [s * r * 1.6, r * 1 + f], [s * r * 0.4, r * 0.6]], body, c, 3);
-          } else poly([[s * r * 0.5, -r * 0.5], [s * r * 1.4, -r * 0.8 + f], [s * r * 1.7, r * 0.2 + f], [s * r * 1.1, r * 0.75], [s * r * 0.5, r * 0.4]], body, c, 3);
-          poly([[s * r * 1, r * 0.1], [s * r * 1.25, r * 0.1], [s * r * 1.2, r * 0.85], [s * r * 1.05, r * 0.85]], plate, c, 2);
+        const f = Math.sin(t * 2) * 0.04;
+        for (const s of [-1, 1]) jet(s * 0.35, -0.8, 0.14);
+        if (m === 0) {            // 鏽蝕巨像：厚肩、四管砲
+          both([[0.66, 0.1], [0.92, 0.1], [0.88, 0.78], [0.7, 0.78]], '#2b3a67');
+          both([[1.05, 0.05], [1.26, 0.05], [1.22, 0.58], [1.09, 0.58]], '#2b3a67');
+          both([[0.38, -0.6], [1.4, -0.8 + f], [1.62, -0.2 + f], [1.45, 0.3 + f], [0.42, 0.34]], c1);
+          both([[1.28, -0.85 + f], [1.7, -0.68 + f], [1.76, 0.2 + f], [1.48, 0.42 + f], [1.33, 0.1 + f]], c2);
+          toon(at([[-0.52, -0.95], [0.52, -0.95], [0.62, 0.13], [0.3, 0.75], [-0.3, 0.75], [-0.62, 0.13]]), c2);
+          toon(at([[-0.3, -0.72], [0.3, -0.72], [0.37, 0], [0.15, 0.42], [-0.15, 0.42], [-0.37, 0]]), c1);
+        } else if (m === 1) {     // 雷暴母艦：大三角翼
+          both([[0.3, -0.8], [1.9, -0.1 + f], [1.5, 0.55 + f], [0.35, 0.5]], c2);
+          both([[1.0, -0.36 + f], [1.35, -0.24 + f], [1.1, 0.45 + f], [0.8, 0.46]], c1);
+          both([[1.55, 0.1 + f], [1.75, 0.1 + f], [1.7, 0.95 + f], [1.6, 0.95 + f]], '#2b3a67');
+          toon(at([[0, -1.05], [0.6, -0.6], [0.55, 0.45], [0, 1], [-0.55, 0.45], [-0.6, -0.6]]), c1);
+          toon(at([[0, -0.6], [0.36, -0.3], [0.32, 0.3], [0, 0.6], [-0.32, 0.3], [-0.36, -0.3]]), c2);
+        } else if (m === 2) {     // 黑曜堡壘：方正城牆、砲塔
+          both([[0.5, -0.75], [1.55, -0.8], [1.65, 0.6], [0.5, 0.78]], c2);
+          for (const [x, y] of [[1.08, -0.35], [1.12, 0.25]]) both([[x - 0.24, y - 0.2], [x + 0.24, y - 0.2], [x + 0.24, y + 0.2], [x - 0.24, y + 0.2]], c1);
+          both([[1.0, 0.45], [1.24, 0.45], [1.2, 1.05], [1.04, 1.05]], '#2b3a67');
+          toon(at([[-0.55, -0.95], [0.55, -0.95], [0.8, -0.5], [0.8, 0.45], [0.5, 0.95], [-0.5, 0.95], [-0.8, 0.45], [-0.8, -0.5]]), c2);
+          toon(at([[-0.36, -0.6], [0.36, -0.6], [0.5, 0], [0.36, 0.55], [-0.36, 0.55], [-0.5, 0]]), c1);
+        } else {                  // 虛空引擎：X 形刀翼、圓核心
+          both([[0.3, -0.9], [1.75, -1 + f], [1.15, -0.2], [0.4, 0]], c1);
+          both([[0.4, 0], [1.3, 0.1], [1.6, 1 - f], [0.4, 0.6]], c2);
+          const ring = (k, n) => Array.from({ length: n }, (_, i) => [Math.sin(i / n * Math.PI * 2) * k, Math.cos(i / n * Math.PI * 2) * k]);
+          toon(at(ring(0.86, 12)), c2); toon(at(ring(0.56, 12)), c1);
         }
-        const sides = [8, 6, 8, 10][m], hull = [];
-        for (let i = 0; i < sides; i++) {
-          const a = (i + 0.5) / sides * Math.PI * 2;
-          hull.push([Math.sin(a) * r * 0.78, Math.cos(a) * r * 0.95]);
-        }
-        poly(hull, plate, c, 4);
-        poly(hull.map(([x, y]) => [x * 0.62, y * 0.62]), body, c, 1.5);
+        eye = 0.26 + Math.sin(t * 5) * 0.015;
       }
-      const cr = e.kind === 'boss' ? r * (0.22 + Math.sin(t * 5) * 0.02) : r * 0.2;
-      glow(c, 0, 0, cr * 3, 0.9);
-      gCtx.fillStyle = '#fff';
-      gCtx.beginPath(); gCtx.arc(0, 0, cr, 0, Math.PI * 2); gCtx.fill();
+      // 大眼睛：盯著主角看
+      const a = Math.atan2(combat.p.y - e.y, combat.p.x - e.x);
+      inkDot(0, 0, r * eye, '#ffe14a', inkW() * 0.9);
+      inkDot(Math.cos(a) * r * eye * 0.35, Math.sin(a) * r * eye * 0.35, r * eye * 0.42, INK, 0);
       if (e.kind === 'tank' && e.hp < e.maxHp) {
-        gCtx.fillStyle = 'rgba(0,0,0,0.65)'; gCtx.fillRect(-r, -r * 1.5, r * 2, 4);
-        gCtx.fillStyle = c; gCtx.fillRect(-r, -r * 1.5, r * 2 * Math.max(0, e.hp / e.maxHp), 4);
+        gCtx.fillStyle = INK; gCtx.fillRect(-r - 2, -r * 1.75 - 2, r * 2 + 4, 10);
+        gCtx.fillStyle = '#fff'; gCtx.fillRect(-r, -r * 1.75, r * 2, 6);
+        gCtx.fillStyle = '#e8334a'; gCtx.fillRect(-r, -r * 1.75, r * 2 * Math.max(0, e.hp / e.maxHp), 6);
       }
       gCtx.restore();
     }
@@ -2675,90 +2820,90 @@
       const b = combat.boss;
       if (!b) return;
       const x = field.x + field.w * 0.08, w = field.w * 0.84, y = 34, k = Math.max(0, b.hp / b.maxHp);
-      gCtx.font = '800 15px "PingFang TC", "Microsoft JhengHei", sans-serif';
-      gCtx.fillStyle = '#fff'; gCtx.fillText(`首領　${b.name}`, x, y - 10);
-      gCtx.fillStyle = 'rgba(0,0,0,0.7)'; gCtx.fillRect(x, y, w, 10);
-      gCtx.fillStyle = k < 0.4 ? '#ff3d3d' : '#ff9f3d'; gCtx.fillRect(x, y, w * k, 10);
-      gCtx.strokeStyle = 'rgba(255,255,255,0.5)'; gCtx.lineWidth = 1; gCtx.strokeRect(x, y, w, 10);
+      gCtx.font = '900 15px "PingFang TC", "Microsoft JhengHei", sans-serif';
+      const label = `首領　${b.name}`, lw = gCtx.measureText(label).width + 20;
+      gCtx.fillStyle = INK; gCtx.fillRect(x - 3, y - 3, w + 10, 22);
+      gCtx.fillStyle = '#fff'; gCtx.fillRect(x, y, w, 14);
+      gCtx.fillStyle = k < 0.4 ? '#e8334a' : '#ff8a1a'; gCtx.fillRect(x, y, w * k, 14);
+      gCtx.strokeStyle = INK; gCtx.lineWidth = 3; gCtx.strokeRect(x, y, w, 14);
+      gCtx.fillStyle = '#ffe14a'; gCtx.fillRect(x, y - 26, lw, 24); gCtx.strokeRect(x, y - 26, lw, 24);
+      gCtx.fillStyle = INK; gCtx.fillText(label, x + 10, y - 8);
     }
 
     function drawItems() {
       const t = performance.now() * 0.004;
       for (const it of combat.items) {
-        const L = ITEM_LOOK[it.kind], x = X(it.x), y = Y(it.y), q = field.S * (it.kind === 'gem' ? 1.5 : 3.1);
-        glow(L.color, x, y, q * 2.4, 0.6);
+        const L = ITEM_LOOK[it.kind], x = X(it.x), y = Y(it.y), q = field.S * (it.kind === 'gem' ? 1.6 : 3.2);
         if (it.kind === 'gem') {
-          const k = Math.abs(Math.cos(t + it.x)) * 0.7 + 0.3;
-          poly([[x, y - q * 1.3], [x + q * k, y], [x, y + q * 1.3], [x - q * k, y]], '#e8fffb', L.color);
+          const k = Math.abs(Math.cos(t + it.x)) * 0.6 + 0.4;
+          toon([[x, y - q * 1.3], [x + q * k, y], [x, y + q * 1.3], [x - q * k, y]], L.color, inkW() * 0.8);
         } else {
-          const hex = [];
-          for (let i = 0; i < 6; i++) hex.push([x + Math.cos(i * Math.PI / 3) * q, y + Math.sin(i * Math.PI / 3) * q]);
-          poly(hex, '#120d22', L.color, 2.5);
-          gCtx.font = `900 ${Math.round(q * 1.15)}px sans-serif`;
+          burst(x, y, q * (1.45 + Math.sin(t * 2) * 0.1), '#ffffff', 3, 10);
+          inkDot(x, y, q, L.color);
+          gCtx.font = `900 ${Math.round(q * 1.35)}px Bangers, sans-serif`;
           gCtx.textAlign = 'center'; gCtx.textBaseline = 'middle';
-          gCtx.fillStyle = L.color; gCtx.fillText(L.text, x, y + 1);
+          gCtx.fillStyle = INK; gCtx.fillText(L.text, x, y + 1);
           gCtx.textAlign = 'left'; gCtx.textBaseline = 'alphabetic';
         }
       }
     }
 
     function drawBullets() {
-      const S = field.S, A = ARMOR_LEVELS[combat.level - 1];
+      const S = field.S, ink = inkW() * 1.5;
       gCtx.lineCap = 'round';
       for (const b of combat.bullets) {
-        const x = X(b.x), y = Y(b.y), sp = Math.hypot(b.vx, b.vy) || 1;
-        if (b.kind === 'missile') {
-          glow('#ff9f3d', x - b.vx / sp * S * 2.4, y - b.vy / sp * S * 2.4, S * 2.4, 0.9);
-          gCtx.strokeStyle = '#fff'; gCtx.lineWidth = S * 0.9;
-          gCtx.beginPath(); gCtx.moveTo(x - b.vx / sp * S * 1.4, y - b.vy / sp * S * 1.4); gCtx.lineTo(x, y); gCtx.stroke();
-          continue;
-        }
-        const laser = b.kind === 'laser', len = S * (laser ? 13 : b.kind === 'drone' ? 3.5 : 5);
-        const wide = S * (laser ? 0.7 + combat.level * 0.14 : b.kind === 'drone' ? 0.5 : 0.75 + combat.effort * 0.35);
-        const dx = b.vx / sp * len, dy = b.vy / sp * len;
-        for (const [c, k, a] of [[laser ? '#38c8ff' : (b.kind === 'drone' ? A.glow : '#ffc23d'), 2.2, 0.45], ['#fff', 0.8, 1]]) {
-          gCtx.globalAlpha = a; gCtx.strokeStyle = c; gCtx.lineWidth = wide * k;
-          gCtx.beginPath(); gCtx.moveTo(x - dx, y - dy); gCtx.lineTo(x, y); gCtx.stroke();
-        }
-        gCtx.globalAlpha = 1;
+        const x = X(b.x), y = Y(b.y), sp = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / sp, uy = b.vy / sp;
+        const laser = b.kind === 'laser', missile = b.kind === 'missile';
+        if (missile) burst(x - ux * S * 2.8, y - uy * S * 2.8, S * 1.3, '#ff8a1a', b.life * 20 | 0, 7, inkW() * 0.6);
+        const len = S * (laser ? 12 : missile ? 2.2 : b.kind === 'drone' ? 2.2 : 3.6);
+        const wide = S * (laser ? 0.9 + combat.level * 0.14 : missile ? 1.3 : b.kind === 'drone' ? 0.7 : 1 + combat.effort * 0.4);
+        const col = laser ? '#8df0ff' : missile ? '#ffffff' : b.kind === 'drone' ? '#b6ff7a' : '#ffe14a';
+        gCtx.beginPath(); gCtx.moveTo(x - ux * len, y - uy * len); gCtx.lineTo(x, y);
+        gCtx.strokeStyle = INK; gCtx.lineWidth = wide + ink; gCtx.stroke();
+        gCtx.strokeStyle = col; gCtx.lineWidth = wide; gCtx.stroke();
       }
       gCtx.lineCap = 'butt';
-      for (const k of fx.sparks) glow('#ffe9a0', X(k.x), Y(k.y), S * (1.5 + k.t * 2.5), 1 - k.t);
+      for (const k of fx.sparks) burst(X(k.x), Y(k.y), S * (1.2 + k.t * 1.6), k.t < 0.5 ? '#ffffff' : '#ffe14a', k.x, 7, inkW() * 0.6);
     }
 
-    // 敵彈畫在最上層：圓形、粉紅外圈，和自己的長條子彈一眼就分得出來
+    // 敵彈畫在最上層：黑框桃紅圓球，和自己的黃色長條子彈一眼就分得出來
     function drawEnemyBullets() {
-      const S = field.S;
       for (const b of combat.ebullets) {
-        const x = X(b.x), y = Y(b.y), r = b.r * S;
-        glow('#ff2f8e', x, y, r * 2.4, 0.75);
-        gCtx.fillStyle = '#ff2f8e'; gCtx.beginPath(); gCtx.arc(x, y, r, 0, Math.PI * 2); gCtx.fill();
-        gCtx.fillStyle = '#fff'; gCtx.beginPath(); gCtx.arc(x, y, r * 0.55, 0, Math.PI * 2); gCtx.fill();
+        const x = X(b.x), y = Y(b.y), r = b.r * field.S;
+        inkDot(x, y, r, '#ff3fa0');
+        inkDot(x - r * 0.28, y - r * 0.3, r * 0.34, '#fff', 0);
       }
     }
 
     function drawBeam() {
       if (!combat.beam) return;
-      const x = X(combat.p.x), y = Y(combat.p.y) - field.S * 4, S = field.S, j = Math.random() * S;
-      for (const [c, w, a] of [[ARMOR_LEVELS[combat.level - 1].glow, 13 * S + j, 0.2], ['#ffd700', 8 * S + j, 0.45], ['#fff', 3.4 * S, 0.95]]) {
-        gCtx.globalAlpha = a; gCtx.fillStyle = c; gCtx.fillRect(x - w / 2, 0, w, y);
-      }
-      gCtx.globalAlpha = 1;
-      glow('#ffd700', x, y, 9 * S, 0.9);
+      const x = X(combat.p.x), y = Y(combat.p.y) - field.S * 4, S = field.S, t = performance.now() * 0.02;
+      // 鋸齒邊的大光束
+      const edge = (w) => {
+        const pts = [], n = 16;
+        for (let i = 0; i <= n; i++) pts.push([x - w / 2 - (i % 2 ? S * 1.1 : 0) - Math.sin(t + i) * S * 0.3, y * (1 - i / n)]);
+        for (let i = n; i >= 0; i--) pts.push([x + w / 2 + (i % 2 ? S * 1.1 : 0) + Math.sin(t + i) * S * 0.3, y * (1 - i / n)]);
+        return pts;
+      };
+      path(edge(S * 9)); gCtx.fillStyle = '#ff8a1a'; gCtx.fill();
+      gCtx.lineJoin = 'round'; gCtx.strokeStyle = INK; gCtx.lineWidth = inkW() * 1.2; gCtx.stroke();
+      path(edge(S * 6)); gCtx.fillStyle = '#ffe14a'; gCtx.fill();
+      gCtx.fillStyle = '#fff'; gCtx.fillRect(x - S * 1.5, 0, S * 3, y);
+      burst(x, y, S * 6, '#ffe14a', Math.floor(t), 10);
     }
 
     // 俯視飛行的裝甲英雄：頭朝前、雙拳在前開火、雙腳噴射
     function drawHero() {
-      const u = field.S * 25, lv = combat.level, A = ARMOR_LEVELS[lv - 1], dark = '#10131f';
+      const u = field.S * 25, lv = combat.level, A = ARMOR_LEVELS[lv - 1], dark = '#2b3a67';
       const power = state.overdrive ? 1 : combat.effort;
       const bob = Math.sin(performance.now() * 0.003) * u * 0.012;
       const X0 = X(combat.p.x), Y0 = Y(combat.p.y) + bob;
+      const at = (pts, s = 1) => pts.map(([x, y]) => [x * s * u, y * u]);
+      const both = (pts, col) => { for (const s of [-1, 1]) toon(at(pts, s), col); };
 
       // 地面影子，看得出離地飛行
-      gCtx.globalAlpha = 0.35; gCtx.fillStyle = '#000';
+      gCtx.fillStyle = 'rgba(20,20,60,0.22)';
       gCtx.beginPath(); gCtx.ellipse(X0 + u * 0.34, Y0 + u * 0.42, u * 0.2, u * 0.34, 0, 0, Math.PI * 2); gCtx.fill();
-      gCtx.globalAlpha = 1;
-      glow(A.glow, X0, Y0, u * (0.6 + power * 0.35), 0.16 + power * 0.28);
 
       gCtx.save();
       gCtx.translate(X0, Y0);
@@ -2769,94 +2914,74 @@
 
       // 噴射火焰：哪隻腳踏地，哪邊噴得長
       for (const s of [-1, 1]) {
-        const len = u * (0.14 + power * 0.26 + fx.kick[s] * 0.22) * (0.85 + Math.random() * 0.3);
-        const fx0 = s * u * 0.075, fy = u * 0.47;
-        glow(A.glow, fx0, fy + len * 0.3, u * 0.15 + len * 0.3, 0.7);
-        poly([[fx0 - u * 0.04, fy], [fx0 + u * 0.04, fy], [fx0, fy + len]], A.glow);
-        poly([[fx0 - u * 0.02, fy], [fx0 + u * 0.02, fy], [fx0, fy + len * 0.6]], '#fff');
+        flame(s * u * 0.13, u * 0.47, u * 0.06, u * (0.16 + power * 0.26 + fx.kick[s] * 0.22) * (0.85 + Math.random() * 0.3));
       }
 
-      // 翼片，等級越高越寬
-      const span = 0.3 + lv * 0.022;
-      for (const s of [-1, 1]) {
-        if (lv >= 7) {
-          const ga = gCtx.globalAlpha;
-          gCtx.globalAlpha = ga * (0.35 + power * 0.4);
-          for (let i = 0; i < 3; i++) poly([[s * u * 0.12, u * (-0.12 + i * 0.07)], [s * u * (0.66 - i * 0.1), u * (0.02 + i * 0.16)], [s * u * 0.12, u * (-0.03 + i * 0.07)]], A.glow);
-          gCtx.globalAlpha = ga;
-        }
-        poly([[s * u * 0.1, -u * 0.12], [s * u * span, u * 0.1], [s * u * (span - 0.02), u * 0.2], [s * u * 0.1, u * 0.1]], A.main, A.trim, 2);
-        poly([[s * u * (span - 0.07), u * 0.085], [s * u * span, u * 0.1], [s * u * (span - 0.02), u * 0.2], [s * u * (span - 0.08), u * 0.175]], A.glow);
-        if (lv >= 4) poly([[s * u * 0.2, u * 0], [s * u * 0.26, u * 0], [s * u * 0.26, u * 0.17], [s * u * 0.2, u * 0.17]], dark, '#ff9f3d', 1.5);
-      }
+      // 翼片：等級越高越寬，7 級起多一對
+      const span = 0.36 + lv * 0.018;
+      if (lv >= 7) both([[0.1, -0.16], [span + 0.1, -0.14], [span + 0.04, 0.02], [0.1, 0.02]], A.glow);
+      both([[0.09, -0.12], [span, 0.12], [span + 0.02, 0.26], [span - 0.1, 0.22], [0.09, 0.12]], A.trim);
+      both([[span - 0.07, 0.09], [span + 0.02, 0.14], [span + 0.03, 0.28], [span - 0.05, 0.24]], A.glow);
+      if (lv >= 4) both([[0.2, -0.04], [0.235, -0.1], [0.27, -0.04], [0.27, 0.16], [0.2, 0.16]], '#ffffff');
 
       // 腿：向後伸直，跟著步伐輕輕前後踢
       for (const s of [-1, 1]) {
         const k = Math.sin(fx.phase + (s > 0 ? 0 : Math.PI)) * 0.025;
-        const hx = s * u * 0.055, kx = s * u * 0.08, ky = u * (0.27 + k), ax = s * u * 0.075, ay = u * (0.44 + k);
-        limb(hx, u * 0.1, kx, ky, u * 0.05, u * 0.04, dark, A.trim);
-        limb(kx, ky, ax, ay, u * 0.048, u * 0.034, A.main, A.trim);
-        poly([[ax - u * 0.04, ay - u * 0.01], [ax + u * 0.04, ay - u * 0.01], [ax + u * 0.045, ay + u * 0.05], [ax - u * 0.045, ay + u * 0.05]], A.main, A.trim, 1.5);
+        toon(at([[0.01, 0.12], [0.12, 0.12], [0.17, 0.44 + k], [0.08, 0.44 + k]], s), A.main);
+        toon(at([[0.07, 0.36 + k], [0.18, 0.36 + k], [0.19, 0.49 + k], [0.07, 0.49 + k]], s), A.glow);
       }
 
       // 手臂：雙拳向前；雷射模式時併攏
-      const close = combat.weapon === 'laser' ? 0.45 : 1;
+      const c = combat.weapon === 'laser' ? 0.12 : 0, rec = fx.muzzle * 0.035;
       for (const s of [-1, 1]) {
-        const rec = fx.muzzle * 0.035;
-        const sx = s * u * 0.145, sy = -u * 0.15, ex = s * u * 0.18, ey = -u * 0.29, hx = s * u * 0.12 * close, hy = -u * (0.44 - rec);
-        limb(sx, sy, ex, ey, u * 0.042, u * 0.036, dark, A.trim);
-        limb(ex, ey, hx, hy, u * 0.042, u * 0.034, A.main, A.trim);
-        glow(combat.weapon === 'laser' ? '#38c8ff' : '#ffc23d', hx, hy - u * 0.02, u * (0.06 + fx.muzzle * 0.11), 0.5 + fx.muzzle * 0.5);
-        gCtx.fillStyle = '#fff';
-        gCtx.beginPath(); gCtx.arc(hx, hy, u * 0.022, 0, Math.PI * 2); gCtx.fill();
-        const sh = u * (0.055 + lv * 0.004);
-        poly([[sx - s * sh * 0.7, sy - sh * 0.8], [sx + s * sh * 0.8, sy - sh * 0.6], [sx + s * sh, sy + sh * 0.7], [sx - s * sh * 0.5, sy + sh]], A.main, A.trim, 2);
+        if (fx.muzzle > 0.15) burst(s * u * (0.27 - c), -u * 0.53, u * (0.05 + fx.muzzle * 0.07), '#ffffff', s + 3, 8, inkW() * 0.8);
+        toon(at([[0.13, -0.21], [0.23, -0.17], [0.31 - c, -0.36 + rec], [0.24 - c, -0.4 + rec]], s), A.main);
+        toon(at([[0.23 - c, -0.37 + rec], [0.32 - c, -0.35 + rec], [0.31 - c, -0.49 + rec], [0.22 - c, -0.5 + rec]], s), A.glow);
       }
 
       // 軀幹、背包、核心
-      poly([[-u * 0.14, -u * 0.2], [u * 0.14, -u * 0.2], [u * 0.12, -u * 0.02], [u * 0.075, u * 0.09], [-u * 0.075, u * 0.09], [-u * 0.12, -u * 0.02]], A.main, A.trim, 2.5);
-      poly([[-u * 0.075, u * 0.08], [u * 0.075, u * 0.08], [u * 0.09, u * 0.15], [0, u * 0.19], [-u * 0.09, u * 0.15]], dark, A.trim, 1.5);
-      for (const s of [-1, 1]) poly([[s * u * 0.045, -u * 0.17], [s * u * 0.1, -u * 0.15], [s * u * 0.09, u * 0.05], [s * u * 0.05, u * 0.05]], dark, A.trim, 1.5);
-      const core = [], cr = u * (0.032 + power * 0.012);
-      for (let i = 0; i < 6; i++) core.push([Math.cos(i * Math.PI / 3) * cr, -u * 0.07 + Math.sin(i * Math.PI / 3) * cr]);
-      glow(A.glow, 0, -u * 0.07, cr * 3.2, 0.9);
-      poly(core, '#fff', A.glow);
+      toon(at([[-0.17, -0.22], [0.17, -0.22], [0.13, 0.02], [0.08, 0.17], [-0.08, 0.17], [-0.13, 0.02]]), A.main);
+      toon(at([[-0.065, -0.16], [0.065, -0.16], [0.05, 0.06], [-0.05, 0.06]]), dark);
+      inkDot(0, -u * 0.07, u * (0.038 + power * 0.014), '#ffe14a', inkW() * 0.8);
 
       // 頭盔
-      poly([[-u * 0.05, -u * 0.2], [-u * 0.062, -u * 0.28], [-u * 0.035, -u * 0.345], [u * 0.035, -u * 0.345], [u * 0.062, -u * 0.28], [u * 0.05, -u * 0.2]], A.main, A.trim, 2);
-      for (const s of [-1, 1]) poly([[s * u * 0.055, -u * 0.3], [s * u * 0.1, -u * 0.2], [s * u * 0.058, -u * 0.23]], A.trim);
-      gCtx.fillStyle = A.glow; gCtx.fillRect(-u * 0.036, -u * 0.325, u * 0.072, u * 0.016);
+      toon(at([[-0.08, -0.22], [-0.11, -0.33], [-0.06, -0.43], [0.06, -0.43], [0.11, -0.33], [0.08, -0.22]]), A.main);
+      toon(at([[-0.07, -0.39], [0.07, -0.39], [0.06, -0.33], [-0.06, -0.33]]), A.glow);
       gCtx.restore();
 
       // 僚機
       if (lv >= 5) for (const s of [-1, 1]) {
-        const dx = X0 + s * field.S * 13, dy = Y0 + Math.sin(performance.now() * 0.003 + s) * 5, q = u * 0.055;
-        glow(A.glow, dx, dy + q, q * 2, 0.7);
-        poly([[dx, dy - q * 1.5], [dx + q, dy + q * 0.6], [dx, dy + q * 0.2], [dx - q, dy + q * 0.6]], A.main, A.glow, 2);
+        const dx = X0 + s * field.S * 13, dy = Y0 + Math.sin(performance.now() * 0.003 + s) * 5, q = u * 0.07;
+        flame(dx, dy + q * 0.5, q * 0.4, q * 1.5);
+        toon([[dx, dy - q * 1.5], [dx + q, dy + q * 0.7], [dx, dy + q * 0.3], [dx - q, dy + q * 0.7]], A.trim);
       }
       // 護盾受擊
       if (fx.hurtFlash > 0.02) {
-        gCtx.globalAlpha = fx.hurtFlash * 0.8;
-        gCtx.strokeStyle = combat.overheat > 0 ? '#ff5f5f' : '#7bf0ff';
-        gCtx.lineWidth = 5;
-        gCtx.beginPath(); gCtx.arc(X0, Y0, u * 0.58, 0, Math.PI * 2); gCtx.stroke();
+        gCtx.globalAlpha = Math.min(1, fx.hurtFlash * 1.2);
+        for (const [cl, lw] of [[INK, inkW() * 3.4], [combat.overheat > 0 ? '#e8334a' : '#8df0ff', inkW() * 1.7]]) {
+          gCtx.strokeStyle = cl; gCtx.lineWidth = lw;
+          gCtx.beginPath(); gCtx.arc(X0, Y0, u * 0.6, 0, Math.PI * 2); gCtx.stroke();
+        }
         gCtx.globalAlpha = 1;
       }
     }
 
+    // 爆炸：星形炸開，大的加狀聲字
     function drawRings() {
       for (const k of fx.rings) {
-        gCtx.globalAlpha = Math.max(0, 1 - k.t);
-        gCtx.strokeStyle = k.color;
-        gCtx.lineWidth = (k.big ? 10 : 4) * (1 - k.t) + 1;
-        gCtx.beginPath(); gCtx.arc(k.x, k.y, k.r + k.t * (k.big ? 260 : 45), 0, Math.PI * 2); gCtx.stroke();
+        const r = (k.r * 0.9 + field.S * 2) * (0.6 + Math.sqrt(k.t) * (k.big ? 1.9 : 1.1));
+        gCtx.globalAlpha = k.t > 0.65 ? (1 - k.t) / 0.35 : 1;
+        burst(k.x, k.y, r, '#ff6a1a', k.seed);
+        burst(k.x, k.y, r * 0.66, '#ffe14a', k.seed + 1);
+        if (k.word) shout(k.word, k.x, k.y, k.big ? field.S * 13 : field.S * 5, '#ffffff', k.seed % 2 ? 0.12 : -0.12);
       }
       gCtx.globalAlpha = 1;
       if (fx.levelFlash > 0.02) {
-        gCtx.globalAlpha = fx.levelFlash * 0.7;
-        gCtx.strokeStyle = ARMOR_LEVELS[combat.level - 1].glow;
-        gCtx.lineWidth = 8;
-        gCtx.beginPath(); gCtx.arc(X(combat.p.x), Y(combat.p.y), (1 - fx.levelFlash) * field.S * 45, 0, Math.PI * 2); gCtx.stroke();
+        gCtx.globalAlpha = Math.min(1, fx.levelFlash * 1.3);
+        for (const [cl, lw] of [[INK, inkW() * 4], ['#ffe14a', inkW() * 2.2]]) {
+          gCtx.strokeStyle = cl; gCtx.lineWidth = lw;
+          gCtx.beginPath(); gCtx.arc(X(combat.p.x), Y(combat.p.y), (1 - fx.levelFlash) * field.S * 45, 0, Math.PI * 2); gCtx.stroke();
+        }
         gCtx.globalAlpha = 1;
       }
     }
@@ -2928,22 +3053,22 @@
 
         if (verdict === 'learning') {
           judgeEl.textContent = '抓你的節奏中';
-          judgeEl.style.color = '#aaa';
+          judgeEl.style.color = '#666a78';
         } else if (verdict === 'perfect') {
           state.beatSyncHits++;
           beatBonus = 30;
           state.dopamine = Math.min(100, state.dopamine + 4);
           judgeEl.textContent = '✨ PERFECT BEAT!';
-          judgeEl.style.color = '#ffd700';
+          judgeEl.style.color = '#d95f00';
         } else if (verdict === 'good') {
           state.beatSyncHits += 0.7;
           beatBonus = 12;
           judgeEl.textContent = '👍 GOOD SYNC';
-          judgeEl.style.color = '#39ff14';
+          judgeEl.style.color = '#0c8f5a';
         } else {
           judgeEl.textContent = cadence > state.targetBpm * 1.035 ? '⚡ 放慢一點'
             : (cadence < state.targetBpm * 0.965 ? '⚡ 加快一點' : '⚡ 調整節奏');
-          judgeEl.style.color = '#ff7ae0';
+          judgeEl.style.color = '#d81b60';
         }
       }
 
@@ -2960,7 +3085,7 @@
           state.overdriveTimer = 8.0;
           document.getElementById('dopamineWrap').classList.add('overdrive-active');
           audio.playFanfare();
-          spawnFloatingText('⚡ 核心全開！胸口光束 8 秒', '#ffd700', 50, 36);
+          spawnFloatingText('⚡ 核心全開！胸口光束 8 秒', '#ffe14a', 50, 36);
         }
       }
 
@@ -3080,7 +3205,7 @@
     }
 
     // =========================================================================
-    // 4. 遊戲主迴圈（物理、生物力學換算、3D 賽博公路渲染）
+    // 4. 遊戲主迴圈（物理、生物力學換算、直向捲軸戰場渲染）
     // =========================================================================
     let lastTime = performance.now();
 
@@ -3105,12 +3230,12 @@
         if (!state.goalMilestone50 && ratio >= 0.5 && ratio < 1) {
           state.goalMilestone50 = true;
           audio.playOrb(true);
-          spawnFloatingText('🔥 目標達成 50%！氣勢正旺！', '#39ff14', 50, 34);
+          spawnFloatingText('🔥 目標達成 50%！氣勢正旺！', '#a6ff6b', 50, 34);
         }
         if (!state.goalMilestone80 && ratio >= 0.8 && ratio < 1) {
           state.goalMilestone80 = true;
           audio.playOrb(true);
-          spawnFloatingText('⚡ 最後 20% 衝刺！快達標了！', '#ffd700', 50, 34);
+          spawnFloatingText('⚡ 最後 20% 衝刺！快達標了！', '#ffe14a', 50, 34);
         }
         if (ratio >= 1 || (state.goalType === 'time' && state.timeLeft <= 0)) {
           state.goalAchieved = true;
@@ -3196,7 +3321,7 @@
             state.score += 500;
             state.dopamine = Math.min(100, state.dopamine + 35);
             audio.playFanfare();
-            spawnFloatingText('💣 全螢幕炸彈！+500', '#39ff14', 50, 32);
+            spawnFloatingText('💣 全螢幕炸彈！+500', '#a6ff6b', 50, 32);
             banner.classList.remove('show');
             combat.bomb();
             fx.bombFlash = 1;
@@ -3284,25 +3409,23 @@
       const statusEl = document.getElementById('biomechStatus');
       if (tracker.cadence >= 155) {
         statusEl.textContent = '🔥 黃金高速步頻';
-        statusEl.style.color = '#ffd700';
+        statusEl.style.color = '#d95f00';
       } else if (tracker.cadence >= 115) {
         statusEl.textContent = '✅ 理想有氧節奏';
-        statusEl.style.color = '#39ff14';
+        statusEl.style.color = '#0c8f5a';
       } else if (tracker.cadence > 20) {
         statusEl.textContent = '⚡ 熱身加速中';
-        statusEl.style.color = '#00f5ff';
+        statusEl.style.color = '#0a7fd0';
       } else {
         statusEl.textContent = state.elapsed > 0 ? '⏸ 已暫停計時' : '跑起來才開始計時';
-        statusEl.style.color = '#aaa';
+        statusEl.style.color = '#666a78';
       }
     }
 
     // 繪製直向捲軸戰場
     function renderGame() {
       const w = gameCanvas.width, h = gameCanvas.height;
-      gCtx.fillStyle = '#05030d';
-      gCtx.fillRect(0, 0, w, h);
-
+      
       gCtx.save();
       gCtx.beginPath(); gCtx.rect(field.x, 0, field.w, h); gCtx.clip();
       gCtx.save();
@@ -3310,14 +3433,15 @@
       drawGround();
       drawItems();
       combat.enemies.forEach(drawEnemy);
-      drawBeam();
       drawBullets();
+      drawBeam();
       drawHero();
       drawRings();
       state.particles.forEach(p => {
         gCtx.globalAlpha = Math.max(0, p.life);
         gCtx.fillStyle = p.color;
         gCtx.beginPath(); gCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2); gCtx.fill();
+        gCtx.strokeStyle = INK; gCtx.lineWidth = 1.5; gCtx.stroke();
       });
       gCtx.globalAlpha = 1;
       drawEnemyBullets();
@@ -3330,18 +3454,28 @@
       }
       drawBossBar();
       if (state.running && !tracker.moving && state.elapsed > 0) {
-        gCtx.fillStyle = 'rgba(5,3,13,0.45)'; gCtx.fillRect(field.x, 0, field.w, h);
+        gCtx.fillStyle = 'rgba(20,20,40,0.28)'; gCtx.fillRect(field.x, 0, field.w, h);
+        const bw = Math.min(field.w * 0.86, 380), bx = field.x + (field.w - bw) / 2, by = h * 0.46 - 38;
+        gCtx.fillStyle = INK; gCtx.fillRect(bx + 6, by + 6, bw, 62);
+        gCtx.fillStyle = '#fff'; gCtx.fillRect(bx, by, bw, 62);
+        gCtx.strokeStyle = INK; gCtx.lineWidth = 4; gCtx.strokeRect(bx, by, bw, 62);
         gCtx.textAlign = 'center';
-        gCtx.fillStyle = '#fff';
-        gCtx.font = '800 26px "PingFang TC", "Microsoft JhengHei", sans-serif';
-        gCtx.fillText('戰場暫停，跑起來就繼續', w / 2, h * 0.46);
+        gCtx.fillStyle = INK;
+        gCtx.font = `900 ${Math.round(bw / 15.5)}px "PingFang TC", "Microsoft JhengHei", sans-serif`;
+        gCtx.fillText('戰場暫停，跑起來就繼續', field.x + field.w / 2, by + 40);
         gCtx.textAlign = 'left';
       }
       gCtx.restore();
 
-      gCtx.strokeStyle = state.overdrive ? 'rgba(255,215,0,0.7)' : 'rgba(0,245,255,0.35)';
-      gCtx.lineWidth = 2;
-      gCtx.strokeRect(field.x, -2, field.w, h + 4);
+      // 兩側黃底網點與畫格黑框
+      const R = field.x + field.w;
+      if (field.x >= 1) {
+        gCtx.drawImage(ground.frame, 0, 0, field.x, h, 0, 0, field.x, h);
+        gCtx.drawImage(ground.frame, R, 0, w - R, h, R, 0, w - R, h);
+      }
+      gCtx.strokeStyle = INK;
+      gCtx.lineWidth = 6;
+      gCtx.strokeRect(field.x, -6, field.w, h + 12);
     }
 
     function loop(now) {
@@ -3415,7 +3549,7 @@
         bpmBar.classList.remove('hidden');
         document.getElementById('bpmTargetLabel').textContent = `🎵 ${state.targetBpm} BPM`;
         document.getElementById('beatJudgeText').textContent = '跟隨鼓點踏步';
-        document.getElementById('beatJudgeText').style.color = '#aaa';
+        document.getElementById('beatJudgeText').style.color = '#666a78';
         document.getElementById('beatSyncRate').textContent = '--';
       } else {
         bpmBar.classList.add('hidden');
@@ -3448,7 +3582,7 @@
         document.getElementById('demoHint').style.display = 'none';
       } else {
         tracker.stopCamera();
-        tracker.setBadge('鍵盤模擬模式', '#ff7ae0');
+        tracker.setBadge('鍵盤模擬模式', '#d81b60');
         document.getElementById('demoHint').style.display = 'block';
       }
 
@@ -3458,7 +3592,7 @@
       document.getElementById('summaryModal').classList.add('hidden');
       spawnFloatingText(
         state.targetBpm > 0 ? `🎵 跟上 ${state.targetBpm} BPM 節拍！` : '🚀 開始原地跑步！',
-        '#00f5ff', 50, 40
+        '#8df0ff', 50, 40
       );
     }
 
