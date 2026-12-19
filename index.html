@@ -1,0 +1,2690 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEON STRIDE — 多巴胺生物力學原地跑步遊戲</title>
+  <!-- MediaPipe Pose 骨架關鍵點追蹤函式庫 -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/pose.js" crossorigin="anonymous"></script>
+  <style>
+    :root {
+      --bg-dark: #070510;
+      --neon-cyan: #00f5ff;
+      --neon-pink: #ff00aa;
+      --neon-gold: #ffd700;
+      --neon-green: #39ff14;
+      --panel-bg: rgba(12, 10, 26, 0.72);
+      --border-glow: rgba(0, 245, 255, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      background: var(--bg-dark);
+      color: #eef6ff;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* 主遊戲畫布 */
+    #gameCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+
+    /* HUD 層 */
+    .hud-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 18px 24px;
+    }
+
+    .glass-panel {
+      background: var(--panel-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-glow);
+      border-radius: 16px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 0 18px rgba(0, 245, 255, 0.06);
+      pointer-events: auto;
+    }
+
+    /* 頂部 HUD */
+    .top-hud {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .score-card {
+      padding: 12px 20px;
+      min-width: 240px;
+    }
+
+    .label-xs {
+      font-size: 11px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.65);
+    }
+
+    .score-value {
+      font-size: 36px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      color: #fff;
+      text-shadow: 0 0 16px var(--neon-cyan);
+      line-height: 1.1;
+    }
+
+    .combo-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 4px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      background: rgba(255, 0, 170, 0.22);
+      border: 1px solid rgba(255, 0, 170, 0.6);
+      color: #ff7ae0;
+      transition: transform 0.12s ease;
+    }
+
+    .combo-badge.pop {
+      transform: scale(1.18);
+    }
+
+    /* 中央多巴胺能量條與倒數 */
+    .center-hud {
+      flex: 1;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .timer-pill {
+      padding: 8px 20px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-weight: 700;
+    }
+
+    .timer-text {
+      font-size: 24px;
+      font-variant-numeric: tabular-nums;
+      color: var(--neon-cyan);
+      text-shadow: 0 0 12px rgba(0, 245, 255, 0.6);
+    }
+
+    .dopamine-bar-wrap {
+      width: 100%;
+      padding: 10px 16px;
+    }
+
+    .dopamine-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .bar-track {
+      height: 12px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--neon-cyan), var(--neon-pink), var(--neon-gold));
+      box-shadow: 0 0 14px var(--neon-pink);
+      transition: width 0.15s ease-out;
+    }
+
+    .overdrive-active .bar-fill {
+      animation: pulseGlow 0.35s infinite alternate;
+    }
+
+    @keyframes pulseGlow {
+      from { filter: brightness(1); }
+      to { filter: brightness(1.5); }
+    }
+
+    /* 突發微挑戰橫幅 */
+    .challenge-banner {
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(255, 0, 170, 0.85), rgba(255, 166, 0, 0.85));
+      color: #fff;
+      font-weight: 800;
+      font-size: 14px;
+      box-shadow: 0 0 24px rgba(255, 0, 170, 0.6);
+      opacity: 0;
+      transform: translateY(-10px);
+      transition: all 0.25s ease;
+      pointer-events: none;
+    }
+
+    .challenge-banner.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* 右上控制按鈕 */
+    .top-controls {
+      display: flex;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      background: var(--panel-bg);
+      border: 1px solid var(--border-glow);
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      backdrop-filter: blur(10px);
+      transition: all 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 14px rgba(0, 245, 255, 0.35);
+      transform: translateY(-1px);
+    }
+
+    /* 底部 HUD：左生物力學、右鏡頭監控 */
+    .bottom-hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+    }
+
+    .biomech-panel {
+      width: 340px;
+      padding: 14px 16px;
+    }
+
+    .panel-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--neon-cyan);
+      letter-spacing: 1px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .metric-box {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+
+    .metric-val {
+      font-size: 20px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+
+    .metric-unit {
+      font-size: 11px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.55);
+      margin-left: 3px;
+    }
+
+    #waveCanvas {
+      width: 100%;
+      height: 54px;
+      background: rgba(0, 0, 0, 0.35);
+      border-radius: 8px;
+      border: 1px solid rgba(0, 245, 255, 0.2);
+      display: block;
+    }
+
+    /* 鏡頭監控卡片 */
+    .camera-panel {
+      width: 270px;
+      padding: 12px;
+    }
+
+    .cam-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #0b0918;
+      border: 1px solid rgba(0, 245, 255, 0.3);
+    }
+
+    #camOverlay {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .cam-controls {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.75);
+      gap: 8px;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: var(--neon-cyan);
+      cursor: pointer;
+    }
+
+    /* 開始 / 結算 彈窗 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: rgba(5, 3, 14, 0.78);
+      backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      max-width: 560px;
+      width: 100%;
+      max-height: 92vh;
+      overflow-y: auto;
+      padding: 28px 30px;
+      text-align: center;
+      border: 1px solid rgba(0, 245, 255, 0.45);
+      background: rgba(14, 11, 32, 0.92);
+      border-radius: 24px;
+      box-shadow: 0 0 60px rgba(0, 245, 255, 0.18), 0 0 30px rgba(255, 0, 170, 0.15);
+    }
+
+    .game-title {
+      font-size: 40px;
+      font-weight: 900;
+      letter-spacing: 3px;
+      background: linear-gradient(90deg, var(--neon-cyan), #fff, var(--neon-pink));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: rgba(255, 255, 255, 0.78);
+      margin-bottom: 22px;
+      line-height: 1.6;
+    }
+
+    .mode-selector {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .mode-btn {
+      flex: 1;
+      padding: 10px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #fff;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .mode-btn.active {
+      background: rgba(0, 245, 255, 0.18);
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 15px rgba(0, 245, 255, 0.3);
+    }
+
+    .mode-btn strong {
+      display: block;
+      font-size: 14px;
+      margin-bottom: 2px;
+    }
+
+    .mode-btn span {
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.65);
+    }
+
+    .weight-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 22px;
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.8);
+    }
+
+    .weight-row input {
+      width: 72px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(0, 245, 255, 0.4);
+      background: rgba(0, 0, 0, 0.4);
+      color: #fff;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .cta-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .btn-primary {
+      padding: 15px 24px;
+      border-radius: 14px;
+      border: none;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      color: #060410;
+      background: linear-gradient(90deg, var(--neon-cyan), #69ffdb);
+      box-shadow: 0 0 24px rgba(0, 245, 255, 0.45);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 32px rgba(0, 245, 255, 0.7);
+    }
+
+    .btn-secondary {
+      padding: 12px 20px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 0, 170, 0.55);
+      background: rgba(255, 0, 170, 0.14);
+      color: #ff9be5;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 0, 170, 0.25);
+    }
+
+    .tips-box {
+      margin-top: 18px;
+      text-align: left;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.65);
+      background: rgba(255, 255, 255, 0.04);
+      padding: 12px 14px;
+      border-radius: 12px;
+      line-height: 1.6;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 20px 0 24px;
+    }
+
+    .summary-item {
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 12px;
+      padding: 12px 8px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .summary-item .val {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--neon-cyan);
+      margin-top: 4px;
+    }
+
+    /* 漂浮多巴胺文字提示 */
+    #floatingFeedback {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    .float-msg {
+      position: absolute;
+      font-weight: 900;
+      font-size: 22px;
+      text-shadow: 0 0 14px currentColor;
+      animation: floatUp 0.9s ease-out forwards;
+      white-space: nowrap;
+    }
+
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.8); }
+      30% { transform: translate(-50%, -22px) scale(1.15); }
+      100% { opacity: 0; transform: translate(-50%, -75px) scale(1); }
+    }
+
+    .demo-hint {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      background: rgba(255, 0, 170, 0.25);
+      border: 1px solid rgba(255, 0, 170, 0.6);
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #ffd0f2;
+      display: none;
+    }
+
+    video {
+      display: none;
+    }
+
+    /* BPM 節拍同步訓練條 */
+    .bpm-sync-bar {
+      width: 100%;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .bpm-sync-bar.hidden {
+      display: none;
+    }
+
+    .beat-pulse-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .beat-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--neon-pink);
+      box-shadow: 0 0 10px var(--neon-pink);
+      transform: scale(0.85);
+      transition: transform 0.08s ease-out, background 0.08s ease-out, box-shadow 0.08s ease-out;
+    }
+
+    .beat-dot.pulse {
+      transform: scale(1.45);
+      background: var(--neon-gold);
+      box-shadow: 0 0 20px var(--neon-gold);
+    }
+
+    .beat-judge {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      min-width: 90px;
+      text-align: center;
+    }
+
+    /* 身高與體重雙欄輸入 */
+    .body-params-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-bottom: 16px;
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    .param-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .param-group input {
+      width: 68px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid rgba(0, 245, 255, 0.4);
+      background: rgba(0, 0, 0, 0.45);
+      color: #fff;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    /* BPM 預設選擇器 */
+    .bpm-selector-wrap {
+      margin-bottom: 18px;
+    }
+
+    .bpm-selector-label {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.72);
+      margin-bottom: 8px;
+    }
+
+    .bpm-selector {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .bpm-btn {
+      padding: 7px 11px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #ddd;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .bpm-btn.active {
+      background: rgba(255, 0, 170, 0.22);
+      border-color: var(--neon-pink);
+      color: #fff;
+      box-shadow: 0 0 12px rgba(255, 0, 170, 0.35);
+    }
+
+    /* 非阻塞式系統訊息 Toast（取代 alert） */
+    .toast-msg {
+      position: fixed;
+      top: 24px;
+      left: 50%;
+      transform: translate(-50%, -20px);
+      z-index: 60;
+      background: rgba(20, 12, 38, 0.94);
+      border: 1px solid var(--neon-pink);
+      color: #fff;
+      padding: 12px 22px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 8px 30px rgba(255, 0, 170, 0.35);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+    }
+
+    .toast-msg.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    /* 擴充為 6 格生物力學儀表板（維持緊湊不溢出） */
+    .biomech-panel {
+      width: 390px;
+      padding: 12px 14px;
+    }
+
+    .metrics-grid {
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .metric-box {
+      padding: 6px 8px;
+    }
+
+    .metric-val {
+      font-size: 17px;
+    }
+
+    /* 自由目標設定區塊樣式 */
+    .goal-selector-wrap {
+      margin-bottom: 16px;
+      text-align: left;
+    }
+
+    .goal-type-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .goal-type-btn {
+      padding: 8px 4px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #ddd;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .goal-type-btn.active {
+      background: rgba(0, 245, 255, 0.18);
+      border-color: var(--neon-cyan);
+      color: #fff;
+      box-shadow: 0 0 14px rgba(0, 245, 255, 0.3);
+    }
+
+    .goal-config-box {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(0, 245, 255, 0.25);
+      border-radius: 14px;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .goal-config-box.hidden {
+      display: none;
+    }
+
+    .goal-input-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.88);
+    }
+
+    .goal-input-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .goal-input-group input {
+      width: 84px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid rgba(0, 245, 255, 0.45);
+      background: rgba(0, 0, 0, 0.48);
+      color: var(--neon-cyan);
+      font-size: 15px;
+      font-weight: 800;
+      text-align: center;
+    }
+
+    .goal-presets {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .goal-preset-chip {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(0, 245, 255, 0.1);
+      border: 1px solid rgba(0, 245, 255, 0.3);
+      color: #b8faff;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .goal-preset-chip:hover,
+    .goal-preset-chip.active {
+      background: rgba(0, 245, 255, 0.28);
+      border-color: var(--neon-cyan);
+      color: #fff;
+    }
+
+    /* HUD 目標進度條 */
+    .goal-progress-wrap {
+      width: 100%;
+      padding: 8px 14px;
+    }
+
+    .goal-progress-wrap.hidden {
+      display: none;
+    }
+
+    .goal-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--neon-green), var(--neon-cyan));
+      box-shadow: 0 0 12px rgba(57, 255, 20, 0.6);
+      transition: width 0.2s ease-out;
+    }
+
+    /* 結算目標達成徽章 */
+    .goal-badge {
+      display: inline-block;
+      margin: 6px 0 4px;
+      padding: 6px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      background: rgba(57, 255, 20, 0.18);
+      border: 1px solid var(--neon-green);
+      color: var(--neon-green);
+    }
+
+    .goal-badge.partial {
+      background: rgba(0, 245, 255, 0.16);
+      border-color: var(--neon-cyan);
+      color: var(--neon-cyan);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 主遊戲 3D 賽道畫布 -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- 隱藏的攝影機來源與分析畫布 -->
+  <video id="webcamVideo" autoplay playsinline muted></video>
+  <canvas id="procCanvas" width="120" height="90" style="display:none;"></canvas>
+
+  <!-- 漂浮多巴胺特效文字 -->
+  <div id="floatingFeedback"></div>
+
+  <!-- 非阻塞系統通知 -->
+  <div id="toastMsg" class="toast-msg"></div>
+
+  <!-- 模擬模式提示 -->
+  <div id="demoHint" class="demo-hint">🎮 模擬模式：連按 [空白鍵 Space] 模擬原地跑步節奏！</div>
+
+  <!-- 遊戲 HUD 介面 -->
+  <div class="hud-layer">
+    <!-- 頂部 HUD -->
+    <div class="top-hud">
+      <div class="glass-panel score-card">
+        <div class="label-xs">DOPAMINE SCORE</div>
+        <div class="score-value" id="scoreVal">0</div>
+        <div class="combo-badge" id="comboBadge">⚡ COMBO x1</div>
+      </div>
+
+      <div class="center-hud">
+        <div class="glass-panel timer-pill">
+          <span class="label-xs" id="modeLabel">60秒啟動</span>
+          <span class="timer-text" id="timerVal">01:00</span>
+          <span class="label-xs" id="stepsCountVal">0 步</span>
+        </div>
+
+        <div class="glass-panel dopamine-bar-wrap" id="dopamineWrap">
+          <div class="dopamine-header">
+            <span id="overdriveLabel">⚡ 多巴胺能量條</span>
+            <span id="overdrivePct">0%</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" id="dopamineFill"></div>
+          </div>
+        </div>
+
+        <!-- 自訂運動目標進度條 -->
+        <div class="glass-panel goal-progress-wrap" id="goalProgressWrap">
+          <div class="dopamine-header">
+            <span id="goalProgressLabel" style="color: var(--neon-green);">🎯 時間目標：0 / 1 分鐘</span>
+            <span id="goalProgressPct" style="color: var(--neon-green);">0%</span>
+          </div>
+          <div class="bar-track" style="height: 9px;">
+            <div class="goal-bar-fill" id="goalProgressFill"></div>
+          </div>
+        </div>
+
+        <!-- BPM 節拍同步指示列 -->
+        <div class="glass-panel bpm-sync-bar hidden" id="bpmSyncBar">
+          <div class="beat-pulse-wrap">
+            <div class="beat-dot" id="beatDot"></div>
+            <span id="bpmTargetLabel" style="color: var(--neon-pink);">🎵 160 BPM</span>
+          </div>
+          <div class="beat-judge" id="beatJudgeText" style="color: #aaa;">跟隨鼓點踏步</div>
+          <div style="color: var(--neon-cyan);">同步率 <span id="beatSyncRate">--</span>%</div>
+        </div>
+
+        <div class="challenge-banner" id="challengeBanner">🔥 突發衝刺挑戰！</div>
+      </div>
+
+      <div class="top-controls">
+        <button class="icon-btn" id="audioToggleBtn">🔊 音效：開</button>
+        <button class="icon-btn" id="stopBtn">⏹ 結算 / 選單</button>
+      </div>
+    </div>
+
+    <!-- 底部 HUD -->
+    <div class="bottom-hud">
+      <!-- 運動生物力學即時遙測 -->
+      <div class="glass-panel biomech-panel">
+        <div class="panel-title">
+          <span>🧬 運動生物力學即時分析</span>
+          <span id="biomechStatus" style="color: var(--neon-green);">待機中</span>
+        </div>
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="label-xs">即時步頻</div>
+            <div class="metric-val" style="color: var(--neon-cyan);">
+              <span id="spmVal">0</span><span class="metric-unit">SPM</span>
+            </div>
+          </div>
+          <div class="metric-box">
+            <div class="label-xs">等效時速</div>
+            <div class="metric-val" style="color: var(--neon-pink);">
+              <span id="speedVal">0.0</span><span class="metric-unit">km/h</span>
+            </div>
+          </div>
+          <div class="metric-box">
+            <div class="label-xs">步幅 / 距離</div>
+            <div class="metric-val" style="color: #7bf0ff;">
+              <span id="strideVal">0</span><span class="metric-unit">cm</span>
+              <div style="font-size:11px; color:rgba(255,255,255,0.75); font-weight:600;" id="distHudVal">0 m</div>
+            </div>
+          </div>
+          <div class="metric-box">
+            <div class="label-xs">垂直振幅 VO</div>
+            <div class="metric-val" style="color: #c58cff;">
+              <span id="voVal">0.0</span><span class="metric-unit">cm</span>
+            </div>
+          </div>
+          <div class="metric-box">
+            <div class="label-xs">功率 / 熱量</div>
+            <div class="metric-val" style="color: var(--neon-gold);">
+              <span id="powerVal">0</span><span class="metric-unit">W</span>
+              <div style="font-size:11px; color:rgba(255,255,255,0.75); font-weight:600;"><span id="kcalVal">0.0</span> kcal</div>
+            </div>
+          </div>
+          <div class="metric-box">
+            <div class="label-xs">擺臂對稱度</div>
+            <div class="metric-val" style="color: var(--neon-green);">
+              <span id="symVal">--</span><span class="metric-unit">%</span>
+            </div>
+          </div>
+        </div>
+        <div class="label-xs" style="margin-bottom:4px;">質心垂直震盪波形 (MEDIAPIPE SHOULDER-COM OSCILLATION)</div>
+        <canvas id="waveCanvas" width="350" height="54"></canvas>
+      </div>
+
+      <!-- MacBook 鏡頭監控面板 -->
+      <div class="glass-panel camera-panel">
+        <div class="panel-title">
+          <span>📷 上半身視覺追蹤</span>
+          <span id="inputSourceBadge" style="color: var(--neon-cyan);">待啟動</span>
+        </div>
+        <div class="cam-wrapper">
+          <canvas id="camOverlay" width="240" height="180"></canvas>
+        </div>
+        <div class="cam-controls">
+          <div class="slider-row">
+            <span>靈敏度</span>
+            <input type="range" id="sensitivitySlider" min="1" max="10" step="0.5" value="5.5" />
+            <span id="sensVal">5.5</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 開始選單彈窗 -->
+  <div class="modal-backdrop" id="startModal">
+    <div class="modal-card">
+      <div class="game-title">NEON STRIDE</div>
+      <div class="subtitle">
+        專為 MacBook 設計的多巴胺原地跑步遊戲。<br>
+        透過上方鏡頭捕捉上半身「垂直彈跳」與「擺臂動能」，把每一次踏步變成即時爽感！
+      </div>
+
+      <!-- 自由選擇並設定運動目標 -->
+      <div class="goal-selector-wrap">
+        <div class="bpm-selector-label" style="text-align:center;">🎯 選擇並設定你的運動目標</div>
+        <div class="goal-type-grid">
+          <button class="goal-type-btn active" data-goal="time">
+            <span>⏱️</span><span>時間</span>
+          </button>
+          <button class="goal-type-btn" data-goal="distance">
+            <span>📏</span><span>距離</span>
+          </button>
+          <button class="goal-type-btn" data-goal="calories">
+            <span>🔥</span><span>熱量</span>
+          </button>
+          <button class="goal-type-btn" data-goal="steps">
+            <span>👟</span><span>步數</span>
+          </button>
+          <button class="goal-type-btn" data-goal="endless">
+            <span>♾️</span><span>無盡</span>
+          </button>
+        </div>
+        <div class="goal-config-box" id="goalConfigBox">
+          <div class="goal-input-row">
+            <span id="goalInputLabel">目標時間（打破不想動慣性）：</span>
+            <div class="goal-input-group">
+              <input type="number" id="goalTargetInput" value="1" min="0.5" max="120" step="0.5" />
+              <span id="goalUnitText">分鐘</span>
+            </div>
+          </div>
+          <div class="goal-presets" id="goalPresetsContainer"></div>
+        </div>
+      </div>
+
+      <div class="body-params-row">
+        <div class="param-group">
+          <label for="heightInput">身高：</label>
+          <input type="number" id="heightInput" value="170" min="120" max="220" /> cm
+        </div>
+        <div class="param-group">
+          <label for="weightInput">體重：</label>
+          <input type="number" id="weightInput" value="65" min="30" max="150" /> kg
+        </div>
+      </div>
+
+      <div class="bpm-selector-wrap">
+        <div class="bpm-selector-label">🎵 音樂節拍（BPM）同步訓練模式</div>
+        <div class="bpm-selector">
+          <button class="bpm-btn" data-bpm="0">自由配速</button>
+          <button class="bpm-btn" data-bpm="140">140 BPM 熱身</button>
+          <button class="bpm-btn active" data-bpm="160">160 BPM 燃脂</button>
+          <button class="bpm-btn" data-bpm="170">170 BPM 黃金</button>
+          <button class="bpm-btn" data-bpm="180">180 BPM 衝刺</button>
+        </div>
+      </div>
+
+      <div class="cta-group">
+        <button class="btn-primary" id="startCamBtn">📷 開啟 MacBook 鏡頭開始衝刺</button>
+        <button class="btn-secondary" id="startDemoBtn">⌨️ 先用鍵盤模擬體驗（空白鍵跑步）</button>
+      </div>
+
+      <div class="tips-box">
+        💡 <strong>最佳追蹤姿勢：</strong>站在 MacBook 前約 1～1.5 公尺處，讓頭部、雙肩與手肘完整入鏡。所有影像皆在瀏覽器本地即時運算，<strong>絕不上傳任何畫面</strong>。
+      </div>
+    </div>
+  </div>
+
+  <!-- 運動結算彈窗 -->
+  <div class="modal-backdrop hidden" id="summaryModal">
+    <div class="modal-card">
+      <div class="game-title" style="font-size: 32px;">RUN COMPLETE!</div>
+      <div class="subtitle" id="summarySubtitle" style="margin-bottom: 10px;">
+        太棒了！你的多巴胺迴路已經完全啟動！
+      </div>
+      <div id="sumGoalBadge" class="goal-badge">🏆 目標達成 100%</div>
+
+      <div class="summary-grid">
+        <div class="summary-item">
+          <div class="label-xs">多巴胺總分</div>
+          <div class="val" id="sumScore">0</div>
+        </div>
+        <div class="summary-item">
+          <div class="label-xs">總踏步數</div>
+          <div class="val" id="sumSteps">0 步</div>
+        </div>
+        <div class="summary-item">
+          <div class="label-xs">平均步頻</div>
+          <div class="val" id="sumSpm">0 SPM</div>
+        </div>
+        <div class="summary-item">
+          <div class="label-xs">估算距離</div>
+          <div class="val" id="sumDist">0 m</div>
+        </div>
+        <div class="summary-item">
+          <div class="label-xs">消耗熱量</div>
+          <div class="val" id="sumKcal">0 kcal</div>
+        </div>
+        <div class="summary-item">
+          <div class="label-xs">節拍同步 / 對稱</div>
+          <div class="val" id="sumSym" style="font-size:18px;">--%</div>
+        </div>
+      </div>
+
+      <div class="cta-group">
+        <button class="btn-primary" id="restartBtn">🔥 再衝刺一回合</button>
+        <button class="btn-secondary" id="backMenuBtn">返回主選單</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. Web Audio API 程式化多巴胺音效引擎（零外部素材依賴）
+    // =========================================================================
+    class DopamineAudio {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+        // C 大調五聲音階頻率（怎麼按都好聽，提供愉悅升調回饋）
+        this.scale = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00];
+        this.noteIdx = 0;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      // 踏步低音鼓點
+      playStep(overdrive = false) {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = overdrive ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(overdrive ? 150 : 120, now);
+        osc.frequency.exponentialRampToValueAtTime(42, now + 0.09);
+
+        gain.gain.setValueAtTime(0.28, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.12);
+      }
+
+      // 拾取光球升調音效
+      playOrb(isGold = false) {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const freq = isGold ? 1046.5 : this.scale[this.noteIdx % this.scale.length];
+        this.noteIdx = (this.noteIdx + 1) % this.scale.length;
+
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = isGold ? 'sawtooth' : 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * (isGold ? 1.5 : 1.05), now + 0.14);
+
+        gain.gain.setValueAtTime(isGold ? 0.18 : 0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.19);
+      }
+
+      // 狂熱模式 / 挑戰成功和弦
+      playFanfare() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const chord = [523.25, 659.25, 783.99, 1046.50];
+        chord.forEach((f, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(f, now + i * 0.055);
+          gain.gain.setValueAtTime(0.14, now + i * 0.055);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.055 + 0.45);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + i * 0.055);
+          osc.stop(now + i * 0.055 + 0.46);
+        });
+      }
+
+      // BPM 節拍同步訓練：賽博龐克電子鼓點 + 合成貝斯脈衝
+      playBeatPulse(beatIndex, overdrive = false) {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const isDownbeat = (beatIndex % 4 === 0);
+
+        // 1. 紮實四四拍底鼓 (Kick)
+        const kickOsc = this.ctx.createOscillator();
+        const kickGain = this.ctx.createGain();
+        kickOsc.type = 'sine';
+        kickOsc.frequency.setValueAtTime(isDownbeat ? 165 : 135, now);
+        kickOsc.frequency.exponentialRampToValueAtTime(38, now + 0.09);
+        kickGain.gain.setValueAtTime(isDownbeat ? 0.34 : 0.24, now);
+        kickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+        kickOsc.connect(kickGain);
+        kickGain.connect(this.ctx.destination);
+        kickOsc.start(now);
+        kickOsc.stop(now + 0.12);
+
+        // 2. 清晰節拍高音提示 (Synth Tick / Hi-Hat)
+        const tickOsc = this.ctx.createOscillator();
+        const tickGain = this.ctx.createGain();
+        tickOsc.type = overdrive ? 'sawtooth' : 'triangle';
+        tickOsc.frequency.setValueAtTime(isDownbeat ? 880 : 660, now);
+        tickGain.gain.setValueAtTime(isDownbeat ? 0.09 : 0.05, now);
+        tickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+        tickOsc.connect(tickGain);
+        tickGain.connect(this.ctx.destination);
+        tickOsc.start(now);
+        tickOsc.stop(now + 0.05);
+      }
+    }
+
+    const audio = new DopamineAudio();
+
+    // 非阻塞提示訊息
+    let toastTimer = null;
+    function showToast(msg, duration = 3500) {
+      const el = document.getElementById('toastMsg');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), duration);
+    }
+
+    // =========================================================================
+    // 2. 上半身運動生物力學視覺引擎（MediaPipe Pose 優先 + 像素光流自動備援）
+    // =========================================================================
+    class BiomechanicsTracker {
+      constructor() {
+        this.video = document.getElementById('webcamVideo');
+        this.procCanvas = document.getElementById('procCanvas');
+        this.procCtx = this.procCanvas.getContext('2d', { willReadFrequently: true });
+        this.overlayCanvas = document.getElementById('camOverlay');
+        this.overlayCtx = this.overlayCanvas.getContext('2d');
+        this.waveCanvas = document.getElementById('waveCanvas');
+        this.waveCtx = this.waveCanvas.getContext('2d');
+
+        this.W = 120;
+        this.H = 90;
+        this.prevGray = null;
+        this.prevProfile = null;
+        this.active = false;
+        this.stream = null;
+
+        // MediaPipe Pose 狀態
+        this.pose = null;
+        this.poseReady = false;
+        this.poseBusy = false;
+        this.latestLandmarks = null;
+        this.lastPoseTime = 0;
+
+        // 生物力學追蹤狀態
+        this.heightCm = 170;
+        this.vy = 0;
+        this.smoothVy = 0;
+        this.posY = 0;               // 視覺化波形值
+        this.baseShoulderY = null;   // 靜止/滑動平均肩部基準線
+        this.prevShoulderY = null;
+        this.prevLeftWrist = null;
+        this.prevRightWrist = null;
+        this.voCm = 0;               // 垂直振幅 (cm)
+        this.waveHistory = new Array(100).fill(0);
+        this.lastVySign = 0;
+        this.peakAmplitude = 0;
+        this.lastStepTime = 0;
+
+        this.cadence = 0;            // SPM
+        this.leftArmEnergy = 0;
+        this.rightArmEnergy = 0;
+        this.symmetry = 100;
+        this.armDrive = 0;
+        this.sensitivity = 5.5;
+        this.onStepCallback = null;
+      }
+
+      async initMediaPipe() {
+        if (this.pose || typeof window.Pose === 'undefined') return;
+        try {
+          this.pose = new window.Pose({
+            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/${file}`
+          });
+          this.pose.setOptions({
+            modelComplexity: 0, // 輕量級模型，確保 MacBook 即時高幀率
+            smoothLandmarks: true,
+            enableSegmentation: false,
+            minDetectionConfidence: 0.5,
+            minTrackingConfidence: 0.5
+          });
+          this.pose.onResults((results) => this.handlePoseResults(results));
+          this.poseReady = true;
+        } catch (err) {
+          console.warn('MediaPipe 初始化失敗，將使用像素光流備援：', err);
+          this.poseReady = false;
+        }
+      }
+
+      handlePoseResults(results) {
+        this.poseBusy = false;
+        const now = performance.now();
+        if (!results || !results.poseLandmarks) {
+          this.latestLandmarks = null;
+          return;
+        }
+
+        const lm = results.poseLandmarks;
+        this.latestLandmarks = lm;
+        this.lastPoseTime = now;
+
+        const nose = lm[0];
+        const lSh = lm[11], rSh = lm[12];
+        const lEl = lm[13], rEl = lm[14];
+        const lWr = lm[15], rWr = lm[16];
+
+        // 1. 取得上半身質心代表點（優先雙肩中點，若遮擋則參考鼻子）
+        const hasShoulders = lSh && rSh && lSh.visibility > 0.35 && rSh.visibility > 0.35;
+        const comY = hasShoulders ? (lSh.y + rSh.y) * 0.5 : (nose ? nose.y : null);
+        if (comY === null) return;
+
+        // 2. 利用「肩寬 ≈ 0.23 × 身高」將歸一化座標校正為真實公尺/公分
+        const shoulderWidthNorm = hasShoulders
+          ? Math.max(0.08, Math.hypot(lSh.x - rSh.x, lSh.y - rSh.y))
+          : 0.22;
+        const metersPerNorm = ((this.heightCm / 100) * 0.23) / shoulderWidthNorm;
+
+        // 計算相對於動態基準線的垂直位移 (cm)
+        if (this.baseShoulderY === null) {
+          this.baseShoulderY = comY;
+          this.prevShoulderY = comY;
+        }
+        this.baseShoulderY = this.baseShoulderY * 0.92 + comY * 0.08;
+        const dispCm = (this.baseShoulderY - comY) * metersPerNorm * 100; // 正值代表向上彈起
+
+        // 垂直速度 (歸一化位移 * 放大係數，正值代表向下落地，負值代表向上蹬伸)
+        const dyNorm = comY - this.prevShoulderY;
+        this.prevShoulderY = comY;
+        const dyCm = dyNorm * metersPerNorm * 100;
+
+        this.smoothVy = this.smoothVy * 0.45 + dyCm * 0.55;
+        this.posY = dispCm * 0.45; // 給波形圖使用
+
+        // 更新即時垂直振幅估計 (VO in cm，典型跑步為 4~12 cm)
+        const instVo = Math.min(16, Math.abs(dispCm) * 1.85);
+        this.voCm = this.voCm * 0.85 + instVo * 0.15;
+
+        // 3. 左右臂擺動動能（結合手肘與手腕相對於肩膀的運動速度）
+        const calcArmSpeed = (wrist, elbow, prev, shoulder) => {
+          const pt = (wrist && wrist.visibility > 0.3) ? wrist : (elbow && elbow.visibility > 0.3 ? elbow : null);
+          if (!pt || !shoulder) return { spd: 0, pt: null };
+          const relX = pt.x - shoulder.x;
+          const relY = pt.y - shoulder.y;
+          let spd = 0;
+          if (prev) {
+            spd = Math.hypot(relX - prev.x, relY - prev.y) * metersPerNorm * 100 * 3.5;
+          }
+          return { spd: Math.min(35, spd), pt: { x: relX, y: relY } };
+        };
+
+        const leftRes = calcArmSpeed(lWr, lEl, this.prevLeftWrist, lSh);
+        const rightRes = calcArmSpeed(rWr, rEl, this.prevRightWrist, rSh);
+        if (leftRes.pt) this.prevLeftWrist = leftRes.pt;
+        if (rightRes.pt) this.prevRightWrist = rightRes.pt;
+
+        this.leftArmEnergy = this.leftArmEnergy * 0.78 + leftRes.spd * 0.22;
+        this.rightArmEnergy = this.rightArmEnergy * 0.78 + rightRes.spd * 0.22;
+        this.armDrive = (this.leftArmEnergy + this.rightArmEnergy) * 0.5;
+
+        const totalArm = this.leftArmEnergy + this.rightArmEnergy;
+        if (totalArm > 1.8) {
+          const rawSym = 1 - Math.abs(this.leftArmEnergy - this.rightArmEnergy) / (totalArm + 1.5);
+          this.symmetry = this.symmetry * 0.85 + (rawSym * 100) * 0.15;
+        }
+
+        // 4. 精準踏步偵測：偵測質心由「下墜落地 (+)」轉為「上彈推進 (-)」的過零點
+        const ampThresholdCm = Math.max(0.25, 1.55 - this.sensitivity * 0.12);
+        this.peakAmplitude = Math.max(this.peakAmplitude * 0.90, Math.abs(this.smoothVy));
+
+        const curSign = this.smoothVy > 0.12 ? 1 : (this.smoothVy < -0.12 ? -1 : this.lastVySign);
+        if (
+          this.lastVySign === 1 &&
+          curSign === -1 &&
+          this.peakAmplitude > ampThresholdCm &&
+          (now - this.lastStepTime) > 220
+        ) {
+          this.registerStep(now);
+          this.peakAmplitude = 0;
+        }
+        this.lastVySign = curSign;
+      }
+
+      async startCamera() {
+        try {
+          this.stream = await navigator.mediaDevices.getUserMedia({
+            video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+            audio: false
+          });
+          this.video.srcObject = this.stream;
+          await this.video.play();
+          this.active = true;
+          this.prevGray = null;
+          this.prevProfile = null;
+          this.baseShoulderY = null;
+          this.latestLandmarks = null;
+
+          // 非同步初始化 MediaPipe Pose
+          document.getElementById('inputSourceBadge').textContent = '載入 MediaPipe 骨架...';
+          document.getElementById('inputSourceBadge').style.color = '#ffd700';
+          await this.initMediaPipe();
+          return true;
+        } catch (err) {
+          console.error('Webcam error:', err);
+          showToast('無法開啟 MacBook 鏡頭（請確認瀏覽器權限，或改用「鍵盤模擬體驗」）。');
+          return false;
+        }
+      }
+
+      stopCamera() {
+        this.active = false;
+        this.latestLandmarks = null;
+        if (this.stream) {
+          this.stream.getTracks().forEach(t => t.stop());
+          this.stream = null;
+        }
+      }
+
+      // 處理每一幀上半身影像
+      processFrame(now) {
+        if (!this.active || this.video.readyState < 2) {
+          this.drawDemoOverlay();
+          return;
+        }
+
+        // 優先將影格送入 MediaPipe Pose 進行骨架追蹤
+        if (this.poseReady && this.pose && !this.poseBusy) {
+          this.poseBusy = true;
+          this.pose.send({ image: this.video }).catch(() => {
+            this.poseBusy = false;
+            this.poseReady = false;
+          });
+        }
+
+        const usingMediaPipe = this.poseReady && (now - this.lastPoseTime < 900) && this.latestLandmarks;
+        const badge = document.getElementById('inputSourceBadge');
+        if (usingMediaPipe) {
+          badge.textContent = 'MediaPipe 骨架追蹤';
+          badge.style.color = '#39ff14';
+        } else {
+          // 若 MediaPipe 尚未就緒或離線，使用原本的像素光流演算法備援
+          if (!this.poseReady) {
+            badge.textContent = '像素光流備援模式';
+            badge.style.color = '#00f5ff';
+          }
+          this.processPixelFallback(now);
+        }
+
+        // 更新波形與畫面
+        this.pushWave(this.posY);
+        this.drawCameraOverlay(usingMediaPipe);
+      }
+
+      // 原本的 1D 垂直互相關備援演算法
+      processPixelFallback(now) {
+        // 鏡像繪製到低解析度分析畫布
+        this.procCtx.save();
+        this.procCtx.scale(-1, 1);
+        this.procCtx.drawImage(this.video, -this.W, 0, this.W, this.H);
+        this.procCtx.restore();
+
+        const imgData = this.procCtx.getImageData(0, 0, this.W, this.H).data;
+        const gray = new Uint8Array(this.W * this.H);
+        for (let i = 0, j = 0; i < imgData.length; i += 4, j++) {
+          gray[j] = (imgData[i] * 77 + imgData[i + 1] * 150 + imgData[i + 2] * 29) >> 8;
+        }
+
+        const cx1 = 32, cx2 = 88, cy1 = 8, cy2 = 78;
+        const profLen = cy2 - cy1;
+        const currProfile = new Float32Array(profLen);
+        for (let y = cy1; y < cy2; y++) {
+          let sum = 0;
+          const row = y * this.W;
+          for (let x = cx1; x < cx2; x++) {
+            sum += gray[row + x];
+          }
+          currProfile[y - cy1] = sum / (cx2 - cx1);
+        }
+
+        let centerMotion = 0, leftMotion = 0, rightMotion = 0;
+
+        if (this.prevGray && this.prevProfile) {
+          let cCount = 0, lCount = 0, rCount = 0;
+          for (let y = 10; y < 85; y++) {
+            const row = y * this.W;
+            for (let x = 6; x < 114; x++) {
+              const diff = Math.abs(gray[row + x] - this.prevGray[row + x]);
+              if (x >= cx1 && x < cx2 && y < cy2) {
+                centerMotion += diff; cCount++;
+              } else if (x < 32 && y >= 30) {
+                leftMotion += diff; lCount++;
+              } else if (x >= 88 && y >= 30) {
+                rightMotion += diff; rCount++;
+              }
+            }
+          }
+          centerMotion /= Math.max(1, cCount);
+          leftMotion /= Math.max(1, lCount);
+          rightMotion /= Math.max(1, rCount);
+
+          this.leftArmEnergy = this.leftArmEnergy * 0.8 + leftMotion * 0.2;
+          this.rightArmEnergy = this.rightArmEnergy * 0.8 + rightMotion * 0.2;
+          this.armDrive = (this.leftArmEnergy + this.rightArmEnergy) * 0.5;
+
+          const totalArm = this.leftArmEnergy + this.rightArmEnergy;
+          if (totalArm > 2.5) {
+            const rawSym = 1 - Math.abs(this.leftArmEnergy - this.rightArmEnergy) / (totalArm + 2);
+            this.symmetry = this.symmetry * 0.85 + (rawSym * 100) * 0.15;
+          }
+
+          const maxShift = 6;
+          let bestDy = 0, bestError = Infinity;
+          if (centerMotion > 1.8) {
+            for (let dy = -maxShift; dy <= maxShift; dy++) {
+              let err = 0, cnt = 0;
+              for (let i = maxShift; i < profLen - maxShift; i++) {
+                err += Math.abs(currProfile[i] - this.prevProfile[i - dy]);
+                cnt++;
+              }
+              err /= cnt;
+              if (err < bestError) { bestError = err; bestDy = dy; }
+            }
+          }
+
+          this.vy = bestDy;
+          this.smoothVy = this.smoothVy * 0.55 + this.vy * 0.45;
+          this.posY = this.posY * 0.82 + this.smoothVy;
+          this.voCm = this.voCm * 0.88 + Math.min(12, Math.abs(this.posY) * 2.2) * 0.12;
+
+          const motionThreshold = Math.max(1.8, 12.5 - this.sensitivity * 1.0);
+          const vyThreshold = Math.max(0.28, 1.35 - this.sensitivity * 0.10);
+          this.peakAmplitude = Math.max(this.peakAmplitude * 0.92, Math.abs(this.smoothVy));
+
+          const curSign = this.smoothVy > 0.15 ? 1 : (this.smoothVy < -0.15 ? -1 : this.lastVySign);
+          if (
+            this.lastVySign === 1 &&
+            curSign === -1 &&
+            centerMotion > motionThreshold * 0.55 &&
+            this.peakAmplitude > vyThreshold &&
+            (now - this.lastStepTime) > 230
+          ) {
+            this.registerStep(now);
+            this.peakAmplitude = 0;
+          }
+          this.lastVySign = curSign;
+        }
+
+        this.prevGray = gray;
+        this.prevProfile = currProfile;
+      }
+
+      registerStep(now) {
+        if (this.lastStepTime > 0) {
+          const dt = (now - this.lastStepTime) / 1000;
+          if (dt < 1.6) {
+            const instSpm = Math.min(220, Math.max(60, 60 / dt));
+            this.cadence = this.cadence === 0 ? instSpm : (this.cadence * 0.65 + instSpm * 0.35);
+          } else {
+            this.cadence = 100;
+          }
+        } else {
+          this.cadence = 110;
+        }
+        this.lastStepTime = now;
+        if (this.onStepCallback) this.onStepCallback(this.cadence, now);
+      }
+
+      // 模擬模式手動觸發踏步
+      triggerSimulatedStep(now) {
+        this.posY = 4.2;
+        this.voCm = 6.8 + Math.random() * 1.8;
+        this.leftArmEnergy = 12 + Math.random() * 5;
+        this.rightArmEnergy = 12 + Math.random() * 5;
+        this.symmetry = 92 + Math.random() * 7;
+        this.armDrive = 13;
+        this.registerStep(now);
+      }
+
+      decayMetrics(now) {
+        if (now - this.lastStepTime > 1200) {
+          this.cadence *= 0.94;
+          this.voCm *= 0.92;
+          if (this.cadence < 15) this.cadence = 0;
+        }
+        if (!this.active) {
+          this.posY *= 0.85;
+          this.pushWave(this.posY);
+        }
+      }
+
+      // 更新並繪製質心垂直震盪波形圖
+      pushWave(val) {
+        this.waveHistory.push(val);
+        if (this.waveHistory.length > 100) this.waveHistory.shift();
+
+        const ctx = this.waveCtx;
+        if (!ctx) return;
+        const w = this.waveCanvas.width;
+        const h = this.waveCanvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        // 繪製中央基準線
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, h / 2);
+        ctx.lineTo(w, h / 2);
+        ctx.stroke();
+
+        // 繪製霓虹波形曲線
+        ctx.strokeStyle = '#00f5ff';
+        ctx.lineWidth = 2;
+        ctx.shadowColor = '#00f5ff';
+        ctx.shadowBlur = 6;
+        ctx.beginPath();
+        const stepX = w / (this.waveHistory.length - 1);
+        for (let i = 0; i < this.waveHistory.length; i++) {
+          const x = i * stepX;
+          const clamped = Math.max(-5, Math.min(5, this.waveHistory[i]));
+          const y = h / 2 - (clamped / 5) * (h * 0.42);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+      }
+
+      drawCameraOverlay(usingMediaPipe = false) {
+        const ctx = this.overlayCtx;
+        const w = this.overlayCanvas.width;
+        const h = this.overlayCanvas.height;
+
+        // 鏡像顯示即時畫面
+        ctx.save();
+        ctx.scale(-1, 1);
+        ctx.drawImage(this.video, -w, 0, w, h);
+        ctx.restore();
+
+        // 半透明賽博濾鏡
+        ctx.fillStyle = 'rgba(7, 5, 22, 0.28)';
+        ctx.fillRect(0, 0, w, h);
+
+        if (usingMediaPipe && this.latestLandmarks) {
+          const lm = this.latestLandmarks;
+          const pt = (idx) => {
+            const p = lm[idx];
+            if (!p || p.visibility < 0.3) return null;
+            // 因為畫面水平鏡像，X 座標需翻轉為 (1 - p.x)
+            return { x: (1 - p.x) * w, y: p.y * h };
+          };
+
+          // 繪製上半身霓虹骨架連線
+          const links = [
+            [11, 12, '#00f5ff'], // 雙肩
+            [11, 13, '#ff00aa'], [13, 15, '#ff00aa'], // 左臂
+            [12, 14, '#39ff14'], [14, 16, '#39ff14'], // 右臂
+          ];
+
+          ctx.lineWidth = 2.5;
+          links.forEach(([a, b, color]) => {
+            const p1 = pt(a), p2 = pt(b);
+            if (p1 && p2) {
+              ctx.strokeStyle = color;
+              ctx.shadowColor = color;
+              ctx.shadowBlur = 8;
+              ctx.beginPath();
+              ctx.moveTo(p1.x, p1.y);
+              ctx.lineTo(p2.x, p2.y);
+              ctx.stroke();
+            }
+          });
+          ctx.shadowBlur = 0;
+
+          // 繪製上半身質心基準點（雙肩中點）與鼻子連線
+          const lSh = pt(11), rSh = pt(12), nose = pt(0);
+          if (lSh && rSh) {
+            const midX = (lSh.x + rSh.x) * 0.5;
+            const midY = (lSh.y + rSh.y) * 0.5;
+            if (nose) {
+              ctx.strokeStyle = 'rgba(0, 245, 255, 0.5)';
+              ctx.lineWidth = 1.5;
+              ctx.beginPath();
+              ctx.moveTo(nose.x, nose.y);
+              ctx.lineTo(midX, midY);
+              ctx.stroke();
+            }
+            ctx.fillStyle = '#ffd700';
+            ctx.beginPath();
+            ctx.arc(midX, midY, 5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // 繪製關鍵關節發光節點
+          [0, 11, 12, 13, 14, 15, 16].forEach((idx) => {
+            const p = pt(idx);
+            if (!p) return;
+            ctx.fillStyle = idx === 0 ? '#00f5ff' : '#ffffff';
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+          });
+
+          ctx.fillStyle = '#39ff14';
+          ctx.font = 'bold 10px sans-serif';
+          ctx.fillText('POSE LOCKED', 8, 14);
+          return;
+        }
+
+        // 備援模式：繪製區域偵測框
+        const cx = w * (32 / 120), cw = w * (56 / 120), cy = h * (8 / 90), ch = h * (70 / 90);
+        const bounceGlow = Math.min(1, Math.abs(this.posY) / 3);
+        ctx.strokeStyle = `rgba(0, 245, 255, ${0.45 + bounceGlow * 0.55})`;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(cx, cy, cw, ch);
+
+        const lGlow = Math.min(1, this.leftArmEnergy / 18);
+        const rGlow = Math.min(1, this.rightArmEnergy / 18);
+
+        ctx.strokeStyle = `rgba(255, 0, 170, ${0.35 + lGlow * 0.65})`;
+        ctx.fillStyle = `rgba(255, 0, 170, ${lGlow * 0.25})`;
+        ctx.fillRect(w * 0.05, h * 0.33, w * 0.20, h * 0.6);
+        ctx.strokeRect(w * 0.05, h * 0.33, w * 0.20, h * 0.6);
+
+        ctx.strokeStyle = `rgba(57, 255, 20, ${0.35 + rGlow * 0.65})`;
+        ctx.fillStyle = `rgba(57, 255, 20, ${rGlow * 0.25})`;
+        ctx.fillRect(w * 0.75, h * 0.33, w * 0.20, h * 0.6);
+        ctx.strokeRect(w * 0.75, h * 0.33, w * 0.20, h * 0.6);
+
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 10px sans-serif';
+        ctx.fillText('L-ARM', w * 0.07, h * 0.30);
+        ctx.fillText('HEAD/COM', cx + 14, cy + 13);
+        ctx.fillText('R-ARM', w * 0.77, h * 0.30);
+      }
+
+      drawDemoOverlay() {
+        const ctx = this.overlayCtx;
+        const w = this.overlayCanvas.width;
+        const h = this.overlayCanvas.height;
+        ctx.fillStyle = '#0d0a1f';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(0, 245, 255, 0.3)';
+        ctx.strokeRect(10, 10, w - 20, h - 20);
+        ctx.fillStyle = '#00f5ff';
+        ctx.font = 'bold 13px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('模擬感測模式', w / 2, h / 2 - 8);
+        ctx.fillStyle = 'rgba(255,255,255,0.6)';
+        ctx.font = '11px sans-serif';
+        ctx.fillText('按 [Space] 模擬踏步與擺臂', w / 2, h / 2 + 14);
+        ctx.textAlign = 'left';
+      }
+    }
+
+    // =========================================================================
+    // 3. 主遊戲引擎（3D 霓虹隧道、多巴胺光球、突發挑戰、粒子特效）
+    // =========================================================================
+    const gameCanvas = document.getElementById('gameCanvas');
+    const gCtx = gameCanvas.getContext('2d');
+    const tracker = new BiomechanicsTracker();
+
+    const state = {
+      running: false,
+      isDemo: false,
+      goalType: 'time',    // 'time' | 'distance' | 'calories' | 'steps' | 'endless'
+      goalTarget: 1,       // 目標數值（時間=分鐘, 距離=公尺, 熱量=kcal, 步數=步）
+      goalMilestone50: false,
+      goalMilestone80: false,
+      goalAchieved: false,
+      duration: 60,        // 0 代表非倒數模式
+      timeLeft: 60,
+      elapsed: 0,
+      heightCm: 170,       // 使用者身高 (cm)
+      weightKg: 65,        // 使用者體重 (kg)
+      score: 0,
+      combo: 1,
+      stepCount: 0,
+      dopamine: 0,
+      overdrive: false,
+      overdriveTimer: 0,
+      stepLengthM: 0,      // 單步估算步幅 (m)
+      speedKmh: 0,         // 等效時速 (km/h)
+      powerW: 0,           // 估算機械功率 (W)
+      kcalTotal: 0,        // 累計消耗熱量 (kcal)
+      distMeters: 0,       // 累計估算距離 (m)
+      spmSum: 0,
+      spmSamples: 0,
+      symSum: 0,
+      symSamples: 0,
+      targetBpm: 160,      // 預設 160 BPM 同步訓練（0 為自由模式）
+      beatCount: 0,
+      beatSyncHits: 0,
+      beatSyncTotal: 0,
+      lastBeatTime: 0,
+      nextBeatTime: 0,
+      roadOffset: 0,
+      cameraBounce: 0,
+      shake: 0,
+      orbs: [],
+      particles: [],
+      stars: [],
+      challengeActive: false,
+      challengeTargetSpm: 130,
+      challengeProgress: 0,
+      challengeDuration: 5,
+      nextChallengeAt: 15
+    };
+
+    function resizeGame() {
+      gameCanvas.width = window.innerWidth;
+      gameCanvas.height = window.innerHeight;
+      state.stars = Array.from({ length: 75 }, () => ({
+        x: Math.random() * gameCanvas.width,
+        y: Math.random() * gameCanvas.height * 0.48,
+        r: Math.random() * 1.8 + 0.4,
+        a: Math.random()
+      }));
+    }
+    window.addEventListener('resize', resizeGame);
+    resizeGame();
+
+    function spawnParticles(x, y, color, count = 14) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 2 + Math.random() * 6;
+        state.particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 2,
+          size: 2 + Math.random() * 4,
+          color,
+          life: 1.0
+        });
+      }
+    }
+
+    function spawnFloatingText(text, color = '#00f5ff', xPct = 50, yPct = 42) {
+      const container = document.getElementById('floatingFeedback');
+      const el = document.createElement('div');
+      el.className = 'float-msg';
+      el.textContent = text;
+      el.style.color = color;
+      el.style.left = `${xPct + (Math.random() * 12 - 6)}%`;
+      el.style.top = `${yPct + (Math.random() * 6 - 3)}%`;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 920);
+    }
+
+    // 每次偵測到有效踏步時觸發多巴胺回饋與生物力學步幅/距離計算
+    tracker.onStepCallback = (cadence, now) => {
+      if (!state.running) return;
+
+      state.stepCount++;
+      state.combo = Math.min(20, state.combo + 1);
+
+      // 生物力學步幅估算：下肢長 L_leg ≈ 0.53 * H，結合步頻、垂直振幅與擺臂動能
+      const heightM = state.heightCm / 100;
+      const legLen = heightM * 0.53;
+      const cadenceFactor = Math.min(1.45, Math.max(0.55, cadence / 155));
+      const voFactor = Math.min(1.22, Math.max(0.82, 0.85 + (tracker.voCm || 6.5) * 0.032));
+      const armFactor = Math.min(1.18, Math.max(0.92, 0.94 + Math.min(20, tracker.armDrive) * 0.012));
+      state.stepLengthM = Math.min(1.55, Math.max(0.42, legLen * 0.88 * cadenceFactor * voFactor * armFactor));
+      state.distMeters += state.stepLengthM;
+
+      // BPM 節拍同步判定
+      let beatBonus = 0;
+      if (state.targetBpm > 0) {
+        const beatInterval = 60000 / state.targetBpm;
+        const distPrev = Math.abs(now - state.lastBeatTime);
+        const distNext = Math.abs(state.nextBeatTime - now);
+        const errMs = Math.min(distPrev, distNext);
+        const judgeEl = document.getElementById('beatJudgeText');
+        state.beatSyncTotal++;
+
+        if (errMs <= beatInterval * 0.22) {
+          state.beatSyncHits++;
+          beatBonus = 30;
+          state.dopamine = Math.min(100, state.dopamine + 4);
+          judgeEl.textContent = '✨ PERFECT BEAT!';
+          judgeEl.style.color = '#ffd700';
+        } else if (errMs <= beatInterval * 0.38) {
+          state.beatSyncHits += 0.7;
+          beatBonus = 12;
+          judgeEl.textContent = '👍 GOOD SYNC';
+          judgeEl.style.color = '#39ff14';
+        } else {
+          judgeEl.textContent = '⚡ 調整節奏';
+          judgeEl.style.color = '#ff7ae0';
+        }
+      }
+
+      // 分數與多巴胺能量累積
+      const mult = state.overdrive ? 2 : 1;
+      const stepPoints = Math.round((15 + state.combo * 2 + beatBonus) * mult);
+      state.score += stepPoints;
+
+      if (!state.overdrive) {
+        const charge = cadence >= 145 ? 6.5 : 4.2;
+        state.dopamine = Math.min(100, state.dopamine + charge);
+        if (state.dopamine >= 100) {
+          state.overdrive = true;
+          state.overdriveTimer = 8.0;
+          document.getElementById('dopamineWrap').classList.add('overdrive-active');
+          audio.playFanfare();
+          spawnFloatingText('🌈 HYPER OVERDRIVE! 2x SCORE', '#ffd700', 50, 36);
+        }
+      }
+
+      // 視覺彈跳與音效
+      state.cameraBounce = 14;
+      state.shake = state.overdrive ? 6 : 2.5;
+      audio.playStep(state.overdrive);
+
+      // 產生賽道多巴胺光球
+      if (state.stepCount % 2 === 0 || state.overdrive) {
+        state.orbs.push({
+          z: 1.0,
+          lane: (Math.random() * 1.4 - 0.7),
+          isGold: Math.random() < (state.overdrive ? 0.35 : 0.14)
+        });
+      }
+
+      // Combo 標籤彈跳動畫
+      const badge = document.getElementById('comboBadge');
+      badge.classList.add('pop');
+      setTimeout(() => badge.classList.remove('pop'), 110);
+    };
+
+    // =========================================================================
+    // 3.5 運動目標設定定義與進度計算
+    // =========================================================================
+    const GOAL_CONFIGS = {
+      time: {
+        name: '時間目標',
+        icon: '⏱️',
+        prompt: '設定運動時間：',
+        unit: '分鐘',
+        defaultVal: 1,
+        min: 0.5,
+        max: 120,
+        step: 0.5,
+        presets: [
+          { label: '⚡ 1 分鐘啟動', val: 1 },
+          { label: '🔥 3 分鐘燃脂', val: 3 },
+          { label: '💪 5 分鐘有氧', val: 5 },
+          { label: '🏃 10 分鐘挑戰', val: 10 }
+        ]
+      },
+      distance: {
+        name: '距離目標',
+        icon: '📏',
+        prompt: '設定目標跑步距離：',
+        unit: '公尺',
+        defaultVal: 500,
+        min: 50,
+        max: 20000,
+        step: 50,
+        presets: [
+          { label: '200 m 暖身', val: 200 },
+          { label: '500 m 衝刺', val: 500 },
+          { label: '1000 m 1K', val: 1000 },
+          { label: '3000 m 耐力', val: 3000 }
+        ]
+      },
+      calories: {
+        name: '熱量目標',
+        icon: '🔥',
+        prompt: '設定消耗熱量目標：',
+        unit: 'kcal',
+        defaultVal: 50,
+        min: 5,
+        max: 1500,
+        step: 5,
+        presets: [
+          { label: '20 kcal 輕量', val: 20 },
+          { label: '50 kcal 燃脂', val: 50 },
+          { label: '100 kcal 爆汗', val: 100 },
+          { label: '200 kcal 深度', val: 200 }
+        ]
+      },
+      steps: {
+        name: '步數目標',
+        icon: '👟',
+        prompt: '設定原地踏步數：',
+        unit: '步',
+        defaultVal: 300,
+        min: 30,
+        max: 20000,
+        step: 50,
+        presets: [
+          { label: '150 步啟動', val: 150 },
+          { label: '300 步節奏', val: 300 },
+          { label: '500 步進階', val: 500 },
+          { label: '1000 步千步', val: 1000 }
+        ]
+      },
+      endless: {
+        name: '無盡心流',
+        icon: '♾️',
+        prompt: '',
+        unit: '',
+        defaultVal: 0,
+        presets: []
+      }
+    };
+
+    function getGoalProgressInfo() {
+      if (state.goalType === 'endless' || state.goalTarget <= 0) {
+        return { ratio: 0, currentText: '', targetText: '' };
+      }
+      if (state.goalType === 'time') {
+        const ratio = Math.min(1, state.elapsed / Math.max(1, state.duration));
+        const curMin = (state.elapsed / 60).toFixed(1);
+        return { ratio, currentText: `${curMin}`, targetText: `${state.goalTarget} 分鐘` };
+      }
+      if (state.goalType === 'distance') {
+        const ratio = Math.min(1, state.distMeters / state.goalTarget);
+        return { ratio, currentText: `${Math.round(state.distMeters)}`, targetText: `${state.goalTarget} m` };
+      }
+      if (state.goalType === 'calories') {
+        const ratio = Math.min(1, state.kcalTotal / state.goalTarget);
+        return { ratio, currentText: `${state.kcalTotal.toFixed(1)}`, targetText: `${state.goalTarget} kcal` };
+      }
+      // steps
+      const ratio = Math.min(1, state.stepCount / state.goalTarget);
+      return { ratio, currentText: `${state.stepCount}`, targetText: `${state.goalTarget} 步` };
+    }
+
+    // =========================================================================
+    // 4. 遊戲主迴圈（物理、生物力學換算、3D 賽博公路渲染）
+    // =========================================================================
+    let lastTime = performance.now();
+
+    function updateGame(dt, now) {
+      tracker.processFrame(now);
+      tracker.decayMetrics(now);
+
+      if (!state.running) return;
+
+      state.elapsed += dt;
+
+      // 倒數計時（僅限時間目標模式）
+      if (state.goalType === 'time' && state.duration > 0) {
+        state.timeLeft = Math.max(0, state.timeLeft - dt);
+      }
+
+      // 目標進度里程碑與達成判定
+      if (state.goalType !== 'endless') {
+        const { ratio } = getGoalProgressInfo();
+        if (!state.goalMilestone50 && ratio >= 0.5 && ratio < 1) {
+          state.goalMilestone50 = true;
+          audio.playOrb(true);
+          spawnFloatingText('🔥 目標達成 50%！氣勢正旺！', '#39ff14', 50, 34);
+        }
+        if (!state.goalMilestone80 && ratio >= 0.8 && ratio < 1) {
+          state.goalMilestone80 = true;
+          audio.playOrb(true);
+          spawnFloatingText('⚡ 最後 20% 衝刺！快達標了！', '#ffd700', 50, 34);
+        }
+        if (ratio >= 1 || (state.goalType === 'time' && state.timeLeft <= 0)) {
+          state.goalAchieved = true;
+          finishSession();
+          return;
+        }
+      }
+
+      // BPM 節拍時鐘與視覺脈衝觸發
+      if (state.targetBpm > 0) {
+        const beatInterval = 60000 / state.targetBpm;
+        if (now >= state.nextBeatTime) {
+          state.lastBeatTime = state.nextBeatTime;
+          state.nextBeatTime += beatInterval;
+          // 防止分頁切換後累積過多延遲
+          if (now - state.nextBeatTime > beatInterval) {
+            state.lastBeatTime = now;
+            state.nextBeatTime = now + beatInterval;
+          }
+          audio.playBeatPulse(state.beatCount++, state.overdrive);
+          const dot = document.getElementById('beatDot');
+          dot.classList.add('pulse');
+          setTimeout(() => dot.classList.remove('pulse'), 110);
+        }
+      }
+
+      // 狂熱模式倒數
+      if (state.overdrive) {
+        state.overdriveTimer -= dt;
+        state.dopamine = Math.max(0, (state.overdriveTimer / 8.0) * 100);
+        if (state.overdriveTimer <= 0) {
+          state.overdrive = false;
+          document.getElementById('dopamineWrap').classList.remove('overdrive-active');
+        }
+      } else if (tracker.cadence < 30) {
+        // 停止跑步時緩慢衰退連擊與能量
+        state.dopamine = Math.max(0, state.dopamine - dt * 5);
+        if (state.combo > 1 && now - tracker.lastStepTime > 2600) {
+          state.combo = 1;
+        }
+      }
+
+      // 運動生物力學指標換算（基於身高下肢比例、步幅與垂直振幅）
+      const spm = tracker.cadence;
+      const stepFreq = spm / 60;
+      // 跑步速度公式：v (m/s) = 步幅 L_step (m) × 步頻 f (Hz)，再換算為 km/h
+      const targetSpeed = spm > 25 && state.stepLengthM > 0
+        ? Math.min(20, state.stepLengthM * stepFreq * 3.6)
+        : 0;
+      state.speedKmh += (targetSpeed - state.speedKmh) * Math.min(1, dt * 4);
+
+      // 估算機械功率（彈簧-質點模型：對抗重力垂直做功 + 水平動能近似）
+      const realVoM = Math.max(0.04, Math.min(0.14, tracker.voCm / 100 || 0.075));
+      const targetPower = spm > 25
+        ? Math.round(state.weightKg * 9.81 * realVoM * stepFreq * 2.15 + tracker.armDrive * 2.0)
+        : 0;
+      state.powerW += (targetPower - state.powerW) * Math.min(1, dt * 5);
+
+      // METs 與卡路里累計
+      if (state.speedKmh > 1) {
+        const mets = 2.5 + state.speedKmh * 0.72;
+        const kcalPerSec = (mets * 3.5 * state.weightKg) / (200 * 60);
+        state.kcalTotal += kcalPerSec * dt;
+
+        state.spmSum += spm;
+        state.spmSamples++;
+        state.symSum += tracker.symmetry;
+        state.symSamples++;
+      }
+
+      // 突發微挑戰（變動獎勵機制）
+      const banner = document.getElementById('challengeBanner');
+      if (!state.challengeActive && state.elapsed >= state.nextChallengeAt) {
+        state.challengeActive = true;
+        state.challengeTargetSpm = 130;
+        state.challengeProgress = 0;
+        banner.textContent = `🔥 突發衝刺：維持步頻 > ${state.challengeTargetSpm} SPM 達 5 秒！ (+500 分)`;
+        banner.classList.add('show');
+      } else if (state.challengeActive) {
+        if (spm >= state.challengeTargetSpm) {
+          state.challengeProgress += dt;
+          const pct = Math.min(100, Math.round((state.challengeProgress / state.challengeDuration) * 100));
+          banner.textContent = `🔥 衝刺中！保持節奏... ${pct}%`;
+          if (state.challengeProgress >= state.challengeDuration) {
+            state.challengeActive = false;
+            state.nextChallengeAt = state.elapsed + 22;
+            state.score += 500;
+            state.dopamine = Math.min(100, state.dopamine + 35);
+            audio.playFanfare();
+            spawnFloatingText('🏆 挑戰完成！+500 DOPAMINE', '#39ff14', 50, 32);
+            banner.classList.remove('show');
+          }
+        }
+      }
+
+      // 賽道推進與光球更新
+      const forwardSpeed = (state.speedKmh / 10) * (state.overdrive ? 1.55 : 1.0) + 0.12;
+      state.roadOffset = (state.roadOffset + dt * forwardSpeed * 2.2) % 1;
+      state.cameraBounce *= Math.pow(0.001, dt);
+      state.shake *= Math.pow(0.002, dt);
+
+      for (let i = state.orbs.length - 1; i >= 0; i--) {
+        const orb = state.orbs[i];
+        orb.z -= dt * (forwardSpeed * 0.75 + 0.35);
+        if (orb.z <= 0.04) {
+          // 吸收光球！
+          const gain = orb.isGold ? 150 : 40;
+          state.score += gain * (state.overdrive ? 2 : 1);
+          audio.playOrb(orb.isGold);
+          const px = gameCanvas.width / 2 + orb.lane * 180;
+          const py = gameCanvas.height * 0.82;
+          spawnParticles(px, py, orb.isGold ? '#ffd700' : '#00f5ff', orb.isGold ? 22 : 10);
+          if (orb.isGold) {
+            spawnFloatingText(`✨ +${gain} GOLDEN ORB!`, '#ffd700', 50, 46);
+          }
+          state.orbs.splice(i, 1);
+        }
+      }
+
+      // 粒子更新
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.18;
+        p.life -= dt * 1.8;
+        if (p.life <= 0) state.particles.splice(i, 1);
+      }
+
+      updateHUD();
+    }
+
+    function updateHUD() {
+      document.getElementById('scoreVal').textContent = state.score.toLocaleString();
+      document.getElementById('comboBadge').textContent = state.overdrive
+        ? `🌈 OVERDRIVE x${state.combo * 2}`
+        : `⚡ COMBO x${state.combo}`;
+
+      const t = state.goalType === 'time' ? Math.ceil(state.timeLeft) : Math.floor(state.elapsed);
+      const mins = String(Math.floor(t / 60)).padStart(2, '0');
+      const secs = String(t % 60).padStart(2, '0');
+      document.getElementById('timerVal').textContent = `${mins}:${secs}`;
+      document.getElementById('stepsCountVal').textContent = `${state.stepCount} 步`;
+
+      // 更新自訂目標進度條
+      if (state.goalType !== 'endless') {
+        const cfg = GOAL_CONFIGS[state.goalType];
+        const { ratio, currentText, targetText } = getGoalProgressInfo();
+        const pct = Math.min(100, Math.round(ratio * 100));
+        document.getElementById('goalProgressLabel').textContent =
+          `${cfg.icon} ${cfg.name}：${currentText} / ${targetText}`;
+        document.getElementById('goalProgressPct').textContent = `${pct}%`;
+        document.getElementById('goalProgressFill').style.width = `${pct}%`;
+      }
+
+      document.getElementById('dopamineFill').style.width = `${Math.round(state.dopamine)}%`;
+      document.getElementById('overdrivePct').textContent = `${Math.round(state.dopamine)}%`;
+      document.getElementById('overdriveLabel').textContent = state.overdrive
+        ? '🌈 HYPER OVERDRIVE 啟動中！'
+        : '⚡ 多巴胺能量條';
+
+      document.getElementById('spmVal').textContent = Math.round(tracker.cadence);
+      document.getElementById('speedVal').textContent = state.speedKmh.toFixed(1);
+      document.getElementById('strideVal').textContent = Math.round(state.stepLengthM * 100);
+      document.getElementById('distHudVal').textContent = `${Math.round(state.distMeters)} m`;
+      document.getElementById('voVal').textContent = tracker.voCm.toFixed(1);
+      document.getElementById('powerVal').textContent = Math.round(state.powerW);
+      document.getElementById('kcalVal').textContent = state.kcalTotal.toFixed(1);
+      document.getElementById('symVal').textContent = tracker.cadence > 20 ? Math.round(tracker.symmetry) : '--';
+
+      if (state.targetBpm > 0) {
+        const syncPct = state.beatSyncTotal > 0
+          ? Math.round((state.beatSyncHits / state.beatSyncTotal) * 100)
+          : '--';
+        document.getElementById('beatSyncRate').textContent = syncPct;
+      }
+
+      const statusEl = document.getElementById('biomechStatus');
+      if (tracker.cadence >= 155) {
+        statusEl.textContent = '🔥 黃金高速步頻';
+        statusEl.style.color = '#ffd700';
+      } else if (tracker.cadence >= 115) {
+        statusEl.textContent = '✅ 理想有氧節奏';
+        statusEl.style.color = '#39ff14';
+      } else if (tracker.cadence > 20) {
+        statusEl.textContent = '⚡ 熱身加速中';
+        statusEl.style.color = '#00f5ff';
+      } else {
+        statusEl.textContent = '待機中（開始原地踏步）';
+        statusEl.style.color = '#aaa';
+      }
+    }
+
+    // 繪製 3D 賽博龐克多巴胺賽道
+    function renderGame(now) {
+      const w = gameCanvas.width;
+      const h = gameCanvas.height;
+      const horizonY = h * 0.48 + Math.sin(now * 0.008) * 2 + state.cameraBounce * 0.45;
+      const shakeX = (Math.random() - 0.5) * state.shake;
+      const shakeY = (Math.random() - 0.5) * state.shake;
+
+      gCtx.save();
+      gCtx.translate(shakeX, shakeY);
+
+      // 1. 天空漸層
+      const skyGrad = gCtx.createLinearGradient(0, 0, 0, horizonY);
+      if (state.overdrive) {
+        skyGrad.addColorStop(0, '#190538');
+        skyGrad.addColorStop(0.6, '#520b5e');
+        skyGrad.addColorStop(1, '#ff0088');
+      } else {
+        skyGrad.addColorStop(0, '#050312');
+        skyGrad.addColorStop(0.65, '#160936');
+        skyGrad.addColorStop(1, '#3b0b4f');
+      }
+      gCtx.fillStyle = skyGrad;
+      gCtx.fillRect(0, 0, w, horizonY);
+
+      // 星空
+      gCtx.fillStyle = '#fff';
+      state.stars.forEach(s => {
+        gCtx.globalAlpha = 0.3 + 0.5 * Math.abs(Math.sin(now * 0.002 + s.a * 10));
+        gCtx.beginPath();
+        gCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        gCtx.fill();
+      });
+      gCtx.globalAlpha = 1;
+
+      // 2. 復古合成波太陽
+      const sunR = Math.min(w, h) * 0.16;
+      const sunGrad = gCtx.createLinearGradient(w / 2, horizonY - sunR * 1.4, w / 2, horizonY);
+      sunGrad.addColorStop(0, state.overdrive ? '#fff59d' : '#ffd700');
+      sunGrad.addColorStop(0.55, '#ff4d94');
+      sunGrad.addColorStop(1, '#9b00ff');
+      gCtx.fillStyle = sunGrad;
+      gCtx.beginPath();
+      gCtx.arc(w / 2, horizonY - sunR * 0.25, sunR, 0, Math.PI * 2);
+      gCtx.fill();
+
+      // 太陽橫條切割線
+      gCtx.fillStyle = state.overdrive ? '#3d084a' : '#26093d';
+      for (let i = 0; i < 6; i++) {
+        const y = horizonY - sunR * 0.1 - i * (sunR * 0.13);
+        gCtx.fillRect(w / 2 - sunR, y, sunR * 2, 2 + i * 0.6);
+      }
+
+      // 3. 地面深色背景
+      const groundGrad = gCtx.createLinearGradient(0, horizonY, 0, h);
+      groundGrad.addColorStop(0, '#1b0633');
+      groundGrad.addColorStop(1, '#06030f');
+      gCtx.fillStyle = groundGrad;
+      gCtx.fillRect(0, horizonY, w, h - horizonY);
+
+      // 4. 3D 透視霓虹網格
+      const gridColor = state.overdrive ? 'rgba(255, 215, 0, 0.65)' : 'rgba(0, 245, 255, 0.5)';
+      gCtx.strokeStyle = gridColor;
+      gCtx.lineWidth = 1.5;
+
+      // 縱向透視線
+      const numV = 18;
+      for (let i = -numV; i <= numV; i++) {
+        gCtx.beginPath();
+        gCtx.moveTo(w / 2 + i * 18, horizonY);
+        gCtx.lineTo(w / 2 + i * 195, h);
+        gCtx.stroke();
+      }
+
+      // 橫向推進線（指數透視）
+      const numH = 14;
+      for (let i = 0; i < numH; i++) {
+        const t = (i + state.roadOffset) / numH;
+        const y = horizonY + Math.pow(t, 2.35) * (h - horizonY);
+        gCtx.strokeStyle = state.overdrive
+          ? `rgba(255, 0, 170, ${0.2 + t * 0.8})`
+          : `rgba(255, 0, 170, ${0.15 + t * 0.65})`;
+        gCtx.beginPath();
+        gCtx.moveTo(0, y);
+        gCtx.lineTo(w, y);
+        gCtx.stroke();
+      }
+
+      // 5. 霓虹賽道光拱門
+      for (let i = 0; i < 4; i++) {
+        const z = ((i * 0.25 + (1 - state.roadOffset * 0.25)) % 1);
+        const p = 1 - z;
+        const scale = Math.pow(p, 2.1);
+        const archW = 90 + scale * w * 0.85;
+        const archH = 35 + scale * h * 0.6;
+        const yBase = horizonY + scale * (h - horizonY);
+
+        gCtx.strokeStyle = state.overdrive
+          ? `rgba(255, 215, 0, ${p * 0.75})`
+          : `rgba(0, 245, 255, ${p * 0.55})`;
+        gCtx.lineWidth = 1 + scale * 4;
+        gCtx.beginPath();
+        gCtx.moveTo(w / 2 - archW / 2, yBase);
+        gCtx.lineTo(w / 2 - archW / 2, yBase - archH);
+        gCtx.lineTo(w / 2 + archW / 2, yBase - archH);
+        gCtx.lineTo(w / 2 + archW / 2, yBase);
+        gCtx.stroke();
+      }
+
+      // 6. 多巴胺光球（Orbs）
+      state.orbs.forEach(orb => {
+        const p = Math.max(0, 1 - orb.z);
+        const scale = Math.pow(p, 2.15);
+        const x = w / 2 + orb.lane * (40 + scale * w * 0.35);
+        const y = horizonY + scale * (h - horizonY) - (12 + scale * 32);
+        const r = 4 + scale * 26;
+
+        gCtx.save();
+        gCtx.shadowBlur = 22;
+        gCtx.shadowColor = orb.isGold ? '#ffd700' : '#00f5ff';
+        const radGrad = gCtx.createRadialGradient(x, y, 1, x, y, r);
+        radGrad.addColorStop(0, '#ffffff');
+        radGrad.addColorStop(0.45, orb.isGold ? '#ffd700' : '#00f5ff');
+        radGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        gCtx.fillStyle = radGrad;
+        gCtx.beginPath();
+        gCtx.arc(x, y, r, 0, Math.PI * 2);
+        gCtx.fill();
+        gCtx.restore();
+      });
+
+      // 7. 高速動態速度線
+      if (state.speedKmh > 6 || state.overdrive) {
+        const count = state.overdrive ? 26 : 12;
+        gCtx.strokeStyle = state.overdrive ? 'rgba(255, 215, 0, 0.35)' : 'rgba(0, 245, 255, 0.22)';
+        gCtx.lineWidth = 2;
+        for (let i = 0; i < count; i++) {
+          const ang = (i / count) * Math.PI * 2 + now * 0.0004;
+          const r1 = 140 + ((now * 0.7 + i * 77) % 300);
+          const r2 = r1 + 65;
+          gCtx.beginPath();
+          gCtx.moveTo(w / 2 + Math.cos(ang) * r1, horizonY + Math.sin(ang) * r1);
+          gCtx.lineTo(w / 2 + Math.cos(ang) * r2, horizonY + Math.sin(ang) * r2);
+          gCtx.stroke();
+        }
+      }
+
+      // 8. 粒子特效
+      state.particles.forEach(p => {
+        gCtx.globalAlpha = Math.max(0, p.life);
+        gCtx.fillStyle = p.color;
+        gCtx.beginPath();
+        gCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        gCtx.fill();
+      });
+      gCtx.globalAlpha = 1;
+
+      gCtx.restore();
+    }
+
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      updateGame(dt, now);
+      renderGame(now);
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+
+    // =========================================================================
+    // 5. 介面互動與流程控制
+    // =========================================================================
+    function resetSessionState() {
+      state.duration = state.goalType === 'time' ? Math.round(state.goalTarget * 60) : 0;
+      state.timeLeft = state.duration;
+      state.elapsed = 0;
+      state.goalMilestone50 = false;
+      state.goalMilestone80 = false;
+      state.goalAchieved = false;
+      state.score = 0;
+      state.combo = 1;
+      state.stepCount = 0;
+      state.dopamine = 0;
+      state.overdrive = false;
+      state.overdriveTimer = 0;
+      state.stepLengthM = 0;
+      state.speedKmh = 0;
+      state.powerW = 0;
+      state.kcalTotal = 0;
+      state.distMeters = 0;
+      state.spmSum = 0;
+      state.spmSamples = 0;
+      state.symSum = 0;
+      state.symSamples = 0;
+      state.beatCount = 0;
+      state.beatSyncHits = 0;
+      state.beatSyncTotal = 0;
+      state.lastBeatTime = performance.now();
+      state.nextBeatTime = performance.now() + (state.targetBpm > 0 ? 60000 / state.targetBpm : 0);
+      state.orbs = [];
+      state.particles = [];
+      state.challengeActive = false;
+      state.nextChallengeAt = 15;
+      tracker.cadence = 0;
+      tracker.voCm = 0;
+      tracker.lastStepTime = 0;
+      tracker.heightCm = state.heightCm;
+      document.getElementById('dopamineWrap').classList.remove('overdrive-active');
+      document.getElementById('challengeBanner').classList.remove('show');
+
+      const cfg = GOAL_CONFIGS[state.goalType];
+      document.getElementById('modeLabel').textContent =
+        state.goalType === 'endless' ? '無盡心流' : `${cfg.icon} ${state.goalTarget}${cfg.unit}`;
+
+      const goalWrap = document.getElementById('goalProgressWrap');
+      if (state.goalType === 'endless') {
+        goalWrap.classList.add('hidden');
+      } else {
+        goalWrap.classList.remove('hidden');
+      }
+
+      const bpmBar = document.getElementById('bpmSyncBar');
+      if (state.targetBpm > 0) {
+        bpmBar.classList.remove('hidden');
+        document.getElementById('bpmTargetLabel').textContent = `🎵 ${state.targetBpm} BPM`;
+        document.getElementById('beatJudgeText').textContent = '跟隨鼓點踏步';
+        document.getElementById('beatJudgeText').style.color = '#aaa';
+        document.getElementById('beatSyncRate').textContent = '--';
+      } else {
+        bpmBar.classList.add('hidden');
+      }
+
+      updateHUD();
+    }
+
+    async function startGame(useCamera) {
+      audio.init();
+      state.heightCm = Math.max(120, Math.min(220, Number(document.getElementById('heightInput').value) || 170));
+      state.weightKg = Math.max(30, Math.min(150, Number(document.getElementById('weightInput').value) || 65));
+      if (state.goalType !== 'endless') {
+        const cfg = GOAL_CONFIGS[state.goalType];
+        const rawVal = parseFloat(document.getElementById('goalTargetInput').value);
+        state.goalTarget = isNaN(rawVal) ? cfg.defaultVal : Math.max(cfg.min, Math.min(cfg.max, rawVal));
+      }
+      state.isDemo = !useCamera;
+
+      if (useCamera) {
+        const ok = await tracker.startCamera();
+        if (!ok) return;
+        document.getElementById('demoHint').style.display = 'none';
+      } else {
+        tracker.stopCamera();
+        document.getElementById('inputSourceBadge').textContent = '鍵盤模擬模式';
+        document.getElementById('inputSourceBadge').style.color = '#ff7ae0';
+        document.getElementById('demoHint').style.display = 'block';
+      }
+
+      resetSessionState();
+      state.running = true;
+      document.getElementById('startModal').classList.add('hidden');
+      document.getElementById('summaryModal').classList.add('hidden');
+      spawnFloatingText(
+        state.targetBpm > 0 ? `🎵 跟上 ${state.targetBpm} BPM 節拍！` : '🚀 開始原地跑步！',
+        '#00f5ff', 50, 40
+      );
+    }
+
+    function finishSession() {
+      state.running = false;
+      audio.playFanfare();
+      document.getElementById('demoHint').style.display = 'none';
+
+      const avgSpm = state.spmSamples > 0 ? Math.round(state.spmSum / state.spmSamples) : 0;
+      const avgSym = state.symSamples > 0 ? Math.round(state.symSum / state.symSamples) : '--';
+      const syncPct = state.beatSyncTotal > 0 ? Math.round((state.beatSyncHits / state.beatSyncTotal) * 100) : null;
+
+      document.getElementById('sumScore').textContent = state.score.toLocaleString();
+      document.getElementById('sumSteps').textContent = `${state.stepCount} 步`;
+      document.getElementById('sumSpm').textContent = `${avgSpm} SPM`;
+      document.getElementById('sumDist').textContent = `${Math.round(state.distMeters)} m`;
+      document.getElementById('sumKcal').textContent = `${state.kcalTotal.toFixed(1)} kcal`;
+      document.getElementById('sumSym').textContent = syncPct !== null
+        ? `${syncPct}% / ${avgSym}%`
+        : `${avgSym}%`;
+
+      const badgeEl = document.getElementById('sumGoalBadge');
+      const cfg = GOAL_CONFIGS[state.goalType];
+      if (state.goalType === 'endless') {
+        badgeEl.className = 'goal-badge partial';
+        badgeEl.textContent = `♾️ 無盡心流：持續運動 ${Math.floor(state.elapsed)} 秒`;
+      } else if (state.goalAchieved) {
+        badgeEl.className = 'goal-badge';
+        badgeEl.textContent = `🏆 成功達成目標：${cfg.icon} ${state.goalTarget} ${cfg.unit} (100%)`;
+      } else {
+        const { ratio } = getGoalProgressInfo();
+        const pct = Math.min(99, Math.round(ratio * 100));
+        badgeEl.className = 'goal-badge partial';
+        badgeEl.textContent = `💪 ${cfg.name}進度：${pct}%（目標 ${state.goalTarget} ${cfg.unit}）`;
+      }
+
+      document.getElementById('summarySubtitle').textContent =
+        state.goalAchieved
+          ? '太神啦！你完美達成了自己設定的運動目標，大腦多巴胺已滿載！'
+          : (state.stepCount > 80
+            ? '太棒了！你的多巴胺迴路已經完全啟動，身體正在感謝你！'
+            : '成功跨出第一步！只要開始動起來，你就已經贏過昨天的自己！');
+
+      document.getElementById('summaryModal').classList.remove('hidden');
+    }
+
+    // 運動目標類型與自訂數值介面渲染
+    function renderGoalConfigUI() {
+      const cfg = GOAL_CONFIGS[state.goalType];
+      const box = document.getElementById('goalConfigBox');
+      if (state.goalType === 'endless') {
+        box.classList.add('hidden');
+        return;
+      }
+      box.classList.remove('hidden');
+      document.getElementById('goalInputLabel').textContent = cfg.prompt;
+      document.getElementById('goalUnitText').textContent = cfg.unit;
+
+      const input = document.getElementById('goalTargetInput');
+      input.min = cfg.min;
+      input.max = cfg.max;
+      input.step = cfg.step;
+      input.value = state.goalTarget;
+
+      const presetsWrap = document.getElementById('goalPresetsContainer');
+      presetsWrap.innerHTML = '';
+      cfg.presets.forEach(p => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'goal-preset-chip' + (Number(state.goalTarget) === p.val ? ' active' : '');
+        chip.textContent = p.label;
+        chip.addEventListener('click', () => {
+          state.goalTarget = p.val;
+          input.value = p.val;
+          presetsWrap.querySelectorAll('.goal-preset-chip').forEach(c => c.classList.remove('active'));
+          chip.classList.add('active');
+        });
+        presetsWrap.appendChild(chip);
+      });
+    }
+
+    document.querySelectorAll('.goal-type-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.goal-type-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.goalType = btn.dataset.goal;
+        state.goalTarget = GOAL_CONFIGS[state.goalType].defaultVal;
+        renderGoalConfigUI();
+      });
+    });
+
+    document.getElementById('goalTargetInput').addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      if (!isNaN(val) && val > 0) {
+        state.goalTarget = val;
+        document.querySelectorAll('.goal-preset-chip').forEach(c => c.classList.remove('active'));
+      }
+    });
+
+    // 初始化預設目標 UI
+    renderGoalConfigUI();
+
+    // BPM 節拍模式選擇按鈕
+    document.querySelectorAll('.bpm-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.bpm-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.targetBpm = Number(btn.dataset.bpm);
+      });
+    });
+
+    document.getElementById('startCamBtn').addEventListener('click', () => startGame(true));
+    document.getElementById('startDemoBtn').addEventListener('click', () => startGame(false));
+
+    document.getElementById('stopBtn').addEventListener('click', () => {
+      if (state.running && state.stepCount > 0) {
+        finishSession();
+      } else {
+        state.running = false;
+        tracker.stopCamera();
+        document.getElementById('demoHint').style.display = 'none';
+        document.getElementById('startModal').classList.remove('hidden');
+      }
+    });
+
+    document.getElementById('restartBtn').addEventListener('click', () => startGame(!state.isDemo));
+    document.getElementById('backMenuBtn').addEventListener('click', () => {
+      tracker.stopCamera();
+      document.getElementById('summaryModal').classList.add('hidden');
+      document.getElementById('startModal').classList.remove('hidden');
+    });
+
+    document.getElementById('audioToggleBtn').addEventListener('click', (e) => {
+      audio.enabled = !audio.enabled;
+      e.target.textContent = audio.enabled ? '🔊 音效：開' : '🔇 音效：關';
+    });
+
+    document.getElementById('sensitivitySlider').addEventListener('input', (e) => {
+      tracker.sensitivity = parseFloat(e.target.value);
+      document.getElementById('sensVal').textContent = tracker.sensitivity.toFixed(1);
+    });
+
+    // 鍵盤模擬模式（按空白鍵模擬原地跑步）
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && state.running && state.isDemo) {
+        e.preventDefault();
+        if (!e.repeat) {
+          tracker.triggerSimulatedStep(performance.now());
+        }
+      }
+    });
+  </script>
+</body>
+</html>
