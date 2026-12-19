@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dopa Man — 用跑步驅動裝甲的原地跑步遊戲</title>
+  <title>Dopa Man — 用跑步驅動的飛行射擊遊戲</title>
   <!-- MediaPipe Pose 骨架關鍵點追蹤函式庫 -->
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/pose.js" crossorigin="anonymous"></script>
   <style>
@@ -50,9 +50,8 @@
       z-index: 10;
       pointer-events: none;
       display: flex;
-      flex-direction: column;
       justify-content: space-between;
-      padding: 18px 24px;
+      padding: 14px 16px;
     }
 
     .glass-panel {
@@ -853,11 +852,33 @@
       border-color: var(--neon-cyan);
       color: var(--neon-cyan);
     }
+
+    /* 左右兩欄儀表板，中間整條留給戰場 */
+    .hud-col { width: 280px; height: 100%; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
+    .score-card { min-width: 0; padding: 12px 16px; }
+    .center-hud { flex: none; width: 100%; max-width: none; }
+    .timer-pill { width: 100%; justify-content: space-between; gap: 8px; padding: 8px 14px; }
+    .bpm-sync-bar { width: 100%; }
+    .top-controls { justify-content: flex-end; }
+    #camOverlay { object-fit: cover; }
+    .hud-col { justify-content: flex-start; }
+    .biomech-panel, .camera-panel { margin-top: auto; }
+    .biomech-panel, .camera-panel { width: 100%; padding: 12px; }
+    .biomech-panel .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+    .challenge-banner { position: absolute; top: 64px; left: 50%; transform: translate(-50%, -10px); white-space: nowrap; }
+    .challenge-banner.show { transform: translate(-50%, 0); }
+    @media (max-height: 740px) { .cam-wrapper { aspect-ratio: 16 / 9; } .biomech-panel .label-xs[style], #waveCanvas { display: none; } }
+    @media (max-width: 979px) {
+      .hud-layer { padding: 8px; }
+      .hud-col { width: 168px; }
+      .biomech-panel, .score-card .armor-row:last-child { display: none; }
+      .challenge-banner { top: 50%; font-size: 12px; }
+    }
   </style>
 </head>
 <body>
 
-  <!-- 主遊戲 3D 賽道畫布 -->
+  <!-- 主遊戲畫布 -->
   <canvas id="gameCanvas"></canvas>
 
   <!-- 隱藏的攝影機來源與分析畫布 -->
@@ -870,12 +891,12 @@
   <div id="toastMsg" class="toast-msg"></div>
 
   <!-- 模擬模式提示 -->
-  <div id="demoHint" class="demo-hint">🎮 模擬模式：連按 [空白鍵 Space] 模擬原地跑步節奏！</div>
+  <div id="demoHint" class="demo-hint">🎮 模擬模式：規律連按 [空白鍵] 跑步，← → 左右飛</div>
 
   <!-- 遊戲 HUD 介面 -->
   <div class="hud-layer">
-    <!-- 頂部 HUD -->
-    <div class="top-hud">
+    <!-- 左欄：分數、裝甲、身體數據 -->
+    <div class="hud-col">
       <div class="glass-panel score-card">
         <div class="label-xs">DOPAMINE SCORE</div>
         <div class="score-value" id="scoreVal">0</div>
@@ -887,59 +908,10 @@
           <div class="bar-track"><div class="mini-fill shield" id="shieldFill"></div></div>
           <div class="armor-row"><span>🔥 火力</span><span id="fireVal">0%</span></div>
           <div class="bar-track"><div class="mini-fill fire" id="fireFill"></div></div>
-          <div class="armor-row"><span id="waveVal">第 1 波</span><span id="killVal">擊敗 0</span></div>
+          <div class="armor-row"><span id="waveVal">第 1 關</span><span id="killVal">擊敗 0</span></div>
         </div>
       </div>
 
-      <div class="center-hud">
-        <div class="glass-panel timer-pill">
-          <span class="label-xs" id="modeLabel">60秒啟動</span>
-          <span class="timer-text" id="timerVal">01:00</span>
-          <span class="label-xs" id="stepsCountVal">0 步</span>
-        </div>
-
-        <div class="glass-panel dopamine-bar-wrap" id="dopamineWrap">
-          <div class="dopamine-header">
-            <span id="overdriveLabel">⚡ 核心能量</span>
-            <span id="overdrivePct">0%</span>
-          </div>
-          <div class="bar-track">
-            <div class="bar-fill" id="dopamineFill"></div>
-          </div>
-        </div>
-
-        <!-- 自訂運動目標進度條 -->
-        <div class="glass-panel goal-progress-wrap" id="goalProgressWrap">
-          <div class="dopamine-header">
-            <span id="goalProgressLabel" style="color: var(--neon-green);">🎯 時間目標：0 / 1 分鐘</span>
-            <span id="goalProgressPct" style="color: var(--neon-green);">0%</span>
-          </div>
-          <div class="bar-track" style="height: 9px;">
-            <div class="goal-bar-fill" id="goalProgressFill"></div>
-          </div>
-        </div>
-
-        <!-- BPM 節拍同步指示列 -->
-        <div class="glass-panel bpm-sync-bar hidden" id="bpmSyncBar">
-          <div class="beat-pulse-wrap">
-            <div class="beat-dot" id="beatDot"></div>
-            <span id="bpmTargetLabel" style="color: var(--neon-pink);">🎵 160 BPM</span>
-          </div>
-          <div class="beat-judge" id="beatJudgeText" style="color: #aaa;">跟隨鼓點踏步</div>
-          <div style="color: var(--neon-cyan);">同步率 <span id="beatSyncRate">--</span>%</div>
-        </div>
-
-        <div class="challenge-banner" id="challengeBanner">🔥 突發衝刺挑戰！</div>
-      </div>
-
-      <div class="top-controls">
-        <button class="icon-btn" id="audioToggleBtn">🔊 音效：開</button>
-        <button class="icon-btn" id="stopBtn">⏹ 結算 / 選單</button>
-      </div>
-    </div>
-
-    <!-- 底部 HUD -->
-    <div class="bottom-hud">
       <!-- 運動生物力學即時遙測 -->
       <div class="glass-panel biomech-panel">
         <div class="panel-title">
@@ -989,6 +961,54 @@
         <div class="label-xs" style="margin-bottom:4px;">質心垂直震盪波形 (MEDIAPIPE SHOULDER-COM OSCILLATION)</div>
         <canvas id="waveCanvas" width="350" height="54"></canvas>
       </div>
+    </div>
+
+    <!-- 右欄：計時、能量、目標、鏡頭 -->
+    <div class="hud-col">
+      <div class="top-controls">
+        <button class="icon-btn" id="audioToggleBtn">🔊 音效：開</button>
+        <button class="icon-btn" id="stopBtn">⏹ 結算 / 選單</button>
+      </div>
+
+      <div class="center-hud">
+        <div class="glass-panel timer-pill">
+          <span class="label-xs" id="modeLabel">60秒啟動</span>
+          <span class="timer-text" id="timerVal">01:00</span>
+          <span class="label-xs" id="stepsCountVal">0 步</span>
+        </div>
+
+        <div class="glass-panel dopamine-bar-wrap" id="dopamineWrap">
+          <div class="dopamine-header">
+            <span id="overdriveLabel">⚡ 核心能量</span>
+            <span id="overdrivePct">0%</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" id="dopamineFill"></div>
+          </div>
+        </div>
+
+        <!-- 自訂運動目標進度條 -->
+        <div class="glass-panel goal-progress-wrap" id="goalProgressWrap">
+          <div class="dopamine-header">
+            <span id="goalProgressLabel" style="color: var(--neon-green);">🎯 時間目標：0 / 1 分鐘</span>
+            <span id="goalProgressPct" style="color: var(--neon-green);">0%</span>
+          </div>
+          <div class="bar-track" style="height: 9px;">
+            <div class="goal-bar-fill" id="goalProgressFill"></div>
+          </div>
+        </div>
+
+        <!-- BPM 節拍同步指示列 -->
+        <div class="glass-panel bpm-sync-bar hidden" id="bpmSyncBar">
+          <div class="beat-pulse-wrap">
+            <div class="beat-dot" id="beatDot"></div>
+            <span id="bpmTargetLabel" style="color: var(--neon-pink);">🎵 160 BPM</span>
+          </div>
+          <div class="beat-judge" id="beatJudgeText" style="color: #aaa;">跟隨鼓點踏步</div>
+          <div style="color: var(--neon-cyan);">同步率 <span id="beatSyncRate">--</span>%</div>
+        </div>
+
+      </div>
 
       <!-- MacBook 鏡頭監控面板 -->
       <div class="glass-panel camera-panel">
@@ -1008,6 +1028,7 @@
         </div>
       </div>
     </div>
+    <div class="challenge-banner" id="challengeBanner">🔥 突發衝刺挑戰！</div>
   </div>
 
   <!-- 開始選單彈窗 -->
@@ -1015,8 +1036,8 @@
     <div class="modal-card">
       <div class="game-title">Dopa Man</div>
       <div class="subtitle">
-        你的腳步就是裝甲的動力。原地跑，每一步都會開火。<br>
-        跑得越快火力越強，跑得越久裝甲越進化，一路打倒首領！
+        原地跑，Dopa Man 就起飛，每一步都會開火。<br>
+        跑越快，火力越強、閃彈越靈活；跑越久，裝甲越進化。
       </div>
 
       <div class="record-line" id="recordLine"></div>
@@ -1081,6 +1102,7 @@
       </div>
 
       <div class="tips-box">
+        🕹️ <strong>操控：</strong>站在原位時自動閃彈、對準敵機；往左或右移半步，就換你帶著他飛。鍵盤用 ← →。<br>
         💡 <strong>最佳追蹤姿勢：</strong>站在 MacBook 前約 1～1.5 公尺處，讓頭部、雙肩與手肘完整入鏡。所有影像皆在瀏覽器本地即時運算，<strong>絕不上傳任何畫面</strong>。
       </div>
     </div>
@@ -1850,24 +1872,29 @@
     }
 
     // =========================================================================
-    // 2c. 裝甲戰鬥核心（純邏輯，不碰畫面）
-    //     即時步頻 → 火力；累積踏步 → 裝甲等級；停下來時敵人也停
+    // 2c. 飛行射擊核心（純邏輯，不碰畫面）
+    //     座標：寬固定 100，高 H 依視窗比例；y 越小越前方
+    //     即時步頻 → 火力與靈活度；累積踏步 → 裝甲等級；停下來時戰場凍結
     // =========================================================================
     const ARMOR_LEVELS = [
-      { xp: 0,    name: '原型裝甲', unlock: '單手脈衝砲',   main: '#5d6b85', trim: '#9fb4d6', glow: '#00f5ff' },
-      { xp: 25,   name: '雙砲裝甲', unlock: '雙手脈衝砲',   main: '#3f6fa8', trim: '#a9d8ff', glow: '#00f5ff' },
-      { xp: 75,   name: '飛行裝甲', unlock: '噴射推進',     main: '#1f8fa6', trim: '#b8fff6', glow: '#5dfff0' },
-      { xp: 160,  name: '飛彈裝甲', unlock: '肩部飛彈',     main: '#5a4bc4', trim: '#d3c9ff', glow: '#b18cff' },
+      { xp: 0,    name: '原型裝甲', unlock: '脈衝機砲',     main: '#5d6b85', trim: '#9fb4d6', glow: '#00f5ff' },
+      { xp: 25,   name: '雙砲裝甲', unlock: '雙管機砲',     main: '#3f6fa8', trim: '#a9d8ff', glow: '#00f5ff' },
+      { xp: 75,   name: '散射裝甲', unlock: '三向散射',     main: '#1f8fa6', trim: '#b8fff6', glow: '#5dfff0' },
+      { xp: 160,  name: '飛彈裝甲', unlock: '追蹤飛彈',     main: '#5a4bc4', trim: '#d3c9ff', glow: '#b18cff' },
       { xp: 320,  name: '僚機裝甲', unlock: '護衛僚機',     main: '#8a35c9', trim: '#f1c8ff', glow: '#ff7ae0' },
       { xp: 650,  name: '重砲裝甲', unlock: '爆裂彈',       main: '#20263a', trim: '#39ff14', glow: '#39ff14' },
       { xp: 1200, name: '星核裝甲', unlock: '護盾加速回充', main: '#e8eefc', trim: '#00c8ff', glow: '#00f5ff' },
-      { xp: 2100, name: '極光裝甲', unlock: '全武裝強化',   main: '#f7f4ff', trim: '#ff5fd2', glow: '#fff59d' }
+      { xp: 2100, name: '極光裝甲', unlock: '五向全武裝',   main: '#f7f4ff', trim: '#ff5fd2', glow: '#fff59d' }
     ];
     const BOSS_NAMES = ['鏽蝕巨像', '雷暴母艦', '黑曜堡壘', '虛空引擎'];
+    const STAGE_NAMES = ['霓虹都會', '夜海航道', '熔岩荒原', '環軌星港'];
+    const WEAPON_NAMES = { vulcan: '散射機砲', laser: '貫穿雷射' };
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
     class Combat {
       constructor(emit) {
         this.emit = emit || (() => {});
+        this.H = 125;
         this.reset();
       }
 
@@ -1877,25 +1904,36 @@
         this.effort = 0;        // 0～1，即時火力
         this.shield = 100;
         this.overheat = 0;      // 護盾被打穿後的重啟秒數
+        this.safe = 0;          // 受擊後的無敵秒數
         this.wave = 1;
         this.kills = 0;
         this.bosses = 0;
-        this.toSpawn = this.waveSize();
-        this.spawnIn = 1.0;
+        this.weapon = 'vulcan';
+        this.squadsLeft = this.waveSquads();
+        this.spawnIn = 0.8;
+        this.p = { x: 50, y: this.H * 0.84, vx: 0 };
+        this.autoX = 50;
+        this.thinkIn = 0;
         this.enemies = [];
-        this.shots = [];
+        this.bullets = [];      // 我方
+        this.ebullets = [];     // 敵方
+        this.items = [];
+        this.bursts = [];
         this.stepNo = 0;
-        this.nextId = 1;
+        this.drops = 0;
+        this.beam = false;
       }
 
-      waveSize() { return Math.min(16, 5 + this.wave * 2); }
+      waveSquads() { return Math.min(7, 2 + this.wave); }
 
       // 90 步/分以下 = 0，180 步/分 = 1
-      static effortOf(spm) { return Math.max(0, Math.min(1, (spm - 90) / 90)); }
+      static effortOf(spm) { return clamp((spm - 90) / 90, 0, 1); }
 
       get firepower() {
-        return (1 + (this.level - 1) * 0.45) * (0.4 + this.effort * 1.25) * (this.overheat > 0 ? 0.5 : 1);
+        return (1 + (this.level - 1) * 0.4) * (0.4 + this.effort * 1.25) * (this.overheat > 0 ? 0.5 : 1);
       }
+
+      get boss() { return this.enemies.find(e => e.kind === 'boss' && !e.dead) || null; }
 
       levelProgress() {
         const cur = ARMOR_LEVELS[this.level - 1], next = ARMOR_LEVELS[this.level];
@@ -1911,157 +1949,381 @@
         }
       }
 
-      // 最靠近的敵人優先；已經有足夠砲火飛過去的就換下一個
-      pickTarget() {
-        let best = null;
-        for (const e of this.enemies) {
-          if (e.hp - e.incoming <= 0) continue;
-          if (!best || e.z < best.z) best = e;
-        }
-        return best;
-      }
-
-      shoot(kind, side, dmg, dur) {
-        const t = this.pickTarget();
-        if (!t) return false;
-        t.incoming += dmg;
-        this.shots.push({ kind, side, dmg, t: 0, dur, target: t });
-        return true;
-      }
-
-      // 每一步都會開火；踩準節拍傷害更高
+      // ---- 開火：每一步打出一串子彈，跑越快串越長、越痛 ----
       step(spm, beat, backfill) {
         this.effort = Combat.effortOf(spm);
         const beatMul = beat === 'perfect' ? 1.3 : (beat === 'good' ? 1.12 : 1);
         this.addXp((0.55 + this.effort * 1.2) * beatMul);
         if (backfill) return;
         this.stepNo++;
+        const rounds = 2 + Math.round(this.effort * 3);
         const dmg = 10 * this.firepower * beatMul;
-        const side = this.stepNo % 2 ? 1 : -1;
-        let fired = this.shoot('pulse', side, dmg, 0.16);
-        if (this.level >= 2) this.shoot('pulse', -side, dmg * 0.6, 0.2);
+        for (let i = 0; i < rounds; i++) this.bursts.push({ in: i * 0.055, dmg: dmg / rounds });
         if (this.level >= 4 && this.stepNo % 4 === 0) {
-          this.shoot('missile', -1, dmg * 1.2, 0.5);
-          this.shoot('missile', 1, dmg * 1.2, 0.56);
+          for (const s of [-1, 1]) {
+            this.bullets.push({ kind: 'missile', x: this.p.x + s * 5, y: this.p.y, vx: s * 45, vy: 10, r: 2, dmg: dmg * 0.9, life: 2.2 });
+          }
         }
-        if (this.level >= 5 && this.stepNo % 2 === 0) this.shoot('drone', side, dmg * 0.5, 0.22);
-        if (fired) this.emit('fire', null);
+        this.emit('fire', null);
       }
 
-      hit(e, dmg) {
+      fireRound(dmg) {
+        const { x, y } = this.p, lv = this.level, v = 190;
+        const add = (dx, ang, k, extra) => this.bullets.push({
+          kind: 'pulse', x: x + dx, y: y - 9, vx: Math.sin(ang) * v, vy: -Math.cos(ang) * v, r: 1.5, dmg: dmg * k, ...extra
+        });
+        if (this.weapon === 'laser') {
+          add(0, 0, 1 + lv * 0.12, { kind: 'laser', r: 1.8 + lv * 0.25, seen: new Set() });
+        } else if (lv === 1) add(0, 0, 1);
+        else if (lv === 2) { add(-2.6, 0, 0.75); add(2.6, 0, 0.75); }
+        else {
+          add(-2, 0, 0.5); add(2, 0, 0.5); add(-3, -0.2, 0.5); add(3, 0.2, 0.5);
+          if (lv >= 8) { add(-4, -0.4, 0.5); add(4, 0.4, 0.5); }
+        }
+        if (lv >= 5) { add(-13, 0, 0.3, { kind: 'drone' }); add(13, 0, 0.3, { kind: 'drone' }); }
+      }
+
+      // ---- 敵機 ----
+      addEnemy(kind, x, y, extra) {
+        const grow = 1 + (this.wave - 1) * 0.5;
+        const hp = { scout: 12, tank: 60, boss: 880 }[kind] * grow;
+        const e = {
+          kind, x, y, x0: x, hp, maxHp: hp, flash: 0, dead: false, t: 0,
+          r: { scout: 4.2, tank: 7, boss: 14 }[kind], seed: Math.random() * 10, shootIn: 1, ...extra
+        };
+        this.enemies.push(e);
+        return e;
+      }
+
+      spawnSquad() {
+        const types = ['vee', 'snake', 'cross', 'tanks'];
+        const type = this.wave === 1 && this.squadsLeft === this.waveSquads() ? 'vee' : types[Math.floor(Math.random() * types.length)];
+        const squad = { left: 0, lost: false };
+        const shooter = () => (Math.random() < Math.min(0.75, 0.25 + this.wave * 0.1) ? 0.7 + Math.random() * 1.2 : 99);
+        const speed = 30 + Math.min(14, this.wave * 2);
+        const put = (x, y, extra) => { squad.left++; this.addEnemy('scout', x, y, { path: type, squad, speed, shootIn: shooter(), ...extra }); };
+        if (type === 'vee') {
+          const cx = 28 + Math.random() * 44;
+          for (let i = -2; i <= 2; i++) put(cx + i * 10, -6 - Math.abs(i) * 7);
+        } else if (type === 'snake') {
+          const cx = 35 + Math.random() * 30;
+          for (let i = 0; i < 6; i++) put(cx, -6 - i * 10);
+        } else if (type === 'cross') {
+          for (let i = 0; i < 3; i++) for (const s of [-1, 1]) put(50 - s * 44, -6 - i * 13, { side: s });
+        } else {
+          for (const s of [-1, 1]) {
+            squad.left++;
+            this.addEnemy('tank', 50 + s * (16 + Math.random() * 14), -10 - (s + 1) * 6, { path: 'tanks', squad, shootIn: 1.2 + Math.random() });
+          }
+        }
+      }
+
+      spawnBoss() {
+        const i = (this.wave - 1) % BOSS_NAMES.length;
+        this.emit('boss', this.addEnemy('boss', 50, -18, { name: BOSS_NAMES[i], model: i, shootIn: 1.2, volley: 0 }));
+      }
+
+      enemyShot(x, y, ang, speed, r = 1.5) {
+        if (this.ebullets.length < 140) this.ebullets.push({ x, y, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed, r });
+      }
+
+      enemyFire(e) {
+        const aim = Math.atan2(this.p.y - e.y, this.p.x - e.x);
+        const sp = 36 + Math.min(16, this.wave * 2);
+        if (e.kind === 'scout') { this.enemyShot(e.x, e.y, aim, sp); e.shootIn = 99; return; }
+        if (e.kind === 'tank') {
+          for (const d of [-0.22, 0, 0.22]) this.enemyShot(e.x, e.y + 4, aim + d, sp);
+          e.shootIn = 1.9;
+          return;
+        }
+        const rage = e.hp < e.maxHp * 0.4, extra = Math.min(6, this.wave - 1);
+        const mode = (Math.floor(e.volley / 3) + e.model) % 3;
+        e.volley++;
+        if (mode === 0) {                     // 瞄準扇形
+          const n = 5 + Math.floor(extra / 2) * 2;
+          for (let i = 0; i < n; i++) this.enemyShot(e.x, e.y + 8, aim + (i - (n - 1) / 2) * 0.24, sp);
+          e.shootIn = 1.15;
+        } else if (mode === 1) {              // 環狀彈幕
+          const n = 14 + extra * 2, off = Math.random();
+          for (let i = 0; i < n; i++) this.enemyShot(e.x, e.y, (i + off) / n * Math.PI * 2, sp * 0.8);
+          e.shootIn = 1.35;
+        } else {                              // 兩翼直射
+          for (const s of [-1, 1]) for (let i = 0; i < 3; i++) this.enemyShot(e.x + s * 15, e.y + 3, Math.PI / 2 + s * (0.16 - i * 0.2), sp * (0.9 + i * 0.12), 1.8);
+          e.shootIn = 0.95;
+        }
+        if (rage) e.shootIn *= 0.75;
+      }
+
+      hit(e, dmg, flash = 1) {
         if (e.dead) return;
         e.hp -= dmg;
-        e.flash = 1;
+        e.flash = Math.max(e.flash, flash);
         if (e.hp > 0) return;
         e.dead = true;
         this.kills++;
-        this.addXp(e.kind === 'boss' ? 12 : (e.kind === 'tank' ? 2 : 1));
+        this.addXp(e.kind === 'boss' ? 14 : (e.kind === 'tank' ? 3 : 1));
         if (e.kind === 'boss') {
           this.bosses++;
           this.wave++;
-          this.toSpawn = this.waveSize();
-          this.spawnIn = 2.2;
+          this.squadsLeft = this.waveSquads();
+          this.spawnIn = 2.4;
+          this.ebullets = [];
+          for (let i = 0; i < 8; i++) this.drop('gem', e.x + (Math.random() - 0.5) * 30, e.y + (Math.random() - 0.5) * 14);
+          this.drop('power', e.x - 8, e.y);
+          this.drop('weapon', e.x + 8, e.y);
+        } else {
+          if (e.kind === 'tank') this.drop(['weapon', 'shield', 'power'][this.drops++ % 3], e.x, e.y);
+          else if (Math.random() < 0.4) this.drop('gem', e.x, e.y);
+          // 整隊殲滅才掉強化
+          if (e.squad && --e.squad.left === 0 && !e.squad.lost && e.kind === 'scout') this.drop('power', e.x, e.y);
         }
         this.emit('kill', e);
       }
 
-      spawn(kind) {
-        const grow = 1 + (this.wave - 1) * 0.55;
-        const hp = { scout: 18, tank: 55, boss: 420 }[kind] * grow;
-        const e = {
-          id: this.nextId++, kind, hp, maxHp: hp, incoming: 0, flash: 0, dead: false,
-          z: 1, lane: kind === 'boss' ? 0 : (Math.random() < 0.5 ? -1 : 1) * (0.25 + Math.random() * 0.75),
-          seed: Math.random() * 10, attackIn: 3,
-          speed: { scout: 0.17, tank: 0.11, boss: 0.2 }[kind] * (1 + Math.min(0.5, this.wave * 0.04))
-        };
-        if (kind === 'boss') e.name = BOSS_NAMES[(this.wave - 1) % BOSS_NAMES.length];
-        this.enemies.push(e);
-        this.emit('spawn', e);
+      drop(kind, x, y) { this.items.push({ kind, x: clamp(x, 6, 94), y, vy: -14, t: 0 }); }
+
+      pickUp(it) {
+        if (it.kind === 'power') {
+          const next = ARMOR_LEVELS[this.level], cur = ARMOR_LEVELS[this.level - 1];
+          this.addXp(next ? Math.max(5, (next.xp - cur.xp) * 0.08) : 5);
+        } else if (it.kind === 'shield') {
+          if (this.overheat <= 0) this.shield = Math.min(100, this.shield + 35);
+        } else if (it.kind === 'weapon') this.weapon = this.weapon === 'laser' ? 'vulcan' : 'laser';
+        this.emit('item', it);
       }
 
-      damageShield(v, e) {
-        if (this.overheat > 0) return;
+      damageShield(v) {
+        if (this.overheat > 0 || this.safe > 0) return;
         this.shield = Math.max(0, this.shield - v);
-        this.emit('hurt', e);
+        this.safe = 0.9;
+        this.emit('hurt', null);
         if (this.shield <= 0) {
           this.overheat = 4;
+          this.ebullets = [];
           this.emit('overheat', null);
         }
       }
 
-      // 衝刺挑戰獎勵：清掉小兵、重創首領
-      shockwave() {
+      // 衝刺挑戰獎勵：清空彈幕與小兵、重創首領
+      bomb() {
+        this.ebullets = [];
         for (const e of [...this.enemies]) this.hit(e, e.kind === 'boss' ? e.maxHp * 0.3 : e.hp + 1);
       }
 
-      update(dt, spm, moving, overdrive) {
-        // 已射出的砲火照常飛完
-        for (const s of this.shots) {
-          s.t += dt;
-          if (s.t < s.dur || s.done) continue;
-          s.done = true;
-          s.target.incoming = Math.max(0, s.target.incoming - s.dmg);
-          this.hit(s.target, s.dmg);
-          if (s.kind === 'missile' || (this.level >= 6 && s.kind === 'pulse')) {
-            for (const e of this.enemies) {
-              if (e !== s.target && Math.abs(e.z - s.target.z) < 0.22) this.hit(e, s.dmg * 0.4);
-            }
-          }
+      // ---- 自動駕駛：避開彈幕，順便對準敵機和道具。跑越快看得越遠 ----
+      think() {
+        const p = this.p, look = 0.55 + this.effort * 0.6;
+        let goal = 50, best = -1e9;
+        for (const e of this.enemies) {
+          if (e.y < -4 || e.y > p.y - 12) continue;
+          const v = (e.kind === 'boss' ? 60 : e.y * 0.6) - Math.abs(e.x - p.x) * 0.8;
+          if (v > best) { best = v; goal = e.x; }
         }
-        this.shots = this.shots.filter(s => !s.done);
-        for (const e of this.enemies) e.flash = Math.max(0, e.flash - dt * 6);
+        for (const it of this.items) {
+          if (it.kind === 'gem' || it.y < this.H * 0.45) continue;
+          const v = 70 - Math.abs(it.x - p.x);
+          if (v > best) { best = v; goal = it.x; }
+        }
+        const threats = [];
+        for (const b of this.ebullets) {
+          const t = b.vy > 4 ? (p.y - b.y) / b.vy : -1;
+          if (t > -0.1 && t < look) threats.push({ x: b.x + b.vx * t, w: 6 + b.r, k: 5 * (1.1 - t) });
+        }
+        for (const e of this.enemies) {
+          if (e.kind === 'scout' && e.y > p.y - 45 && e.y < p.y + 6) threats.push({ x: e.x, w: e.r + 6, k: 4 });
+        }
+        let minCost = 1e9, pick = p.x;
+        for (let x = 8; x <= 92; x += 4) {
+          let c = Math.abs(x - goal) * 0.03 + Math.abs(x - p.x) * 0.012;
+          for (const t of threats) {
+            const d = Math.abs(x - t.x);
+            if (d < t.w) c += t.k * (1.3 - d / t.w);
+          }
+          if (c < minCost) { minCost = c; pick = x; }
+        }
+        this.autoX = threats.length || Math.abs(goal - pick) > 4 ? pick : goal;
+      }
 
-        const aim = moving ? Combat.effortOf(spm) : 0;
+      // steer：{ x: 目標位置 0～100, w: 手動比重 0～1 }，w=0 就是自動駕駛
+      update(dt, spm, moving, overdrive, steer) {
+        const n = Math.max(1, Math.ceil(dt / 0.02));
+        for (let i = 0; i < n; i++) this.tick(dt / n, spm, moving, overdrive, steer);
+      }
+
+      tick(dt, spm, moving, overdrive, steer) {
+        const aim = moving ? Combat.effortOf(spm) : 0, p = this.p, H = this.H;
         this.effort += (aim - this.effort) * Math.min(1, dt * 3);
+        for (const e of this.enemies) e.flash = Math.max(0, e.flash - dt * 8);
 
+        // 我方火力：停下來也會把射出去的打完
+        for (const b of this.bursts) { b.in -= dt; if (b.in <= 0) this.fireRound(b.dmg); }
+        this.bursts = this.bursts.filter(b => b.in > 0);
+        this.moveBullets(dt);
+
+        this.beam = overdrive && moving;
         if (moving) {
+          // 移動
+          this.thinkIn -= dt;
+          if (this.thinkIn <= 0) { this.thinkIn = 0.08; this.think(); }
+          const w = steer ? steer.w : 0;
+          const goal = this.autoX * (1 - w) + (w ? steer.x * w : 0);
+          const top = 48 + this.effort * 62;
+          const want = clamp((clamp(goal, 7, 93) - p.x) * 9, -top, top);
+          p.vx += (want - p.vx) * Math.min(1, dt * 12);
+          p.x = clamp(p.x + p.vx * dt, 7, 93);
+          p.y += (H * (0.85 - this.effort * 0.09) - p.y) * Math.min(1, dt * 1.5);
+
+          // 護盾
+          this.safe = Math.max(0, this.safe - dt);
           if (this.overheat > 0) {
             this.overheat -= dt;
             if (this.overheat <= 0) { this.overheat = 0; this.shield = 60; this.emit('reboot', null); }
           } else {
-            this.shield = Math.min(100, this.shield + dt * (1 + this.effort * 5) * (this.level >= 7 ? 1.8 : 1));
+            this.shield = Math.min(100, this.shield + dt * (0.6 + this.effort * 2.6) * (this.level >= 7 ? 1.8 : 1));
           }
 
-          const bossAlive = this.enemies.some(e => e.kind === 'boss' && !e.dead);
-          this.spawnIn -= dt;
-          if (this.spawnIn <= 0 && !bossAlive) {
-            if (this.toSpawn > 0 && this.enemies.length < 7) {
-              this.toSpawn--;
-              this.spawn(Math.random() < Math.min(0.4, 0.08 + this.wave * 0.06) ? 'tank' : 'scout');
-              this.spawnIn = Math.max(0.7, 1.75 - this.wave * 0.12) * (0.8 + Math.random() * 0.4) * (1.45 - this.effort * 0.8);
-            } else if (this.toSpawn === 0 && this.enemies.length === 0) {
-              this.spawn('boss');
+          // 關卡推進：跑越快來得越快
+          if (!this.boss) {
+            this.spawnIn -= dt * (0.6 + this.effort * 0.9);
+            if (this.spawnIn <= 0) {
+              if (this.squadsLeft > 0) {
+                this.squadsLeft--;
+                this.spawnSquad();
+                this.spawnIn = Math.max(1.9, 3.1 - this.wave * 0.15);
+              } else if (!this.enemies.length) this.spawnBoss();
             }
           }
 
+          this.moveEnemies(dt);
+          if (this.beam) {
+            for (const e of this.enemies) {
+              if (e.y > -e.r && e.y < p.y && Math.abs(e.x - p.x) < e.r + 5) this.hit(e, 42 * this.firepower * dt, 0.3);
+            }
+            this.ebullets = this.ebullets.filter(b => Math.abs(b.x - p.x) > 6 || b.y > p.y);
+          }
+          for (const b of this.ebullets) {
+            b.x += b.vx * dt; b.y += b.vy * dt;
+            if (Math.hypot(b.x - p.x, b.y - p.y) < b.r + 2.2) { b.dead = true; this.damageShield(9); }
+            if (b.x < -4 || b.x > 104 || b.y < -6 || b.y > H + 6) b.dead = true;
+          }
+          this.ebullets = this.ebullets.filter(b => !b.dead);
+
+          for (const it of this.items) {
+            it.t += dt;
+            it.vy = Math.min(24, it.vy + 45 * dt);
+            it.y += it.vy * dt;
+            const d = Math.hypot(it.x - p.x, it.y - p.y);
+            if (it.t > 0.4 && d < 20 + this.effort * 18) {
+              const k = Math.min(1, dt * 110 / Math.max(d, 1));
+              it.x += (p.x - it.x) * k; it.y += (p.y - it.y) * k;
+            }
+            if (d < 7) { it.dead = true; this.pickUp(it); }
+            if (it.y > H + 5) it.dead = true;
+          }
+          this.items = this.items.filter(it => !it.dead);
+        }
+        this.enemies = this.enemies.filter(e => !e.dead);
+      }
+
+      moveBullets(dt) {
+        for (const b of this.bullets) {
+          if (b.kind === 'missile') {
+            b.life -= dt;
+            if (b.life <= 0) b.dead = true;
+            let t = null, bd = 1e9;
+            for (const e of this.enemies) {
+              const d = Math.hypot(e.x - b.x, e.y - b.y);
+              if (!e.dead && e.y > -2 && d < bd) { bd = d; t = e; }
+            }
+            const tx = t ? (t.x - b.x) / (bd || 1) * 130 : 0, ty = t ? (t.y - b.y) / (bd || 1) * 130 : -130;
+            const k = Math.min(1, dt * 6);
+            b.vx += (tx - b.vx) * k; b.vy += (ty - b.vy) * k;
+          }
+          b.x += b.vx * dt; b.y += b.vy * dt;
+          if (b.y < -8 || b.x < -6 || b.x > 106) b.dead = true;
           for (const e of this.enemies) {
-            if (e.dead) continue;
-            if (e.kind === 'boss') {
-              e.z = Math.max(0.36, e.z - e.speed * dt);
-              if (e.z <= 0.36) {
-                e.attackIn -= dt;
-                if (e.attackIn <= 0) { e.attackIn = 2.6; this.damageShield(14, e); }
+            if (b.dead) break;
+            if (e.dead || e.y < -e.r * 0.6 || (b.seen && b.seen.has(e))) continue;
+            // 子彈飛得快，用長條範圍判定避免穿過去
+            if (Math.abs(e.x - b.x) > e.r + b.r || Math.abs(e.y - b.y) > e.r + 2.5) continue;
+            this.hit(e, b.dmg);
+            this.emit('spark', b);
+            if (b.seen) { b.seen.add(e); continue; }
+            b.dead = true;
+            if (b.kind === 'missile' || (this.level >= 6 && b.kind === 'pulse')) {
+              for (const o of this.enemies) {
+                if (o !== e && Math.hypot(o.x - b.x, o.y - b.y) < 14) this.hit(o, b.dmg * 0.4);
               }
-            } else {
-              e.z -= e.speed * dt;
-              if (e.z <= 0.12) { e.dead = true; this.damageShield(e.kind === 'tank' ? 24 : 14, e); }
             }
-          }
-
-          // 核心全開：胸口光束持續灼燒最前面的敵人
-          if (overdrive) {
-            const t = this.enemies.filter(e => !e.dead).sort((a, b) => a.z - b.z)[0];
-            this.beamTarget = t || null;
-            if (t) this.hit(t, 45 * this.firepower * dt);
           }
         }
-        if (!overdrive || !moving) this.beamTarget = null;
-        this.enemies = this.enemies.filter(e => !e.dead);
+        this.bullets = this.bullets.filter(b => !b.dead);
+      }
+
+      moveEnemies(dt) {
+        const p = this.p, H = this.H;
+        for (const e of this.enemies) {
+          if (e.dead) continue;
+          e.t += dt;
+          if (e.kind === 'boss') {
+            const home = H * 0.2 + 6;
+            if (e.y < home) e.y = Math.min(home, e.y + 26 * dt);
+            else { e.ft = (e.ft || 0) + dt; e.x = 50 + Math.sin(e.ft * 0.65) * 26; e.y = home + Math.sin(e.ft * 1.3) * 3; }
+            if (e.y < home - 4) continue;
+          } else if (e.path === 'tanks') {
+            const home = H * 0.24;
+            if (e.t < 8) { e.y += (home - e.y) * Math.min(1, dt * 1.4); e.x = e.x0 + Math.sin(e.t * 0.9 + e.seed) * 8; }
+            else e.y += 26 * dt;
+          } else {
+            e.y += e.speed * dt;
+            if (e.path === 'snake') e.x = e.x0 + Math.sin(e.y * 0.06) * 24;
+            else if (e.path === 'cross') e.x = e.x0 + e.side * clamp(e.y / (H * 0.8), 0, 1) * 84;
+            else e.x = e.x0 + Math.sin(e.t * 1.6) * 5;
+          }
+          if (e.y > 4 && e.y < H * 0.6) {
+            e.shootIn -= dt;
+            if (e.shootIn <= 0) this.enemyFire(e);
+          }
+          if (e.kind !== 'boss' && Math.hypot(e.x - p.x, e.y - p.y) < e.r + 2.5) {
+            this.damageShield(15);
+            this.hit(e, 40);
+          }
+          if (!e.dead && e.y > H + e.r + 2) { e.dead = true; if (e.squad) e.squad.lost = true; }
+        }
       }
     }
 
     // =========================================================================
-    // 3. 主遊戲引擎（3D 霓虹隧道、多巴胺光球、突發挑戰、粒子特效）
+    // 2d. 身體操控：雙肩中點相對平常站的位置，往左右移就換手動飛
+    // =========================================================================
+    class BodySteer {
+      constructor() { this.reset(); }
+      reset() { this.base = null; this.n = 0; this.width = 0; this.off = 0; }
+
+      update(lm, dt, moving) {
+        if (!lm) { this.off *= Math.pow(0.02, dt); return this.out(); }
+        const mid = (lm[11].x + lm[12].x) / 2, wide = Math.abs(lm[11].x - lm[12].x);
+        if (wide < 0.02) return this.out();
+        this.width = this.width ? this.width + (wide - this.width) * Math.min(1, dt) : wide;
+        if (!moving && this.n < 1.2) { this.base = mid; return this.out(); }
+        if (this.base === null) this.base = mid;
+        // 開跑頭 1.2 秒抓站位，之後很慢地跟著人漂移
+        const tau = this.n < 1.2 ? 0.4 : 25;
+        this.n += dt;
+        this.base += (mid - this.base) * Math.min(1, dt / tau);
+        const raw = (this.base - mid) / this.width;  // 鏡像：人往右移，畫面上也往右
+        this.off += (raw - this.off) * Math.min(1, dt / 0.2);
+        return this.out();
+      }
+
+      out() {
+        const a = Math.abs(this.off);
+        return { x: 50 + clamp(this.off / 0.9, -1, 1) * 43, w: clamp((a - 0.22) / 0.2, 0, 1) };
+      }
+    }
+
+    // =========================================================================
+    // 3. 主遊戲狀態與畫布
     // =========================================================================
     const gameCanvas = document.getElementById('gameCanvas');
     const gCtx = gameCanvas.getContext('2d');
@@ -2102,12 +2364,8 @@
       beatSyncTotal: 0,
       lastBeatTime: 0,
       nextBeatTime: 0,
-      roadOffset: 0,
-      cameraBounce: 0,
       shake: 0,
-      orbs: [],
       particles: [],
-      stars: [],
       challengeActive: false,
       challengeTargetSpm: 130,
       challengeProgress: 0,
@@ -2118,15 +2376,8 @@
     function resizeGame() {
       gameCanvas.width = window.innerWidth;
       gameCanvas.height = window.innerHeight;
-      state.stars = Array.from({ length: 75 }, () => ({
-        x: Math.random() * gameCanvas.width,
-        y: Math.random() * gameCanvas.height * 0.48,
-        r: Math.random() * 1.8 + 0.4,
-        a: Math.random()
-      }));
+      layoutField();
     }
-    window.addEventListener('resize', resizeGame);
-    resizeGame();
 
     function spawnParticles(x, y, color, count = 14) {
       for (let i = 0; i < count; i++) {
@@ -2156,35 +2407,69 @@
     }
 
     // =========================================================================
-    // 3.2 裝甲英雄、敵人與砲火的繪製（原創造型，全部用向量畫）
+    // 3.2 直向捲軸場景：裝甲英雄、敵機、彈幕（原創造型，全部用向量畫）
     // =========================================================================
-    const fx = { phase: 0, recoil: { '-1': 0, '1': 0 }, rings: [], levelFlash: 0, hurtFlash: 0, lift: 0 };
+    const fx = { phase: 0, kick: { '-1': 0, '1': 0 }, muzzle: 0, rings: [], sparks: [], levelFlash: 0, hurtFlash: 0, bombFlash: 0, bank: 0, scroll: 0, speed: 0, side: 1 };
+    const bodySteer = new BodySteer();
+    const keySteer = { left: false, right: false };
+
+    // 戰場在畫面中央，左右留給儀表板；S = 戰場單位換算成像素
+    const field = { x: 0, w: 0, h: 0, S: 1 };
+    function layoutField() {
+      const w = gameCanvas.width, h = gameCanvas.height;
+      const side = w >= 980 ? 312 : 0;
+      field.h = h;
+      field.w = Math.min(w - side * 2, h * (side ? 0.86 : 0.95));
+      field.x = (w - field.w) / 2;
+      field.S = field.w / 100;
+      combat.H = h / field.S;
+      if (!state.running) combat.p.y = combat.H * 0.84;
+    }
+    const X = (x) => field.x + x * field.S;
+    const Y = (y) => y * field.S;
+
+    const ITEM_LOOK = {
+      gem: { color: '#5dfff0', text: '' },
+      power: { color: '#ffd700', text: 'P' },
+      shield: { color: '#39ff14', text: 'S' },
+      weapon: { color: '#ff7ae0', text: 'W' }
+    };
 
     const combat = new Combat((type, data) => {
       if (type === 'fire') {
         audio.playShot(combat.effort);
+        fx.side = -fx.side;
+        fx.kick[fx.side] = 1;
+        fx.muzzle = 1;
+      } else if (type === 'spark') {
+        if (fx.sparks.length < 40) fx.sparks.push({ x: data.x, y: data.y, t: 0 });
       } else if (type === 'kill') {
-        const p = enemyPos(data);
-        const boss = data.kind === 'boss';
-        spawnParticles(p.x, p.y, boss ? '#ffd700' : '#ff8a3d', boss ? 60 : 14);
-        fx.rings.push({ x: p.x, y: p.y, r: p.r, t: 0, color: boss ? '#ffd700' : '#ff8a3d', big: boss });
+        const boss = data.kind === 'boss', x = X(data.x), y = Y(data.y);
+        spawnParticles(x, y, boss ? '#ffd700' : '#ff8a3d', boss ? 70 : 12);
+        fx.rings.push({ x, y, r: data.r * field.S * 0.6, t: 0, color: boss ? '#ffd700' : '#ff8a3d', big: boss });
         audio.playExplosion(boss);
         const pts = { scout: 60, tank: 150, boss: 800 }[data.kind] * (state.overdrive ? 2 : 1);
         state.score += pts;
-        if (state.orbs.length < 14) {
-          state.orbs.push({ z: data.z, lane: data.lane, isGold: boss || data.kind === 'tank' });
-        }
         if (boss) {
           state.shake = 16;
           audio.playFanfare();
           spawnFloatingText(`💥 擊破「${data.name}」 +${pts}`, '#ffd700', 50, 36);
+          const stage = STAGE_NAMES[(combat.wave - 1) % STAGE_NAMES.length];
+          setTimeout(() => state.running && spawnFloatingText(`第 ${combat.wave} 關　${stage}`, '#7bf0ff', 50, 30), 1300);
         }
+      } else if (type === 'item') {
+        const L = ITEM_LOOK[data.kind];
+        state.score += (data.kind === 'gem' ? 50 : 100) * (state.overdrive ? 2 : 1);
+        audio.playOrb(data.kind !== 'gem');
+        spawnParticles(X(data.x), Y(data.y), L.color, 7);
+        if (data.kind === 'weapon') spawnFloatingText(`換裝：${WEAPON_NAMES[combat.weapon]}`, L.color, 50, 62);
+        if (data.kind === 'shield') spawnFloatingText('🛡️ 護盾 +35', L.color, 50, 62);
       } else if (type === 'level') {
         fx.levelFlash = 1;
         audio.playFanfare();
         spawnFloatingText(`🦾 裝甲 Lv.${combat.level}：${data.unlock}`, data.glow, 50, 56);
-      } else if (type === 'spawn' && data.kind === 'boss') {
-        spawnFloatingText(`⚠️ 首領「${data.name}」來襲！加速！`, '#ff5f5f', 50, 40);
+      } else if (type === 'boss') {
+        spawnFloatingText(`⚠️ WARNING　首領「${data.name}」`, '#ff5f5f', 50, 40);
       } else if (type === 'hurt') {
         fx.hurtFlash = 1;
         state.shake = Math.max(state.shake, 9);
@@ -2195,26 +2480,6 @@
         spawnFloatingText('🛡️ 護盾恢復！', '#39ff14', 50, 60);
       }
     });
-
-    function horizonBase() { return gameCanvas.height * 0.48; }
-
-    function heroGeom() {
-      const w = gameCanvas.width, h = gameCanvas.height;
-      const size = Math.min(h * 0.32, w * 0.3);
-      return { x: w / 2, ground: h * 0.975 - fx.lift, size };
-    }
-
-    function enemyPos(e) {
-      const w = gameCanvas.width, h = gameCanvas.height, hz = horizonBase();
-      const s = Math.pow(Math.max(0, 1 - e.z), 1.6);
-      const now = performance.now() * 0.001;
-      const boss = e.kind === 'boss';
-      return {
-        x: w / 2 + e.lane * (50 + s * w * 0.3) + Math.sin(now * 1.7 + e.seed) * (boss ? w * 0.07 : 4 + s * 14),
-        y: hz + s * (h - hz) * (boss ? 0.04 : 0.5) - (boss ? 6 : 14) + Math.sin(now * 2.6 + e.seed) * (2 + s * 5),
-        r: (7 + s * h * 0.075) * ({ scout: 1, tank: 1.5, boss: 1.75 }[e.kind])
-      };
-    }
 
     function poly(pts, fill, stroke, lw = 2) {
       gCtx.beginPath();
@@ -2230,235 +2495,351 @@
       poly([[x1 + c * w1, y1 + s * w1], [x2 + c * w2, y2 + s * w2], [x2 - c * w2, y2 - s * w2], [x1 - c * w1, y1 - s * w1]], fill, stroke, 1.5);
     }
 
-    function handPos(side) {
-      const g = heroGeom(), u = g.size;
-      const r = fx.recoil[side];
-      const swing = Math.sin(fx.phase + (side > 0 ? Math.PI : 0));
-      return {
-        x: g.x + side * u * (0.27 + r * 0.03),
-        y: g.ground - u * (0.5 + swing * 0.07) - u * 0.36 * r
+    // 發光圓點先畫好重複貼，比每次算陰影快很多
+    const glowCache = {};
+    function glow(color, x, y, r, alpha = 1) {
+      let c = glowCache[color];
+      if (!c) {
+        c = glowCache[color] = document.createElement('canvas');
+        c.width = c.height = 64;
+        const g = c.getContext('2d'), rg = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+        rg.addColorStop(0, color); rg.addColorStop(0.35, color + '99'); rg.addColorStop(1, color + '00');
+        g.fillStyle = rg; g.fillRect(0, 0, 64, 64);
+      }
+      gCtx.globalAlpha = alpha;
+      gCtx.drawImage(c, x - r, y - r, r * 2, r * 2);
+      gCtx.globalAlpha = 1;
+    }
+
+    // ---- 地面：每一關畫一張可以上下無縫接起來的長圖 ----
+    const ground = { key: '', tile: null };
+    function buildGround(stage) {
+      const key = `${stage}|${Math.round(field.w)}|${field.h}`;
+      if (ground.key === key) return;
+      ground.key = key;
+      const c = document.createElement('canvas');
+      const W = c.width = Math.max(1, Math.ceil(field.w)), H = c.height = Math.max(1, Math.ceil(field.h * 1.4));
+      const g = c.getContext('2d'), u = W / 100;
+      let seed = 7 + stage * 101;
+      const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const wrap = (fn) => { for (const dy of [-H, 0, H]) { g.save(); g.translate(0, dy); fn(); g.restore(); } };
+      const blob = (x, y, r, n, seedR) => {
+        g.beginPath();
+        for (let i = 0; i < n; i++) {
+          const a = i / n * Math.PI * 2, k = r * (0.75 + seedR[i] * 0.5);
+          g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * k, y + Math.sin(a) * k);
+        }
+        g.closePath();
       };
+      if (stage === 0) {          // 霓虹都會：街廓、樓頂、車燈
+        g.fillStyle = '#090616'; g.fillRect(0, 0, W, H);
+        const cols = 5, cw = W / cols, rows = Math.round(H / cw), rh = H / rows;
+        for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) {
+          const x = k * cw + cw * 0.1, y = r * rh + rh * 0.1, w = cw * 0.8, h = rh * 0.8;
+          g.fillStyle = '#110d26'; g.fillRect(x, y, w, h);
+          const split = 0.35 + rnd() * 0.3, hue = ['#1d3a5f', '#3d1d55', '#1a4650', '#2a2350'];
+          for (const [bx, by, bw, bh] of [[x, y, w, h * split - 3], [x, y + h * split + 3, w * 0.48, h * (1 - split) - 3], [x + w * 0.54, y + h * split + 3, w * 0.46, h * (1 - split) - 3]]) {
+            g.fillStyle = '#1a1535'; g.fillRect(bx, by, bw, bh);
+            g.strokeStyle = hue[Math.floor(rnd() * 4)]; g.lineWidth = 2; g.strokeRect(bx + 1, by + 1, bw - 2, bh - 2);
+            for (let i = 0; i < 7; i++) if (rnd() < 0.6) {
+              g.fillStyle = rnd() < 0.5 ? 'rgba(255,200,120,.38)' : 'rgba(90,220,255,.3)';
+              g.fillRect(bx + 5 + rnd() * (bw - 14), by + 5 + rnd() * (bh - 12), 3, 3);
+            }
+          }
+        }
+        for (let k = 1; k < cols; k++) for (let i = 0; i < 16; i++) {
+          g.fillStyle = i % 2 ? 'rgba(255,95,120,.55)' : 'rgba(255,240,200,.5)';
+          g.fillRect(k * cw + (i % 2 ? 3 : -5), rnd() * H, 2, 8);
+        }
+      } else if (stage === 1) {   // 夜海航道：波光、島嶼
+        g.fillStyle = '#04121f'; g.fillRect(0, 0, W, H);
+        for (let i = 0; i < 260; i++) {
+          g.strokeStyle = `rgba(70,170,210,${0.06 + rnd() * 0.16})`; g.lineWidth = 1.5;
+          const x = rnd() * W, y = rnd() * H, l = u * (2 + rnd() * 5);
+          g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + l / 2, y - u * 0.8, x + l, y); g.stroke();
+        }
+        for (let i = 0; i < 6; i++) {
+          const x = rnd() < 0.5 ? rnd() * W * 0.25 : W * (0.75 + rnd() * 0.25), y = H * (i + rnd() * 0.5) / 6, r = u * (7 + rnd() * 9), sr = Array.from({ length: 11 }, rnd);
+          wrap(() => {
+            g.fillStyle = 'rgba(60,190,200,.18)'; blob(x, y, r * 1.2, 11, sr); g.fill();
+            g.fillStyle = '#10241f'; g.strokeStyle = '#2d5a4c'; g.lineWidth = 2; blob(x, y, r, 11, sr); g.fill(); g.stroke();
+            g.fillStyle = '#1b3a2e'; blob(x, y, r * 0.55, 11, sr); g.fill();
+            g.fillStyle = '#ffd27a'; g.fillRect(x, y, 3, 3);
+          });
+        }
+      } else if (stage === 2) {   // 熔岩荒原：岩板裂縫
+        g.fillStyle = '#2b0d08'; g.fillRect(0, 0, W, H);
+        for (let i = 0; i < 70; i++) {
+          const x = rnd() * W, y = rnd() * H, r = u * (6 + rnd() * 9), sr = Array.from({ length: 8 }, rnd), d = 18 + Math.floor(rnd() * 12);
+          wrap(() => { g.fillStyle = `rgb(${d + 8},${d - 2},${d})`; g.strokeStyle = 'rgba(255,95,30,.32)'; g.lineWidth = 2; blob(x, y, r, 8, sr); g.fill(); g.stroke(); });
+        }
+        for (let i = 0; i < 5; i++) {
+          const x = rnd() * W, y = rnd() * H, r = u * (3 + rnd() * 4), sr = Array.from({ length: 12 }, rnd);
+          wrap(() => { g.fillStyle = 'rgba(255,90,20,.25)'; blob(x, y, r * 1.5, 12, sr); g.fill(); g.fillStyle = 'rgba(255,150,40,.5)'; blob(x, y, r, 12, sr); g.fill(); });
+        }
+      } else {                    // 環軌星港：星空、艙板
+        g.fillStyle = '#04040d'; g.fillRect(0, 0, W, H);
+        for (let i = 0; i < 220; i++) { g.fillStyle = `rgba(220,230,255,${0.15 + rnd() * 0.6})`; const s = 1 + rnd() * 1.6; g.fillRect(rnd() * W, rnd() * H, s, s); }
+        for (let i = 0; i < 5; i++) {
+          const left = i % 2, w = u * (16 + rnd() * 16), h = H / 5 * (0.5 + rnd() * 0.3), x = left ? 0 : W - w, y = H / 5 * i;
+          g.fillStyle = '#10142a'; g.strokeStyle = '#34406e'; g.lineWidth = 2; g.fillRect(x, y, w, h); g.strokeRect(x, y, w, h);
+          for (let k = 1; k < 5; k++) { g.beginPath(); g.moveTo(x, y + h * k / 5); g.lineTo(x + w, y + h * k / 5); g.stroke(); }
+          for (let k = 0; k < 6; k++) { g.fillStyle = k % 2 ? '#00c8ff88' : '#ff5fd288'; g.fillRect(x + rnd() * (w - 6), y + rnd() * (h - 6), 5, 3); }
+        }
+      }
+      ground.tile = c;
+    }
+
+    const clouds = Array.from({ length: 7 }, (_, i) => ({ x: Math.random() * 100, y: i / 7, r: 18 + Math.random() * 20, k: 1.5 + Math.random() * 0.8 }));
+    const CLOUD_COLORS = ['#5a3d9a', '#2f7a9a', '#8a3a20', '#3a4aa0'];
+
+    function drawGround() {
+      const stage = (combat.wave - 1) % STAGE_NAMES.length;
+      buildGround(stage);
+      const H = ground.tile.height, off = (fx.scroll * field.S) % H;
+      gCtx.drawImage(ground.tile, field.x, off);
+      gCtx.drawImage(ground.tile, field.x, off - H);
+      for (const c of clouds) {
+        const span = combat.H + c.r * 2;
+        glow(CLOUD_COLORS[stage], X(c.x), Y((c.y * span + fx.scroll * c.k) % span - c.r), c.r * field.S, 0.2);
+      }
+      if (state.overdrive) { gCtx.fillStyle = 'rgba(120,0,110,0.22)'; gCtx.fillRect(field.x, 0, field.w, field.h); }
+      // 速度線
+      const p = clamp((fx.speed - 24) / 50, 0, 1);
+      if (p > 0.05) {
+        gCtx.strokeStyle = state.overdrive ? '#ffd700' : '#9fefff';
+        gCtx.lineWidth = 1.5;
+        gCtx.globalAlpha = 0.1 + p * 0.22;
+        gCtx.beginPath();
+        for (let i = 0; i < 16; i++) {
+          const x = X((i * 37.7) % 100), len = Y(6 + p * 16), y = ((i * 0.317 * field.h) + fx.scroll * field.S * 5) % (field.h + len) - len;
+          gCtx.moveTo(x, y); gCtx.lineTo(x, y + len);
+        }
+        gCtx.stroke();
+        gCtx.globalAlpha = 1;
+      }
     }
 
     function drawEnemy(e) {
-      const { x, y, r } = enemyPos(e);
-      const now = performance.now() * 0.001;
-      const c = { scout: '#ff5f5f', tank: '#ff9f3d', boss: '#ff3d7f' }[e.kind];
-      const body = e.flash > 0.3 ? '#ffffff' : '#1c1426';
+      const r = e.r * field.S, t = performance.now() * 0.001;
+      const c = { scout: '#ff5f5f', tank: '#ff9f3d', boss: ['#ff7a3d', '#5d9dff', '#c05dff', '#ff3d7f'][e.model || 0] }[e.kind];
+      const lit = e.flash > 0.4, white = e.kind === 'boss' ? '#5b4668' : '#ffffff'; // 首領一直中彈，只微亮
+      const body = lit ? white : '#1c1426', plate = lit ? white : '#34253f';
       gCtx.save();
-      gCtx.translate(x, y);
+      gCtx.translate(X(e.x), Y(e.y));
       if (e.kind === 'scout') {
-        poly([[-r * 1.7, -r * 0.5], [-r * 0.5, -r * 0.2], [-r * 0.5, r * 0.25], [-r * 1.3, r * 0.5]], body, c);
-        poly([[r * 1.7, -r * 0.5], [r * 0.5, -r * 0.2], [r * 0.5, r * 0.25], [r * 1.3, r * 0.5]], body, c);
-        poly([[0, -r * 0.8], [r * 0.7, 0], [0, r * 0.8], [-r * 0.7, 0]], body, c);
+        glow('#ff9f3d', 0, -r * 1.05, r * (0.6 + Math.random() * 0.2), 0.9);
+        poly([[-r * 0.25, -r * 0.5], [-r * 1.35, -r * 0.8], [-r * 1.1, r * 0.35], [-r * 0.25, r * 0.4]], body, c);
+        poly([[r * 0.25, -r * 0.5], [r * 1.35, -r * 0.8], [r * 1.1, r * 0.35], [r * 0.25, r * 0.4]], body, c);
+        poly([[0, r * 1.1], [r * 0.38, 0], [r * 0.25, -r * 0.9], [-r * 0.25, -r * 0.9], [-r * 0.38, 0]], plate, c);
       } else if (e.kind === 'tank') {
-        poly([[-r, -r * 0.5], [-r * 0.5, -r * 0.85], [r * 0.5, -r * 0.85], [r, -r * 0.5], [r, r * 0.45], [r * 0.5, r * 0.8], [-r * 0.5, r * 0.8], [-r, r * 0.45]], body, c, 3);
-        poly([[-r * 1.4, -r * 0.2], [-r, -r * 0.2], [-r, r * 0.6], [-r * 1.4, r * 0.6]], body, c);
-        poly([[r * 1.4, -r * 0.2], [r, -r * 0.2], [r, r * 0.6], [r * 1.4, r * 0.6]], body, c);
-      } else {
         for (const s of [-1, 1]) {
-          const f = Math.sin(now * 2 + s) * r * 0.1;
-          poly([[s * r * 0.7, -r * 0.4], [s * r * 2, -r * 0.8 + f], [s * r * 1.6, 0], [s * r * 2.1, r * 0.6 + f], [s * r * 0.7, r * 0.4]], body, c, 3);
+          glow('#ff9f3d', s * r * 0.55, -r * 1.05, r * (0.45 + Math.random() * 0.15), 0.9);
+          poly([[s * r * 0.5, -r * 0.6], [s * r * 1.45, -r * 0.25], [s * r * 1.45, r * 0.35], [s * r * 0.5, r * 0.55]], body, c, 2.5);
+          poly([[s * r * 1.05, 0], [s * r * 1.3, 0], [s * r * 1.3, r * 0.95], [s * r * 1.05, r * 0.95]], plate, c, 1.5);
         }
-        const hex = [];
-        for (let i = 0; i < 8; i++) {
-          const a = Math.PI / 8 + i * Math.PI / 4;
-          hex.push([Math.cos(a) * r, Math.sin(a) * r * 0.85]);
+        poly([[-r * 0.6, -r * 0.9], [r * 0.6, -r * 0.9], [r * 0.7, r * 0.3], [0, r * 1.05], [-r * 0.7, r * 0.3]], plate, c, 3);
+      } else {
+        const m = e.model;
+        for (const s of [-1, 1]) {
+          for (let i = 0; i < 2 + (m % 2); i++) glow(c, s * r * (0.3 + i * 0.35), -r * 0.95, r * (0.32 + Math.random() * 0.08), 0.9);
+          const f = Math.sin(t * 2 + s) * r * 0.04;
+          if (m === 1) poly([[s * r * 0.4, -r * 0.8], [s * r * 1.9, -r * 0.1 + f], [s * r * 1.5, r * 0.55 + f], [s * r * 0.4, r * 0.5]], body, c, 3);
+          else if (m === 2) poly([[s * r * 0.5, -r * 0.7], [s * r * 1.5, -r * 0.75], [s * r * 1.6, r * 0.6], [s * r * 0.5, r * 0.75]], body, c, 4);
+          else if (m === 3) {
+            poly([[s * r * 0.3, -r * 0.9], [s * r * 1.75, -r * 1 + f], [s * r * 1.15, -r * 0.2], [s * r * 0.4, 0]], body, c, 3);
+            poly([[s * r * 0.4, 0], [s * r * 1.3, r * 0.1], [s * r * 1.6, r * 1 + f], [s * r * 0.4, r * 0.6]], body, c, 3);
+          } else poly([[s * r * 0.5, -r * 0.5], [s * r * 1.4, -r * 0.8 + f], [s * r * 1.7, r * 0.2 + f], [s * r * 1.1, r * 0.75], [s * r * 0.5, r * 0.4]], body, c, 3);
+          poly([[s * r * 1, r * 0.1], [s * r * 1.25, r * 0.1], [s * r * 1.2, r * 0.85], [s * r * 1.05, r * 0.85]], plate, c, 2);
         }
-        poly(hex, body, c, 4);
-        poly([[-r * 0.6, -r * 0.35], [-r * 0.12, -r * 0.1], [-r * 0.5, 0]], c);
-        poly([[r * 0.6, -r * 0.35], [r * 0.12, -r * 0.1], [r * 0.5, 0]], c);
+        const sides = [8, 6, 8, 10][m], hull = [];
+        for (let i = 0; i < sides; i++) {
+          const a = (i + 0.5) / sides * Math.PI * 2;
+          hull.push([Math.sin(a) * r * 0.78, Math.cos(a) * r * 0.95]);
+        }
+        poly(hull, plate, c, 4);
+        poly(hull.map(([x, y]) => [x * 0.62, y * 0.62]), body, c, 1.5);
       }
-      // 發光核心
-      const ey = e.kind === 'boss' ? r * 0.38 : 0;
-      gCtx.fillStyle = c;
-      gCtx.beginPath(); gCtx.arc(0, ey, r * 0.3, 0, Math.PI * 2); gCtx.fill();
+      const cr = e.kind === 'boss' ? r * (0.22 + Math.sin(t * 5) * 0.02) : r * 0.2;
+      glow(c, 0, 0, cr * 3, 0.9);
       gCtx.fillStyle = '#fff';
-      gCtx.beginPath(); gCtx.arc(0, ey, r * 0.13, 0, Math.PI * 2); gCtx.fill();
-      // 血條
-      if (e.kind === 'boss' || e.hp < e.maxHp) {
-        const bw = e.kind === 'boss' ? Math.max(150, r * 2.6) : r * 2.2, bh = e.kind === 'boss' ? 8 : 4;
-        const by = e.kind === 'boss' ? -r * 0.85 - 16 : r * 1.15 + 4;
-        gCtx.fillStyle = 'rgba(0,0,0,0.65)'; gCtx.fillRect(-bw / 2, by, bw, bh);
-        gCtx.fillStyle = c; gCtx.fillRect(-bw / 2, by, bw * Math.max(0, e.hp / e.maxHp), bh);
-        if (e.kind === 'boss') {
-          gCtx.font = '700 14px "PingFang TC", "Microsoft JhengHei", sans-serif';
-          gCtx.textAlign = 'center';
-          gCtx.fillStyle = '#fff';
-          gCtx.fillText(e.name, 0, by - 7);
-          gCtx.textAlign = 'left';
-        }
+      gCtx.beginPath(); gCtx.arc(0, 0, cr, 0, Math.PI * 2); gCtx.fill();
+      if (e.kind === 'tank' && e.hp < e.maxHp) {
+        gCtx.fillStyle = 'rgba(0,0,0,0.65)'; gCtx.fillRect(-r, -r * 1.5, r * 2, 4);
+        gCtx.fillStyle = c; gCtx.fillRect(-r, -r * 1.5, r * 2 * Math.max(0, e.hp / e.maxHp), 4);
       }
       gCtx.restore();
     }
 
-    function dronePos(side) {
-      const g = heroGeom(), t = performance.now() * 0.002;
-      return { x: g.x + side * g.size * 0.55, y: g.ground - g.size * 0.95 + Math.sin(t + side) * 8 };
+    function drawBossBar() {
+      const b = combat.boss;
+      if (!b) return;
+      const x = field.x + field.w * 0.08, w = field.w * 0.84, y = 34, k = Math.max(0, b.hp / b.maxHp);
+      gCtx.font = '800 15px "PingFang TC", "Microsoft JhengHei", sans-serif';
+      gCtx.fillStyle = '#fff'; gCtx.fillText(`首領　${b.name}`, x, y - 10);
+      gCtx.fillStyle = 'rgba(0,0,0,0.7)'; gCtx.fillRect(x, y, w, 10);
+      gCtx.fillStyle = k < 0.4 ? '#ff3d3d' : '#ff9f3d'; gCtx.fillRect(x, y, w * k, 10);
+      gCtx.strokeStyle = 'rgba(255,255,255,0.5)'; gCtx.lineWidth = 1; gCtx.strokeRect(x, y, w, 10);
     }
 
-    function drawShots() {
-      const A = ARMOR_LEVELS[combat.level - 1];
-      gCtx.lineCap = 'round';
-      for (const s of combat.shots) {
-        const to = enemyPos(s.target);
-        const g = heroGeom();
-        const from = s.kind === 'pulse' ? handPos(s.side)
-          : s.kind === 'drone' ? dronePos(s.side)
-          : { x: g.x + s.side * g.size * 0.2, y: g.ground - g.size * 0.86 };
-        const t = Math.min(1, s.t / s.dur);
-        if (s.kind === 'missile') {
-          const bx = from.x + s.side * 110, by = from.y - 120;
-          const at = (q) => ({
-            x: (1 - q) * (1 - q) * from.x + 2 * q * (1 - q) * bx + q * q * to.x,
-            y: (1 - q) * (1 - q) * from.y + 2 * q * (1 - q) * by + q * q * to.y
-          });
-          for (let i = 0; i < 7; i++) {
-            const p = at(Math.max(0, t - i * 0.035));
-            gCtx.globalAlpha = 1 - i / 7;
-            gCtx.fillStyle = i ? '#ff9f3d' : '#fff';
-            gCtx.beginPath(); gCtx.arc(p.x, p.y, 6 - i * 0.6, 0, Math.PI * 2); gCtx.fill();
-          }
-          gCtx.globalAlpha = 1;
+    function drawItems() {
+      const t = performance.now() * 0.004;
+      for (const it of combat.items) {
+        const L = ITEM_LOOK[it.kind], x = X(it.x), y = Y(it.y), q = field.S * (it.kind === 'gem' ? 1.5 : 3.1);
+        glow(L.color, x, y, q * 2.4, 0.6);
+        if (it.kind === 'gem') {
+          const k = Math.abs(Math.cos(t + it.x)) * 0.7 + 0.3;
+          poly([[x, y - q * 1.3], [x + q * k, y], [x, y + q * 1.3], [x - q * k, y]], '#e8fffb', L.color);
         } else {
-          const t0 = Math.max(0, t - 0.45);
-          const p0 = { x: from.x + (to.x - from.x) * t0, y: from.y + (to.y - from.y) * t0 };
-          const p1 = { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
-          const lw = s.kind === 'drone' ? 3 : 4 + combat.effort * 7;
-          for (const [c, k, a] of [[A.glow, 2.4, 0.35], [A.glow, 1, 0.9], ['#fff', 0.4, 1]]) {
-            gCtx.globalAlpha = a; gCtx.strokeStyle = c; gCtx.lineWidth = lw * k;
-            gCtx.beginPath(); gCtx.moveTo(p0.x, p0.y); gCtx.lineTo(p1.x, p1.y); gCtx.stroke();
-          }
-          gCtx.globalAlpha = 1;
+          const hex = [];
+          for (let i = 0; i < 6; i++) hex.push([x + Math.cos(i * Math.PI / 3) * q, y + Math.sin(i * Math.PI / 3) * q]);
+          poly(hex, '#120d22', L.color, 2.5);
+          gCtx.font = `900 ${Math.round(q * 1.15)}px sans-serif`;
+          gCtx.textAlign = 'center'; gCtx.textBaseline = 'middle';
+          gCtx.fillStyle = L.color; gCtx.fillText(L.text, x, y + 1);
+          gCtx.textAlign = 'left'; gCtx.textBaseline = 'alphabetic';
         }
       }
-      // 核心全開光束
-      if (combat.beamTarget && !combat.beamTarget.dead) {
-        const g = heroGeom(), to = enemyPos(combat.beamTarget);
-        const fy = g.ground - g.size * 0.92, jit = Math.random() * 6;
-        for (const [c, lw, a] of [[A.glow, 46 + jit, 0.22], ['#ffd700', 24 + jit, 0.6], ['#fff', 9, 1]]) {
-          gCtx.globalAlpha = a; gCtx.strokeStyle = c; gCtx.lineWidth = lw;
-          gCtx.beginPath(); gCtx.moveTo(g.x, fy); gCtx.lineTo(to.x, to.y); gCtx.stroke();
+    }
+
+    function drawBullets() {
+      const S = field.S, A = ARMOR_LEVELS[combat.level - 1];
+      gCtx.lineCap = 'round';
+      for (const b of combat.bullets) {
+        const x = X(b.x), y = Y(b.y), sp = Math.hypot(b.vx, b.vy) || 1;
+        if (b.kind === 'missile') {
+          glow('#ff9f3d', x - b.vx / sp * S * 2.4, y - b.vy / sp * S * 2.4, S * 2.4, 0.9);
+          gCtx.strokeStyle = '#fff'; gCtx.lineWidth = S * 0.9;
+          gCtx.beginPath(); gCtx.moveTo(x - b.vx / sp * S * 1.4, y - b.vy / sp * S * 1.4); gCtx.lineTo(x, y); gCtx.stroke();
+          continue;
+        }
+        const laser = b.kind === 'laser', len = S * (laser ? 13 : b.kind === 'drone' ? 3.5 : 5);
+        const wide = S * (laser ? 0.7 + combat.level * 0.14 : b.kind === 'drone' ? 0.5 : 0.75 + combat.effort * 0.35);
+        const dx = b.vx / sp * len, dy = b.vy / sp * len;
+        for (const [c, k, a] of [[laser ? '#38c8ff' : (b.kind === 'drone' ? A.glow : '#ffc23d'), 2.2, 0.45], ['#fff', 0.8, 1]]) {
+          gCtx.globalAlpha = a; gCtx.strokeStyle = c; gCtx.lineWidth = wide * k;
+          gCtx.beginPath(); gCtx.moveTo(x - dx, y - dy); gCtx.lineTo(x, y); gCtx.stroke();
         }
         gCtx.globalAlpha = 1;
       }
       gCtx.lineCap = 'butt';
+      for (const k of fx.sparks) glow('#ffe9a0', X(k.x), Y(k.y), S * (1.5 + k.t * 2.5), 1 - k.t);
     }
 
-    // 背影視角的裝甲英雄
+    // 敵彈畫在最上層：圓形、粉紅外圈，和自己的長條子彈一眼就分得出來
+    function drawEnemyBullets() {
+      const S = field.S;
+      for (const b of combat.ebullets) {
+        const x = X(b.x), y = Y(b.y), r = b.r * S;
+        glow('#ff2f8e', x, y, r * 2.4, 0.75);
+        gCtx.fillStyle = '#ff2f8e'; gCtx.beginPath(); gCtx.arc(x, y, r, 0, Math.PI * 2); gCtx.fill();
+        gCtx.fillStyle = '#fff'; gCtx.beginPath(); gCtx.arc(x, y, r * 0.55, 0, Math.PI * 2); gCtx.fill();
+      }
+    }
+
+    function drawBeam() {
+      if (!combat.beam) return;
+      const x = X(combat.p.x), y = Y(combat.p.y) - field.S * 4, S = field.S, j = Math.random() * S;
+      for (const [c, w, a] of [[ARMOR_LEVELS[combat.level - 1].glow, 13 * S + j, 0.2], ['#ffd700', 8 * S + j, 0.45], ['#fff', 3.4 * S, 0.95]]) {
+        gCtx.globalAlpha = a; gCtx.fillStyle = c; gCtx.fillRect(x - w / 2, 0, w, y);
+      }
+      gCtx.globalAlpha = 1;
+      glow('#ffd700', x, y, 9 * S, 0.9);
+    }
+
+    // 俯視飛行的裝甲英雄：頭朝前、雙拳在前開火、雙腳噴射
     function drawHero() {
-      const g = heroGeom(), u = g.size, x = g.x, lv = combat.level;
-      const A = ARMOR_LEVELS[lv - 1];
-      const dark = '#10131f';
+      const u = field.S * 25, lv = combat.level, A = ARMOR_LEVELS[lv - 1], dark = '#10131f';
       const power = state.overdrive ? 1 : combat.effort;
-      const G = g.ground + fx.lift;
+      const bob = Math.sin(performance.now() * 0.003) * u * 0.012;
+      const X0 = X(combat.p.x), Y0 = Y(combat.p.y) + bob;
 
-      // 地面光影
-      gCtx.globalAlpha = 0.35 + power * 0.35;
-      gCtx.fillStyle = A.glow;
-      gCtx.beginPath(); gCtx.ellipse(x, G, u * (0.26 + power * 0.14), u * 0.035, 0, 0, Math.PI * 2); gCtx.fill();
+      // 地面影子，看得出離地飛行
+      gCtx.globalAlpha = 0.35; gCtx.fillStyle = '#000';
+      gCtx.beginPath(); gCtx.ellipse(X0 + u * 0.34, Y0 + u * 0.42, u * 0.2, u * 0.34, 0, 0, Math.PI * 2); gCtx.fill();
       gCtx.globalAlpha = 1;
+      glow(A.glow, X0, Y0, u * (0.6 + power * 0.35), 0.16 + power * 0.28);
 
-      // 火力光環：越努力越亮
-      const aura = gCtx.createRadialGradient(x, g.ground - u * 0.55, u * 0.1, x, g.ground - u * 0.55, u * (0.5 + power * 0.35));
-      aura.addColorStop(0, A.glow);
-      aura.addColorStop(1, 'rgba(0,0,0,0)');
-      gCtx.globalAlpha = 0.1 + power * 0.32;
-      gCtx.fillStyle = aura;
-      gCtx.fillRect(x - u, g.ground - u * 1.5, u * 2, u * 1.6);
-      gCtx.globalAlpha = 1;
-
-      // 噴射火焰
-      if (lv >= 3 && power > 0.02) {
-        for (const s of [-1, 1]) {
-          const len = u * (0.16 + power * 0.4) * (0.8 + Math.random() * 0.4);
-          const fx0 = x + s * u * 0.1, fy = g.ground - u * 0.48;
-          poly([[fx0 - u * 0.04, fy], [fx0 + u * 0.04, fy], [fx0 + s * u * 0.03, fy + len]], A.glow);
-          poly([[fx0 - u * 0.018, fy], [fx0 + u * 0.018, fy], [fx0 + s * u * 0.02, fy + len * 0.6]], '#fff');
-        }
-      }
-
-      // 腿：左右交替抬起
-      for (const s of [-1, 1]) {
-        const up = Math.max(0, Math.sin(fx.phase + (s > 0 ? 0 : Math.PI)));
-        const hx = x + s * u * 0.075, hy = g.ground - u * 0.46;
-        const kx = x + s * u * (0.1 + up * 0.03), ky = g.ground - u * (0.24 + up * 0.08);
-        const ax = x + s * u * 0.095, ay = g.ground - u * (0.04 + up * 0.2);
-        limb(hx, hy, kx, ky, u * 0.062, u * 0.048, dark, A.trim);
-        limb(kx, ky, ax, ay, u * 0.058, u * 0.04, A.main, A.trim);
-        poly([[ax - u * 0.05, ay - u * 0.01], [ax + u * 0.05, ay - u * 0.01], [ax + u * 0.06, ay + u * 0.04], [ax - u * 0.06, ay + u * 0.04]], A.main, A.trim);
-        if (up > 0.25) { gCtx.fillStyle = A.glow; gCtx.fillRect(ax - u * 0.035, ay + u * 0.03, u * 0.07, u * 0.018); }
-      }
-
-      // 手臂：跑步擺動，開火時往前伸
-      for (const s of [-1, 1]) {
-        const h = handPos(s), r = fx.recoil[s];
-        const sx = x + s * u * 0.17, sy = g.ground - u * 0.79;
-        const ex = x + s * u * (0.28 + r * 0.01), ey = (sy + h.y) / 2 + u * 0.07 * (1 - r);
-        limb(sx, sy, ex, ey, u * 0.05, u * 0.042, dark, A.trim);
-        limb(ex, ey, h.x, h.y, u * 0.052, u * 0.04, A.main, A.trim);
-        gCtx.fillStyle = r > 0.2 ? '#fff' : A.glow;
-        gCtx.beginPath(); gCtx.arc(h.x, h.y, u * (0.022 + r * 0.035), 0, Math.PI * 2); gCtx.fill();
-        // 肩甲，等級越高越大
-        const sh = u * (0.065 + lv * 0.005);
-        poly([[sx - s * sh * 0.7, sy - sh], [sx + s * sh, sy - sh * 0.7], [sx + s * sh * 1.25, sy + sh * 0.5], [sx - s * sh * 0.3, sy + sh * 0.7]], A.main, A.trim, 2);
-        if (lv >= 4) { // 肩部飛彈艙
-          poly([[sx - u * 0.04, sy - u * 0.15], [sx + u * 0.04, sy - u * 0.15], [sx + u * 0.04, sy - u * 0.06], [sx - u * 0.04, sy - u * 0.06]], dark, A.trim, 1.5);
-          gCtx.fillStyle = '#ff9f3d';
-          gCtx.fillRect(sx - u * 0.025, sy - u * 0.135, u * 0.02, u * 0.02);
-          gCtx.fillRect(sx + u * 0.006, sy - u * 0.135, u * 0.02, u * 0.02);
-        }
-      }
-
-      // 軀幹與背包
-      const b = (v) => g.ground - u * v;
-      poly([[x - u * 0.17, b(0.84)], [x + u * 0.17, b(0.84)], [x + u * 0.15, b(0.66)], [x + u * 0.09, b(0.54)], [x - u * 0.09, b(0.54)], [x - u * 0.15, b(0.66)]], A.main, A.trim, 2.5);
-      poly([[x - u * 0.1, b(0.54)], [x + u * 0.1, b(0.54)], [x + u * 0.12, b(0.44)], [x, b(0.4)], [x - u * 0.12, b(0.44)]], dark, A.trim, 2);
-      if (lv >= 3) {
-        for (const s of [-1, 1]) {
-          poly([[x + s * u * 0.06, b(0.8)], [x + s * u * 0.14, b(0.77)], [x + s * u * 0.13, b(0.5)], [x + s * u * 0.07, b(0.5)]], dark, A.trim, 1.5);
-        }
-      }
-      if (lv >= 7) { // 光翼
-        gCtx.globalAlpha = 0.3 + power * 0.5;
-        for (const s of [-1, 1]) {
-          for (let i = 0; i < 3; i++) {
-            poly([[x + s * u * 0.13, b(0.78 - i * 0.05)], [x + s * u * (0.62 - i * 0.1), b(1.02 - i * 0.2)], [x + s * u * 0.14, b(0.7 - i * 0.05)]], A.glow);
-          }
-        }
-        gCtx.globalAlpha = 1;
-      }
-      // 六角能量核心
-      const core = [];
-      const cr = u * (0.04 + power * 0.015);
-      for (let i = 0; i < 6; i++) core.push([x + Math.cos(i * Math.PI / 3) * cr, b(0.71) + Math.sin(i * Math.PI / 3) * cr]);
       gCtx.save();
-      gCtx.shadowBlur = 12 + power * 26; gCtx.shadowColor = A.glow;
-      poly(core, power > 0.6 ? '#fff' : A.glow);
+      gCtx.translate(X0, Y0);
+      gCtx.rotate(fx.bank * 0.28);
+      gCtx.scale(1 - Math.abs(fx.bank) * 0.2, 1);
+      // 受擊後短暫閃爍
+      if (combat.safe > 0 && Math.floor(performance.now() / 70) % 2) gCtx.globalAlpha = 0.45;
+
+      // 噴射火焰：哪隻腳踏地，哪邊噴得長
+      for (const s of [-1, 1]) {
+        const len = u * (0.14 + power * 0.26 + fx.kick[s] * 0.22) * (0.85 + Math.random() * 0.3);
+        const fx0 = s * u * 0.075, fy = u * 0.47;
+        glow(A.glow, fx0, fy + len * 0.3, u * 0.15 + len * 0.3, 0.7);
+        poly([[fx0 - u * 0.04, fy], [fx0 + u * 0.04, fy], [fx0, fy + len]], A.glow);
+        poly([[fx0 - u * 0.02, fy], [fx0 + u * 0.02, fy], [fx0, fy + len * 0.6]], '#fff');
+      }
+
+      // 翼片，等級越高越寬
+      const span = 0.3 + lv * 0.022;
+      for (const s of [-1, 1]) {
+        if (lv >= 7) {
+          const ga = gCtx.globalAlpha;
+          gCtx.globalAlpha = ga * (0.35 + power * 0.4);
+          for (let i = 0; i < 3; i++) poly([[s * u * 0.12, u * (-0.12 + i * 0.07)], [s * u * (0.66 - i * 0.1), u * (0.02 + i * 0.16)], [s * u * 0.12, u * (-0.03 + i * 0.07)]], A.glow);
+          gCtx.globalAlpha = ga;
+        }
+        poly([[s * u * 0.1, -u * 0.12], [s * u * span, u * 0.1], [s * u * (span - 0.02), u * 0.2], [s * u * 0.1, u * 0.1]], A.main, A.trim, 2);
+        poly([[s * u * (span - 0.07), u * 0.085], [s * u * span, u * 0.1], [s * u * (span - 0.02), u * 0.2], [s * u * (span - 0.08), u * 0.175]], A.glow);
+        if (lv >= 4) poly([[s * u * 0.2, u * 0], [s * u * 0.26, u * 0], [s * u * 0.26, u * 0.17], [s * u * 0.2, u * 0.17]], dark, '#ff9f3d', 1.5);
+      }
+
+      // 腿：向後伸直，跟著步伐輕輕前後踢
+      for (const s of [-1, 1]) {
+        const k = Math.sin(fx.phase + (s > 0 ? 0 : Math.PI)) * 0.025;
+        const hx = s * u * 0.055, kx = s * u * 0.08, ky = u * (0.27 + k), ax = s * u * 0.075, ay = u * (0.44 + k);
+        limb(hx, u * 0.1, kx, ky, u * 0.05, u * 0.04, dark, A.trim);
+        limb(kx, ky, ax, ay, u * 0.048, u * 0.034, A.main, A.trim);
+        poly([[ax - u * 0.04, ay - u * 0.01], [ax + u * 0.04, ay - u * 0.01], [ax + u * 0.045, ay + u * 0.05], [ax - u * 0.045, ay + u * 0.05]], A.main, A.trim, 1.5);
+      }
+
+      // 手臂：雙拳向前；雷射模式時併攏
+      const close = combat.weapon === 'laser' ? 0.45 : 1;
+      for (const s of [-1, 1]) {
+        const rec = fx.muzzle * 0.035;
+        const sx = s * u * 0.145, sy = -u * 0.15, ex = s * u * 0.18, ey = -u * 0.29, hx = s * u * 0.12 * close, hy = -u * (0.44 - rec);
+        limb(sx, sy, ex, ey, u * 0.042, u * 0.036, dark, A.trim);
+        limb(ex, ey, hx, hy, u * 0.042, u * 0.034, A.main, A.trim);
+        glow(combat.weapon === 'laser' ? '#38c8ff' : '#ffc23d', hx, hy - u * 0.02, u * (0.06 + fx.muzzle * 0.11), 0.5 + fx.muzzle * 0.5);
+        gCtx.fillStyle = '#fff';
+        gCtx.beginPath(); gCtx.arc(hx, hy, u * 0.022, 0, Math.PI * 2); gCtx.fill();
+        const sh = u * (0.055 + lv * 0.004);
+        poly([[sx - s * sh * 0.7, sy - sh * 0.8], [sx + s * sh * 0.8, sy - sh * 0.6], [sx + s * sh, sy + sh * 0.7], [sx - s * sh * 0.5, sy + sh]], A.main, A.trim, 2);
+      }
+
+      // 軀幹、背包、核心
+      poly([[-u * 0.14, -u * 0.2], [u * 0.14, -u * 0.2], [u * 0.12, -u * 0.02], [u * 0.075, u * 0.09], [-u * 0.075, u * 0.09], [-u * 0.12, -u * 0.02]], A.main, A.trim, 2.5);
+      poly([[-u * 0.075, u * 0.08], [u * 0.075, u * 0.08], [u * 0.09, u * 0.15], [0, u * 0.19], [-u * 0.09, u * 0.15]], dark, A.trim, 1.5);
+      for (const s of [-1, 1]) poly([[s * u * 0.045, -u * 0.17], [s * u * 0.1, -u * 0.15], [s * u * 0.09, u * 0.05], [s * u * 0.05, u * 0.05]], dark, A.trim, 1.5);
+      const core = [], cr = u * (0.032 + power * 0.012);
+      for (let i = 0; i < 6; i++) core.push([Math.cos(i * Math.PI / 3) * cr, -u * 0.07 + Math.sin(i * Math.PI / 3) * cr]);
+      glow(A.glow, 0, -u * 0.07, cr * 3.2, 0.9);
+      poly(core, '#fff', A.glow);
+
+      // 頭盔
+      poly([[-u * 0.05, -u * 0.2], [-u * 0.062, -u * 0.28], [-u * 0.035, -u * 0.345], [u * 0.035, -u * 0.345], [u * 0.062, -u * 0.28], [u * 0.05, -u * 0.2]], A.main, A.trim, 2);
+      for (const s of [-1, 1]) poly([[s * u * 0.055, -u * 0.3], [s * u * 0.1, -u * 0.2], [s * u * 0.058, -u * 0.23]], A.trim);
+      gCtx.fillStyle = A.glow; gCtx.fillRect(-u * 0.036, -u * 0.325, u * 0.072, u * 0.016);
       gCtx.restore();
 
-      // 頭盔（後腦與雙側天線）
-      poly([[x - u * 0.055, b(0.86)], [x - u * 0.072, b(0.94)], [x - u * 0.05, b(1.01)], [x + u * 0.05, b(1.01)], [x + u * 0.072, b(0.94)], [x + u * 0.055, b(0.86)]], A.main, A.trim, 2.5);
-      for (const s of [-1, 1]) poly([[x + s * u * 0.068, b(0.97)], [x + s * u * 0.115, b(1.07)], [x + s * u * 0.075, b(0.91)]], A.trim);
-      gCtx.fillStyle = A.glow;
-      gCtx.fillRect(x - u * 0.045, b(0.925), u * 0.09, u * 0.014);
-
       // 僚機
-      if (lv >= 5) {
-        for (const s of [-1, 1]) {
-          const d = dronePos(s), q = u * 0.05;
-          poly([[d.x, d.y - q], [d.x + q * 1.5, d.y], [d.x, d.y + q * 0.8], [d.x - q * 1.5, d.y]], A.main, A.glow, 2);
-          gCtx.fillStyle = '#fff';
-          gCtx.beginPath(); gCtx.arc(d.x, d.y, q * 0.3, 0, Math.PI * 2); gCtx.fill();
-        }
+      if (lv >= 5) for (const s of [-1, 1]) {
+        const dx = X0 + s * field.S * 13, dy = Y0 + Math.sin(performance.now() * 0.003 + s) * 5, q = u * 0.055;
+        glow(A.glow, dx, dy + q, q * 2, 0.7);
+        poly([[dx, dy - q * 1.5], [dx + q, dy + q * 0.6], [dx, dy + q * 0.2], [dx - q, dy + q * 0.6]], A.main, A.glow, 2);
       }
-
       // 護盾受擊
       if (fx.hurtFlash > 0.02) {
         gCtx.globalAlpha = fx.hurtFlash * 0.8;
         gCtx.strokeStyle = combat.overheat > 0 ? '#ff5f5f' : '#7bf0ff';
         gCtx.lineWidth = 5;
-        gCtx.beginPath(); gCtx.ellipse(x, b(0.52), u * 0.48, u * 0.62, 0, 0, Math.PI * 2); gCtx.stroke();
+        gCtx.beginPath(); gCtx.arc(X0, Y0, u * 0.58, 0, Math.PI * 2); gCtx.stroke();
         gCtx.globalAlpha = 1;
       }
     }
@@ -2468,30 +2849,46 @@
         gCtx.globalAlpha = Math.max(0, 1 - k.t);
         gCtx.strokeStyle = k.color;
         gCtx.lineWidth = (k.big ? 10 : 4) * (1 - k.t) + 1;
-        gCtx.beginPath(); gCtx.arc(k.x, k.y, k.r + k.t * (k.big ? 260 : 55), 0, Math.PI * 2); gCtx.stroke();
+        gCtx.beginPath(); gCtx.arc(k.x, k.y, k.r + k.t * (k.big ? 260 : 45), 0, Math.PI * 2); gCtx.stroke();
       }
       gCtx.globalAlpha = 1;
       if (fx.levelFlash > 0.02) {
-        const g = heroGeom();
         gCtx.globalAlpha = fx.levelFlash * 0.7;
         gCtx.strokeStyle = ARMOR_LEVELS[combat.level - 1].glow;
         gCtx.lineWidth = 8;
-        gCtx.beginPath(); gCtx.arc(g.x, g.ground - g.size * 0.5, (1 - fx.levelFlash) * g.size * 1.4, 0, Math.PI * 2); gCtx.stroke();
+        gCtx.beginPath(); gCtx.arc(X(combat.p.x), Y(combat.p.y), (1 - fx.levelFlash) * field.S * 45, 0, Math.PI * 2); gCtx.stroke();
         gCtx.globalAlpha = 1;
       }
     }
 
+    function currentSteer(dt) {
+      if (state.isDemo || keySteer.left || keySteer.right) {
+        const d = (keySteer.right ? 1 : 0) - (keySteer.left ? 1 : 0);
+        return { x: combat.p.x + d * 30, w: d ? 1 : 0 };
+      }
+      return bodySteer.update(tracker.latestLandmarks, dt, tracker.moving);
+    }
+
     function updateFx(dt) {
-      // 腳步動畫跟著真正的步頻走
-      if (state.running && tracker.moving) fx.phase += dt * Math.PI * Math.max(60, tracker.cadence) / 60;
-      const lift = state.running && tracker.moving && combat.level >= 3 ? 8 + combat.effort * 26 : 0;
-      fx.lift += (lift - fx.lift) * Math.min(1, dt * 3);
+      const go = state.running && tracker.moving;
+      // 腳步動畫跟著真正的步頻走，地面捲動跟著速度走
+      if (go) fx.phase += dt * Math.PI * Math.max(60, tracker.cadence) / 60;
+      const want = !state.running ? 10 : go ? (20 + combat.effort * 45) * (state.overdrive ? 1.4 : 1) : 0;
+      fx.speed += (want - fx.speed) * Math.min(1, dt * 2.5);
+      fx.scroll += fx.speed * dt;
+      const bank = go ? clamp(combat.p.vx / 80, -1, 1) : 0;
+      fx.bank += (bank - fx.bank) * Math.min(1, dt * 9);
       fx.levelFlash *= Math.pow(0.06, dt);
       fx.hurtFlash *= Math.pow(0.02, dt);
-      for (const s of [-1, 1]) fx.recoil[s] *= Math.pow(0.0008, dt);
-      for (const s of combat.shots) if (s.kind === 'pulse' && s.t < 0.04) fx.recoil[s.side] = 1;
+      fx.bombFlash *= Math.pow(0.03, dt);
+      fx.muzzle *= Math.pow(0.0005, dt);
+      for (const s of [-1, 1]) fx.kick[s] *= Math.pow(0.004, dt);
+      fx.sparks = fx.sparks.filter(k => (k.t += dt * 6) < 1);
       fx.rings = fx.rings.filter(k => (k.t += dt * 2) < 1);
     }
+
+    window.addEventListener('resize', resizeGame);
+    resizeGame();
 
     // 歷來戰績，只存在這個瀏覽器
     const RECORD_KEY = 'dopa-man-record';
@@ -2573,9 +2970,7 @@
 
       if (backfill) return; // 補回的前幾步只計數，不重播音效
 
-      // 視覺彈跳與音效
-      state.cameraBounce = 14;
-      state.shake = state.overdrive ? 6 : 2.5;
+      state.shake = Math.max(state.shake, state.overdrive ? 4 : 1.5);
       audio.playStep(state.overdrive);
 
       // Combo 標籤彈跳動畫
@@ -2788,52 +3183,31 @@
         state.challengeActive = true;
         state.challengeTargetSpm = state.targetBpm > 0 ? state.targetBpm - 10 : 130;
         state.challengeProgress = 0;
-        banner.textContent = `🚨 敵軍突襲：步頻衝過 ${state.challengeTargetSpm} 撐 5 秒，放出震波！`;
+        banner.textContent = `🚨 敵軍突襲：步頻衝過 ${state.challengeTargetSpm} 撐 5 秒，丟全螢幕炸彈！`;
         banner.classList.add('show');
       } else if (state.challengeActive) {
         if (spm >= state.challengeTargetSpm) {
           state.challengeProgress += dt;
           const pct = Math.min(100, Math.round((state.challengeProgress / state.challengeDuration) * 100));
-          banner.textContent = `🚨 震波充能中，別停！ ${pct}%`;
+          banner.textContent = `🚨 炸彈裝填中，別停！ ${pct}%`;
           if (state.challengeProgress >= state.challengeDuration) {
             state.challengeActive = false;
             state.nextChallengeAt = state.elapsed + 22;
             state.score += 500;
             state.dopamine = Math.min(100, state.dopamine + 35);
             audio.playFanfare();
-            spawnFloatingText('🌊 震波全開！+500', '#39ff14', 50, 32);
+            spawnFloatingText('💣 全螢幕炸彈！+500', '#39ff14', 50, 32);
             banner.classList.remove('show');
-            combat.shockwave();
+            combat.bomb();
+            fx.bombFlash = 1;
             state.shake = 14;
           }
         }
       }
 
-      combat.update(dt, spm, moving, state.overdrive);
+      combat.update(dt, spm, moving, state.overdrive, currentSteer(dt));
 
-      // 賽道推進與光球更新
-      const forwardSpeed = (state.speedKmh / 10) * (state.overdrive ? 1.55 : 1.0) + 0.12;
-      state.roadOffset = (state.roadOffset + dt * forwardSpeed * 2.2) % 1;
-      state.cameraBounce *= Math.pow(0.001, dt);
       state.shake *= Math.pow(0.002, dt);
-
-      for (let i = state.orbs.length - 1; i >= 0; i--) {
-        const orb = state.orbs[i];
-        orb.z -= dt * (forwardSpeed * 0.75 + 0.35);
-        if (orb.z <= 0.04) {
-          // 吸收光球！
-          const gain = orb.isGold ? 150 : 40;
-          state.score += gain * (state.overdrive ? 2 : 1);
-          audio.playOrb(orb.isGold);
-          const px = gameCanvas.width / 2 + orb.lane * 180;
-          const py = gameCanvas.height * 0.82;
-          spawnParticles(px, py, orb.isGold ? '#ffd700' : '#00f5ff', orb.isGold ? 22 : 10);
-          if (orb.isGold) {
-            spawnFloatingText(`✨ +${gain} GOLDEN ORB!`, '#ffd700', 50, 46);
-          }
-          state.orbs.splice(i, 1);
-        }
-      }
 
       // 粒子更新
       for (let i = state.particles.length - 1; i >= 0; i--) {
@@ -2865,7 +3239,7 @@
       document.getElementById('shieldFill').classList.toggle('down', down);
       document.getElementById('fireVal').textContent = `${Math.round(combat.effort * 100)}%`;
       document.getElementById('fireFill').style.width = `${combat.effort * 100}%`;
-      document.getElementById('waveVal').textContent = `第 ${combat.wave} 波`;
+      document.getElementById('waveVal').textContent = `第 ${combat.wave} 關・${WEAPON_NAMES[combat.weapon]}`;
       document.getElementById('killVal').textContent = `擊敗 ${combat.kills}`;
 
       const t = state.goalType === 'time' ? Math.ceil(state.timeLeft) : Math.floor(state.elapsed);
@@ -2923,170 +3297,51 @@
       }
     }
 
-    // 繪製 3D 賽博龐克多巴胺賽道
-    function renderGame(now) {
-      const w = gameCanvas.width;
-      const h = gameCanvas.height;
-      const horizonY = h * 0.48 + Math.sin(now * 0.008) * 2 + state.cameraBounce * 0.45;
-      const shakeX = (Math.random() - 0.5) * state.shake;
-      const shakeY = (Math.random() - 0.5) * state.shake;
+    // 繪製直向捲軸戰場
+    function renderGame() {
+      const w = gameCanvas.width, h = gameCanvas.height;
+      gCtx.fillStyle = '#05030d';
+      gCtx.fillRect(0, 0, w, h);
 
       gCtx.save();
-      gCtx.translate(shakeX, shakeY);
-
-      // 1. 天空漸層
-      const skyGrad = gCtx.createLinearGradient(0, 0, 0, horizonY);
-      if (state.overdrive) {
-        skyGrad.addColorStop(0, '#190538');
-        skyGrad.addColorStop(0.6, '#520b5e');
-        skyGrad.addColorStop(1, '#ff0088');
-      } else {
-        skyGrad.addColorStop(0, '#050312');
-        skyGrad.addColorStop(0.65, '#160936');
-        skyGrad.addColorStop(1, '#3b0b4f');
-      }
-      gCtx.fillStyle = skyGrad;
-      gCtx.fillRect(0, 0, w, horizonY);
-
-      // 星空
-      gCtx.fillStyle = '#fff';
-      state.stars.forEach(s => {
-        gCtx.globalAlpha = 0.3 + 0.5 * Math.abs(Math.sin(now * 0.002 + s.a * 10));
-        gCtx.beginPath();
-        gCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-        gCtx.fill();
-      });
-      gCtx.globalAlpha = 1;
-
-      // 2. 復古合成波太陽
-      const sunR = Math.min(w, h) * 0.16;
-      const sunGrad = gCtx.createLinearGradient(w / 2, horizonY - sunR * 1.4, w / 2, horizonY);
-      sunGrad.addColorStop(0, state.overdrive ? '#fff59d' : '#ffd700');
-      sunGrad.addColorStop(0.55, '#ff4d94');
-      sunGrad.addColorStop(1, '#9b00ff');
-      gCtx.fillStyle = sunGrad;
-      gCtx.beginPath();
-      gCtx.arc(w / 2, horizonY - sunR * 0.25, sunR, 0, Math.PI * 2);
-      gCtx.fill();
-
-      // 太陽橫條切割線
-      gCtx.fillStyle = state.overdrive ? '#3d084a' : '#26093d';
-      for (let i = 0; i < 6; i++) {
-        const y = horizonY - sunR * 0.1 - i * (sunR * 0.13);
-        gCtx.fillRect(w / 2 - sunR, y, sunR * 2, 2 + i * 0.6);
-      }
-
-      // 3. 地面深色背景
-      const groundGrad = gCtx.createLinearGradient(0, horizonY, 0, h);
-      groundGrad.addColorStop(0, '#1b0633');
-      groundGrad.addColorStop(1, '#06030f');
-      gCtx.fillStyle = groundGrad;
-      gCtx.fillRect(0, horizonY, w, h - horizonY);
-
-      // 4. 3D 透視霓虹網格
-      const gridColor = state.overdrive ? 'rgba(255, 215, 0, 0.65)' : 'rgba(0, 245, 255, 0.5)';
-      gCtx.strokeStyle = gridColor;
-      gCtx.lineWidth = 1.5;
-
-      // 縱向透視線
-      const numV = 18;
-      for (let i = -numV; i <= numV; i++) {
-        gCtx.beginPath();
-        gCtx.moveTo(w / 2 + i * 18, horizonY);
-        gCtx.lineTo(w / 2 + i * 195, h);
-        gCtx.stroke();
-      }
-
-      // 橫向推進線（指數透視）
-      const numH = 14;
-      for (let i = 0; i < numH; i++) {
-        const t = (i + state.roadOffset) / numH;
-        const y = horizonY + Math.pow(t, 2.35) * (h - horizonY);
-        gCtx.strokeStyle = state.overdrive
-          ? `rgba(255, 0, 170, ${0.2 + t * 0.8})`
-          : `rgba(255, 0, 170, ${0.15 + t * 0.65})`;
-        gCtx.beginPath();
-        gCtx.moveTo(0, y);
-        gCtx.lineTo(w, y);
-        gCtx.stroke();
-      }
-
-      // 5. 霓虹賽道光拱門
-      for (let i = 0; i < 4; i++) {
-        const z = ((i * 0.25 + (1 - state.roadOffset * 0.25)) % 1);
-        const p = 1 - z;
-        const scale = Math.pow(p, 2.1);
-        const archW = 90 + scale * w * 0.85;
-        const archH = 35 + scale * h * 0.6;
-        const yBase = horizonY + scale * (h - horizonY);
-
-        gCtx.strokeStyle = state.overdrive
-          ? `rgba(255, 215, 0, ${p * 0.75})`
-          : `rgba(0, 245, 255, ${p * 0.55})`;
-        gCtx.lineWidth = 1 + scale * 4;
-        gCtx.beginPath();
-        gCtx.moveTo(w / 2 - archW / 2, yBase);
-        gCtx.lineTo(w / 2 - archW / 2, yBase - archH);
-        gCtx.lineTo(w / 2 + archW / 2, yBase - archH);
-        gCtx.lineTo(w / 2 + archW / 2, yBase);
-        gCtx.stroke();
-      }
-
-      // 6. 多巴胺光球（Orbs）
-      state.orbs.forEach(orb => {
-        const p = Math.max(0, 1 - orb.z);
-        const scale = Math.pow(p, 2.15);
-        const x = w / 2 + orb.lane * (40 + scale * w * 0.35);
-        const y = horizonY + scale * (h - horizonY) - (12 + scale * 32);
-        const r = 4 + scale * 26;
-
-        gCtx.save();
-        gCtx.shadowBlur = 22;
-        gCtx.shadowColor = orb.isGold ? '#ffd700' : '#00f5ff';
-        const radGrad = gCtx.createRadialGradient(x, y, 1, x, y, r);
-        radGrad.addColorStop(0, '#ffffff');
-        radGrad.addColorStop(0.45, orb.isGold ? '#ffd700' : '#00f5ff');
-        radGrad.addColorStop(1, 'rgba(0,0,0,0)');
-        gCtx.fillStyle = radGrad;
-        gCtx.beginPath();
-        gCtx.arc(x, y, r, 0, Math.PI * 2);
-        gCtx.fill();
-        gCtx.restore();
-      });
-
-      // 7. 高速動態速度線
-      if (state.speedKmh > 6 || state.overdrive) {
-        const count = state.overdrive ? 26 : 12;
-        gCtx.strokeStyle = state.overdrive ? 'rgba(255, 215, 0, 0.35)' : 'rgba(0, 245, 255, 0.22)';
-        gCtx.lineWidth = 2;
-        for (let i = 0; i < count; i++) {
-          const ang = (i / count) * Math.PI * 2 + now * 0.0004;
-          const r1 = 140 + ((now * 0.7 + i * 77) % 300);
-          const r2 = r1 + 65;
-          gCtx.beginPath();
-          gCtx.moveTo(w / 2 + Math.cos(ang) * r1, horizonY + Math.sin(ang) * r1);
-          gCtx.lineTo(w / 2 + Math.cos(ang) * r2, horizonY + Math.sin(ang) * r2);
-          gCtx.stroke();
-        }
-      }
-
-      // 8. 敵人（遠的先畫）、砲火、裝甲英雄
-      [...combat.enemies].sort((a, b) => b.z - a.z).forEach(drawEnemy);
-      drawShots();
+      gCtx.beginPath(); gCtx.rect(field.x, 0, field.w, h); gCtx.clip();
+      gCtx.save();
+      gCtx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+      drawGround();
+      drawItems();
+      combat.enemies.forEach(drawEnemy);
+      drawBeam();
+      drawBullets();
       drawHero();
       drawRings();
-
-      // 9. 粒子特效
       state.particles.forEach(p => {
         gCtx.globalAlpha = Math.max(0, p.life);
         gCtx.fillStyle = p.color;
-        gCtx.beginPath();
-        gCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        gCtx.fill();
+        gCtx.beginPath(); gCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2); gCtx.fill();
       });
       gCtx.globalAlpha = 1;
-
+      drawEnemyBullets();
       gCtx.restore();
+
+      if (fx.bombFlash > 0.02) {
+        gCtx.globalAlpha = fx.bombFlash * 0.75; gCtx.fillStyle = '#fff';
+        gCtx.fillRect(field.x, 0, field.w, h);
+        gCtx.globalAlpha = 1;
+      }
+      drawBossBar();
+      if (state.running && !tracker.moving && state.elapsed > 0) {
+        gCtx.fillStyle = 'rgba(5,3,13,0.45)'; gCtx.fillRect(field.x, 0, field.w, h);
+        gCtx.textAlign = 'center';
+        gCtx.fillStyle = '#fff';
+        gCtx.font = '800 26px "PingFang TC", "Microsoft JhengHei", sans-serif';
+        gCtx.fillText('戰場暫停，跑起來就繼續', w / 2, h * 0.46);
+        gCtx.textAlign = 'left';
+      }
+      gCtx.restore();
+
+      gCtx.strokeStyle = state.overdrive ? 'rgba(255,215,0,0.7)' : 'rgba(0,245,255,0.35)';
+      gCtx.lineWidth = 2;
+      gCtx.strokeRect(field.x, -2, field.w, h + 4);
     }
 
     function loop(now) {
@@ -3094,7 +3349,7 @@
       lastTime = now;
       updateGame(dt, now);
       updateFx(dt);
-      renderGame(now);
+      renderGame();
       requestAnimationFrame(loop);
     }
     requestAnimationFrame(loop);
@@ -3129,15 +3384,17 @@
       state.beatSyncTotal = 0;
       state.lastBeatTime = performance.now();
       state.nextBeatTime = performance.now() + (state.targetBpm > 0 ? 60000 / state.targetBpm : 0);
-      state.orbs = [];
       state.particles = [];
       state.challengeActive = false;
       state.nextChallengeAt = 15;
       tracker.resetMotion();
       beatJudge.reset();
       combat.reset();
+      bodySteer.reset();
+      keySteer.left = keySteer.right = false;
       fx.rings = [];
-      fx.levelFlash = fx.hurtFlash = fx.lift = 0;
+      fx.sparks = [];
+      fx.levelFlash = fx.hurtFlash = fx.bombFlash = 0;
       tracker.heightCm = state.heightCm;
       document.getElementById('dopamineWrap').classList.remove('overdrive-active');
       document.getElementById('challengeBanner').classList.remove('show');
@@ -3346,6 +3603,18 @@
       tracker.sensitivity = parseFloat(e.target.value);
       document.getElementById('sensVal').textContent = tracker.sensitivity.toFixed(1);
     });
+
+    // 左右方向鍵（或 A、D）手動飛
+    const STEER_KEYS = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
+    for (const type of ['keydown', 'keyup']) {
+      window.addEventListener(type, (e) => {
+        const k = STEER_KEYS[e.code];
+        if (!k || !state.running) return;
+        e.preventDefault();
+        keySteer[k] = type === 'keydown';
+      });
+    }
+    window.addEventListener('blur', () => { keySteer.left = keySteer.right = false; });
 
     // 鍵盤模擬模式（按空白鍵模擬原地跑步）
     window.addEventListener('keydown', (e) => {
