@@ -9,8 +9,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600&family=Huninn&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --ink: #3d4266;
-      --page: #fdf3e7;
+      --ink: #2f4450;
+      --page: #aed662;
       --blue: #2f76b8;
       --red: #cf4753;
       --orange: #c65f16;
@@ -79,7 +79,7 @@
       font-size: 11px;
       letter-spacing: 1.5px;
       text-transform: uppercase;
-      color: rgba(61, 66, 102, 0.85);
+      color: rgba(47, 68, 80, 0.88);
     }
 
     .score-value {
@@ -278,7 +278,7 @@
     .metric-unit {
       font-size: 11px;
       font-weight: 500;
-      color: rgba(61, 66, 102, 0.85);
+      color: rgba(47, 68, 80, 0.88);
       margin-left: 3px;
     }
 
@@ -325,7 +325,7 @@
       align-items: center;
       justify-content: space-between;
       font-size: 11px;
-      color: rgba(61, 66, 102, 0.85);
+      color: rgba(47, 68, 80, 0.88);
       gap: 8px;
     }
 
@@ -376,7 +376,7 @@
 
     .subtitle {
       font-size: 14px;
-      color: rgba(61, 66, 102, 0.85);
+      color: rgba(47, 68, 80, 0.88);
       margin-bottom: 22px;
       line-height: 1.6;
     }
@@ -413,7 +413,7 @@
 
     .mode-btn span {
       font-size: 11px;
-      color: rgba(61, 66, 102, 0.85);
+      color: rgba(47, 68, 80, 0.88);
     }
 
     .weight-row {
@@ -423,7 +423,7 @@
       gap: 10px;
       margin-bottom: 22px;
       font-size: 13px;
-      color: rgba(61, 66, 102, 0.85);
+      color: rgba(47, 68, 80, 0.88);
     }
 
     .weight-row input {
@@ -481,7 +481,7 @@
       margin-top: 18px;
       text-align: left;
       font-size: 12px;
-      color: rgba(61, 66, 102, 0.85);
+      color: rgba(47, 68, 80, 0.88);
       background: #fff;
       padding: 12px 14px;
       border-radius: 12px;
@@ -607,7 +607,7 @@
       gap: 14px;
       margin-bottom: 16px;
       font-size: 13px;
-      color: rgba(61, 66, 102, 0.85);
+      color: rgba(47, 68, 80, 0.88);
     }
 
     .param-group {
@@ -634,7 +634,7 @@
 
     .bpm-selector-label {
       font-size: 12px;
-      color: rgba(61, 66, 102, 0.85);
+      color: rgba(47, 68, 80, 0.88);
       margin-bottom: 8px;
     }
 
@@ -765,7 +765,7 @@
       justify-content: space-between;
       gap: 10px;
       font-size: 13px;
-      color: rgba(61, 66, 102, 0.85);
+      color: rgba(47, 68, 80, 0.88);
     }
 
     .goal-input-group {
@@ -871,62 +871,67 @@
       .challenge-banner { top: 50%; font-size: 12px; }
     }
 
-    /* ===== 玩具模型外觀：奶油底、白色圓角卡片、軟影子 ===== */
+    /* ===== 摺紙方塊世界外觀：米白紙卡、杏色邊、珊瑚紅標籤、藍綠主色 ===== */
     body, button, input { font-family: Huninn, "PingFang TC", "Microsoft JhengHei", sans-serif; }
-    .glass-panel { background: #fff; border: 0; border-radius: 20px; box-shadow: 0 5px 14px rgba(150, 110, 80, 0.24); }
-    .score-value, .timer-text, .metric-val, .summary-item .val { font-family: Fredoka, Huninn, "PingFang TC", sans-serif; font-weight: 600; letter-spacing: 0; }
-    .score-value { font-size: 42px; line-height: 1.05; color: var(--orange); }
-    .timer-text { font-size: 29px; line-height: 1; color: #4c5a86; }
-    .metric-val { font-size: 21px; line-height: 1.15; }
-    .metric-unit, .metric-val div { font-family: Huninn, "PingFang TC", sans-serif; font-weight: 400; }
-    .combo-badge { background: #fff0c2; border: 0; color: #9a5a08; border-radius: 999px; }
-    .bar-track, .armor-hud .bar-track { height: 11px; background: #efeaf2; border: 0; border-radius: 999px; }
-    .mini-fill, .bar-fill, .goal-bar-fill { border-radius: 999px; box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.35); }
-    .mini-fill { background: #a78be6; }
-    .mini-fill.shield { background: #45c0b1; }
-    .mini-fill.shield.down { background: #ef6570; }
-    .mini-fill.fire { background: #ff9d55; }
-    .bar-fill { background: #ffc04a; }
-    .overdrive-active .bar-fill { background: #ef6570; }
-    .goal-bar-fill { background: #6cc97a; }
-    .metric-box { background: #faf5f0; border: 0; border-radius: 13px; }
-    .icon-btn, .btn-primary, .btn-secondary, .mode-btn, .bpm-btn, .goal-type-btn, .goal-preset-chip {
-      background: #fff; color: var(--ink); border: 0; border-radius: 16px; box-shadow: 0 4px 0 #e6dbe2, 0 7px 12px rgba(150, 110, 80, 0.16); font-weight: 600;
+    .glass-panel { background: #fffefb; border: 5px solid #ffd2a3; border-radius: 8px 26px 8px 26px; box-shadow: 0 6px 0 rgba(120, 70, 40, 0.2); }
+    .score-card { padding: 12px 18px 14px; }
+    .center-hud .glass-panel { border-radius: 8px 26px 8px 26px; }
+    .label-xs { letter-spacing: 0.5px; }
+    .score-card > .label-xs, .panel-title > span:first-child {
+      display: inline-block; background: #c8452f; color: #fff; border-radius: 999px; padding: 3px 12px; font-size: 12px; letter-spacing: 0.5px;
     }
-    .icon-btn:hover, .btn-secondary:hover, .goal-preset-chip:hover { color: var(--ink); background: #fff8e6; transform: translateY(-1px); box-shadow: 0 5px 0 #e6dbe2, 0 9px 14px rgba(150, 110, 80, 0.18); }
-    .icon-btn:active, .btn-primary:active, .btn-secondary:active, .goal-type-btn:active { transform: translateY(3px); }
-    .bpm-btn, .goal-preset-chip { border-radius: 999px; box-shadow: 0 2px 0 #e6dbe2; background: #faf5f0; }
-    .btn-primary { background: linear-gradient(#e5616b, #d04854); color: #fff; font-size: 19px; border-radius: 20px; box-shadow: 0 5px 0 #a93540, 0 10px 18px rgba(200, 70, 80, 0.28), inset 0 2px 0 rgba(255, 255, 255, 0.4); }
-    .btn-primary:hover { color: #fff; background: linear-gradient(#ea6f78, #d65360); box-shadow: 0 6px 0 #a93540, 0 12px 20px rgba(200, 70, 80, 0.32), inset 0 2px 0 rgba(255, 255, 255, 0.4); }
-    .goal-type-btn.active, .bpm-btn.active, .goal-preset-chip.active, .mode-btn.active { background: #ffd877; color: #5c3d08; }
-    .goal-type-btn.active { box-shadow: 0 4px 0 #e0ac3c, 0 7px 12px rgba(190, 140, 40, 0.2); }
-    .bpm-btn.active, .goal-preset-chip.active { box-shadow: 0 2px 0 #e0ac3c; }
-    .modal-backdrop { background: rgba(90, 80, 130, 0.35); }
-    .modal-card { background: #fffdfa; border: 0; border-radius: 32px; padding: 20px 28px; box-shadow: 0 18px 50px rgba(80, 60, 110, 0.35); }
+    .panel-title { letter-spacing: 0; font-size: 11px; gap: 6px; flex-wrap: wrap; white-space: nowrap; margin-bottom: 8px; }
+    .score-value, .timer-text, .metric-val, .summary-item .val { font-family: Fredoka, Huninn, "PingFang TC", sans-serif; font-weight: 600; letter-spacing: 0; }
+    .score-value { font-size: 42px; line-height: 1.1; color: #17616b; }
+    .timer-text { font-size: 29px; line-height: 1; color: #17616b; }
+    .metric-val { font-size: 20px; line-height: 1.15; }
+    .metric-unit, .metric-val div { font-family: Huninn, "PingFang TC", sans-serif; font-weight: 400; }
+    .combo-badge { background: #fff0b8; border: 0; color: #8a4f08; border-radius: 999px; }
+    .bar-track, .armor-hud .bar-track { height: 11px; background: #f3e3d0; border: 0; border-radius: 999px; }
+    .mini-fill, .bar-fill, .goal-bar-fill { border-radius: 999px; box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.4); }
+    .mini-fill { background: #3fb3a6; }
+    .mini-fill.shield { background: #4cc7ee; }
+    .mini-fill.shield.down { background: #ff6f6f; }
+    .mini-fill.fire { background: #ff9a4d; }
+    .bar-fill { background: #ffc93c; }
+    .overdrive-active .bar-fill { background: #ff8a4d; }
+    .goal-bar-fill { background: #7fce4e; }
+    .metric-box { background: #fdf1e2; border: 0; border-radius: 15px; padding: 7px 9px; }
+    .icon-btn, .btn-secondary, .mode-btn, .bpm-btn, .goal-type-btn, .goal-preset-chip {
+      background: #fffefb; color: var(--ink); border: 3px solid #ffd2a3; border-radius: 20px; box-shadow: 0 3px 0 rgba(120, 70, 40, 0.18); font-weight: 600;
+    }
+    .icon-btn { padding: 8px 12px; }
+    .icon-btn:hover, .btn-secondary:hover, .goal-preset-chip:hover, .bpm-btn:hover, .goal-type-btn:hover { color: var(--ink); background: #fff5e8; border-color: #f0a868; transform: translateY(-1px); box-shadow: 0 4px 0 rgba(120, 70, 40, 0.2); }
+    .icon-btn:active, .btn-primary:active, .btn-secondary:active, .goal-type-btn:active { transform: translateY(3px); box-shadow: none; }
+    .bpm-btn, .goal-preset-chip { border-radius: 999px; border-width: 2px; padding: 7px 10px; }
+    .btn-primary { background: #17616b; color: #fff; font-size: 19px; border: 0; border-radius: 8px 26px 8px 26px; box-shadow: 0 5px 0 #0e444c; }
+    .btn-primary:hover { color: #fff; background: #1f7682; box-shadow: 0 6px 0 #0e444c; }
+    .goal-type-btn.active, .bpm-btn.active, .goal-preset-chip.active, .mode-btn.active { background: #ffe08a; border-color: #e0a52c; color: #5a3c05; box-shadow: 0 3px 0 rgba(190, 130, 30, 0.35); }
+    button:focus-visible, input:focus-visible { outline: 3px solid #ff9a4d; outline-offset: 2px; }
+    .modal-backdrop { background: rgba(23, 97, 107, 0.22); }
+    .modal-card { background: #fffefb; border: 9px solid #ffd2a3; border-radius: 8px 26px 8px 26px; padding: 18px 34px 22px; box-shadow: 0 10px 0 rgba(120, 70, 40, 0.25); scrollbar-width: none; }
+    .modal-card::-webkit-scrollbar { display: none; }
     .game-title {
-      background: none; -webkit-text-fill-color: #ff9d55; color: #ff9d55; -webkit-text-stroke: 10px #fff; paint-order: stroke fill;
-      filter: drop-shadow(0 4px 0 #f0cdb0) drop-shadow(0 6px 8px rgba(150, 100, 70, 0.25));
-      font-family: Fredoka, Huninn, "PingFang TC", sans-serif; font-weight: 600; font-size: 60px; line-height: 1.15; letter-spacing: 0; text-transform: none;
+      background: none; -webkit-text-fill-color: #ff8a4d; color: #ff8a4d; -webkit-text-stroke: 10px #17424f; paint-order: stroke fill; filter: none;
+      font-family: Fredoka, Huninn, "PingFang TC", sans-serif; font-weight: 600; font-size: 58px; line-height: 1.2; letter-spacing: 1px; text-transform: none;
     }
     .subtitle { margin-bottom: 14px; }
-    .goal-config-box, .tips-box, .summary-item { border: 0; border-radius: 18px; background: #eef7fb; }
-    .tips-box { background: #fff4da; }
-    .goal-input-group input, .param-group input, .weight-row input { background: #fff; color: var(--ink); border: 2px solid #ddd3e0; border-radius: 12px; }
-    .goal-input-group input:focus, .param-group input:focus { outline: 3px solid #ffd877; }
-    .goal-badge, .goal-badge.partial { background: #2c8a55; color: #fff; border: 0; border-radius: 999px; box-shadow: none; }
-    .goal-badge.partial { background: #c65f16; }
-    .float-msg { font-size: 27px; text-shadow: none; -webkit-text-stroke: 7px #4a4672; paint-order: stroke fill; }
-    .toast-msg { background: #fff; color: var(--ink); border: 0; border-radius: 999px; box-shadow: 0 8px 22px rgba(80, 60, 110, 0.28); font-weight: 600; }
-    .demo-hint, .challenge-banner { background: #fff0c2; color: #6b4308; border: 0; border-radius: 999px; box-shadow: 0 6px 16px rgba(80, 60, 110, 0.25); }
+    .goal-config-box, .tips-box, .summary-item { border: 0; border-radius: 22px; background: #fdf1e2; }
+    .tips-box { background: #e4f4ee; }
+    .goal-input-group input, .param-group input, .weight-row input { background: #fff; color: var(--ink); border: 2px solid #f0c79c; border-radius: 12px; }
+    .summary-item .val { color: #17616b; }
+    .goal-badge, .goal-badge.partial { background: #c8452f; color: #fff; border: 0; border-radius: 999px; box-shadow: none; }
+    .goal-badge.partial { background: #b8560f; }
+    .float-msg { font-size: 27px; text-shadow: none; -webkit-text-stroke: 7px #17424f; paint-order: stroke fill; }
+    .toast-msg, .demo-hint { background: #17616b; color: #fff; border: 0; border-radius: 8px 26px 8px 26px; box-shadow: 0 5px 0 rgba(14, 68, 76, 0.45); font-weight: 600; }
     .demo-hint { white-space: nowrap; }
-    .challenge-banner { background: #cf4753; color: #fff; }
-    .beat-dot { background: #ef6570; border: 0; box-shadow: none; }
+    .challenge-banner { background: #b8560f; color: #fff; border: 0; border-radius: 999px; box-shadow: 0 5px 0 rgba(120, 70, 40, 0.3); }
+    .beat-dot { background: #ff7a5c; border: 0; box-shadow: none; }
     .beat-dot.pulse { background: #ffc93c; box-shadow: none; }
-    .cam-wrapper, #waveCanvas { border: 0; border-radius: 14px; background: #eef7fb; }
-    .bpm-btn { padding: 7px 10px; }
-    input[type="range"] { appearance: none; -webkit-appearance: none; height: 10px; border-radius: 999px; background: #e6dfea; }
-    input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: #ff9d55; border: 3px solid #fff; box-shadow: 0 2px 6px rgba(80, 60, 110, 0.35); }
-    input[type="range"]::-moz-range-thumb { width: 17px; height: 17px; border-radius: 50%; background: #ff9d55; border: 3px solid #fff; }
+    .cam-wrapper, #waveCanvas { border: 0; border-radius: 18px; background: #e6f7fd; }
+    input[type="range"] { appearance: none; -webkit-appearance: none; height: 10px; border-radius: 999px; background: #f3e0ca; }
+    input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: #ff8a4d; border: 3px solid #fff; box-shadow: 0 2px 0 rgba(120, 70, 40, 0.4); }
+    input[type="range"]::-moz-range-thumb { width: 17px; height: 17px; border-radius: 50%; background: #ff8a4d; border: 3px solid #fff; }
     @media (max-height: 800px) { .game-title { font-size: 46px; margin-bottom: 8px; line-height: 1.2; } .goal-selector-wrap, .body-params-row, .bpm-selector-wrap { margin-bottom: 10px; } .btn-primary { padding: 11px 20px; } .btn-secondary { padding: 10px 18px; } .tips-box { margin-top: 14px; } }
     @media (max-width: 979px) { .score-value { font-size: 32px; } .timer-pill { flex-wrap: wrap; } }
   </style>
@@ -990,7 +995,7 @@
             <div class="label-xs">等效步幅 / 距離</div>
             <div class="metric-val" style="color: var(--blue);">
               <span id="strideVal">0</span><span class="metric-unit">cm</span>
-              <div style="font-size:11px; color:rgba(61,66,102,0.85); font-weight:600;" id="distHudVal">0 m</div>
+              <div style="font-size:11px; color:rgba(47,68,80,0.88); font-weight:600;" id="distHudVal">0 m</div>
             </div>
           </div>
           <div class="metric-box">
@@ -1003,7 +1008,7 @@
             <div class="label-xs">垂直功率 / 熱量</div>
             <div class="metric-val" style="color: var(--orange);">
               <span id="powerVal">0</span><span class="metric-unit">W</span>
-              <div style="font-size:11px; color:rgba(61,66,102,0.85); font-weight:600;"><span id="kcalVal">0.0</span> kcal</div>
+              <div style="font-size:11px; color:rgba(47,68,80,0.88); font-weight:600;"><span id="kcalVal">0.0</span> kcal</div>
             </div>
           </div>
           <div class="metric-box">
@@ -2220,8 +2225,8 @@
       { xp: 1200, name: '星星紙機', unlock: '護盾加速回充', main: '#d92f3f', trim: '#ffc02e', glow: '#f5737c' },
       { xp: 2100, name: '黃金紙機', unlock: '五向全武裝',   main: '#ffc730', trim: '#e0303e', glow: '#ffffff' }
     ];
-    const BOSS_NAMES = ['鏽蝕巨像', '雷暴母艦', '黑曜堡壘', '虛空引擎'];
-    const STAGE_NAMES = ['晴空都會', '碧海航道', '熔岩荒原', '環軌星港'];
+    const BOSS_NAMES = ['苔石王', '沙堡蟹', '陶窯怪', '月光菇王'];
+    const STAGE_NAMES = ['青草台地', '花島海灣', '楓紅峽谷', '螢光森林'];
     const WEAPON_NAMES = { vulcan: '散射機砲', laser: '貫穿雷射' };
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -2741,7 +2746,7 @@
     }
 
     // =========================================================================
-    // 3.2 直向捲軸場景：紙飛機主角、敵機、彈幕（原創造型，全部用向量畫）
+    // 3.2 直向捲軸場景：方塊小世界、紙飛機主角、小怪、彈幕（原創造型，全部用向量畫）
     // =========================================================================
     const fx = { phase: 0, kick: { '-1': 0, '1': 0 }, muzzle: 0, rings: [], sparks: [], levelFlash: 0, hurtFlash: 0, bombFlash: 0, bank: 0, scroll: 0, speed: 0, side: 1 };
     const bodySteer = new BodySteer();
@@ -2763,10 +2768,10 @@
     const Y = (y) => y * field.S;
 
     const ITEM_LOOK = {
-      gem: { color: '#4fd0c4', text: '' },
+      gem: { color: '#3fcfe0', text: '' },
       power: { color: '#ffc93c', text: 'P' },
-      shield: { color: '#86d98a', text: 'S' },
-      weapon: { color: '#ff9fca', text: 'W' }
+      shield: { color: '#6fd0f5', text: 'S' },
+      weapon: { color: '#ffa8cb', text: 'W' }
     };
 
     const combat = new Combat((type, data) => {
@@ -2779,7 +2784,7 @@
         if (fx.sparks.length < 40) fx.sparks.push({ x: data.x, y: data.y, t: 0 });
       } else if (type === 'kill') {
         const boss = data.kind === 'boss', x = X(data.x), y = Y(data.y);
-        spawnParticles(x, y, boss ? '#ffc93c' : '#ff9fb4', boss ? 50 : 8);
+        spawnParticles(x, y, boss ? '#ffd23f' : STAGE_LOOK[(combat.wave - 1) % 4].tuft[1], boss ? 50 : 8);
         fx.rings.push({ x, y, r: data.r * field.S * 0.6, t: 0, big: boss, seed: combat.kills });
         audio.playExplosion(boss);
         const pts = { scout: 60, tank: 150, boss: 800 }[data.kind] * (state.overdrive ? 2 : 1);
@@ -2820,9 +2825,9 @@
       }
     });
 
-    // ---- 玩具模型畫法：圓角、塑膠漸層、上緣反光、軟影子 ----
+    // ---- 共用畫法：柔和漸層、偏紫的影子 ----
     // 每個零件第一次用到時畫成小圖存起來，之後直接貼，跑步時才不會卡
-    const NAVY = '#3d4266';
+    const NAVY = '#2f4450';
     const sprites = new Map();
     function sprite(key, make) {
       let s = sprites.get(key);
@@ -2842,41 +2847,10 @@
       const p = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), A = p(a), B = p(b);
       return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join('');
     }
-    const lit = (c) => mix(c, '#ffffff', 0.38);
-    const shady = (c) => mix(c, '#5a5590', 0.2);
+    const shady = (c) => mix(c, '#4b3f96', 0.24);
     function shadow(g, size) {
       g.shadowColor = size ? 'rgba(50,48,90,0.34)' : 'transparent';
       g.shadowBlur = size * 1.1; g.shadowOffsetX = size * 0.7; g.shadowOffsetY = size;
-    }
-
-    // 圓角塑膠零件
-    function solid(pts, col) {
-      let a = Infinity, b = -Infinity, t = Infinity, d = -Infinity;
-      for (const [x, y] of pts) { a = Math.min(a, x); b = Math.max(b, x); t = Math.min(t, y); d = Math.max(d, y); }
-      const S = field.S, rel = pts.map(([x, y]) => [Math.round(x - a), Math.round(y - t)]);
-      const lw = Math.min(S * 1.7, Math.min(b - a, d - t) * 0.5), pad = Math.ceil(lw + S * 4);
-      const img = sprite(`${col}|${S.toFixed(2)}|${rel}`, () => {
-        const c = newCanvas(b - a + pad * 2, d - t + pad * 2), g = c.getContext('2d');
-        g.translate(pad, pad); g.lineJoin = g.lineCap = 'round';
-        const trace = () => { g.beginPath(); rel.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); };
-        const fill = g.createLinearGradient(0, -lw / 2, (b - a) * 0.35, d - t + lw / 2);
-        fill.addColorStop(0, lit(col)); fill.addColorStop(0.45, col); fill.addColorStop(1, shady(col));
-        g.fillStyle = g.strokeStyle = fill; g.lineWidth = lw;
-        trace(); shadow(g, S * 1.2); g.stroke(); shadow(g, 0); g.fill();
-        // 最上面那條邊加反光
-        let top = null;
-        rel.forEach((p, i) => {
-          const q = rel[(i + 1) % rel.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]), my = (p[1] + q[1]) / 2;
-          if (len > (b - a) * 0.3 && (!top || my < top.my)) top = { p, q, my };
-        });
-        if (top) {
-          const { p, q } = top, m = (k) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k + lw * 0.1];
-          g.globalAlpha = 0.75; g.strokeStyle = '#fff'; g.lineWidth = Math.max(1.2, lw * 0.24);
-          g.beginPath(); g.moveTo(...m(0.14)); g.lineTo(...m(0.86)); g.stroke();
-        }
-        return c;
-      });
-      gCtx.drawImage(img, a - pad, t - pad);
     }
 
     // 圓球：每種顏色只畫一次，用的時候縮放
@@ -2908,241 +2882,360 @@
       for (let i = 3; i >= 0; i--) ball(x, y + len * (0.1 + i * 0.24), w * (1.15 - i * 0.2), ['#fffbe6', '#ffe9a8', '#ffcf8a', '#ffb27a'][i], false);
     }
 
-    // ---- 地面：每一關畫一張可以上下無縫接起來的長圖 ----
+    // ---- 地面：色紙方塊堆成的小世界。每一關畫一張可以上下無縫接起來的長圖 ----
     const STAGE_LOOK = [
-      { base: '#bfe6b0', cloud: '#ffffff', foe: ['#f47a82', '#a78be6'] },
-      { base: '#8ad6e6', cloud: '#ffffff', foe: ['#ff9a5c', '#e8646c'] },
-      { base: '#f5cfa4', cloud: '#fff1e2', foe: ['#6fa8ee', '#7b7fd0'] },
-      { base: '#7d78c4', cloud: '#b4aeea', foe: ['#ffb84d', '#ef6f9e'] }
+      { grass: '#aed662', path: '#f4e0b2', cliff: ['#e6c193', '#dcb080', '#ecd0a6'], water: '#58c6f0', tree: ['#2f8a3c', '#9bd64a'], tuft: ['#3fae62', '#b9f09a'],
+        flowers: ['#ffffff', '#ffb3cb', '#ffd95e'], cloud: '#ffffff', foe: ['#ff8a70', '#ffe2a8'], rock: '#b9b3c9' },
+      { grass: '#a5dc74', path: '#fbeac0', cliff: ['#f0d8ac', '#e7c896', '#f6e3bf'], water: '#5accec', tree: ['#2c9460', '#a4e06a'], tuft: ['#35ac7e', '#b4f2b0'],
+        flowers: ['#ffffff', '#ffa6c4', '#ffb86b'], cloud: '#ffffff', foe: ['#ffa04d', '#fff0c9'], rock: '#c9c4d6', sea: true },
+      { grass: '#e0c86c', path: '#f2d9b4', cliff: ['#d99a78', '#cb8868', '#e3ac8a'], water: '#6cc4e2', tree: ['#c2462f', '#ffb545'], tuft: ['#b9743a', '#ffdf8a'],
+        flowers: ['#fff3d6', '#ff9a6b', '#ffd95e'], cloud: '#fff4e6', foe: ['#5fa8ee', '#d8f0ff'], rock: '#bda6ae' },
+      { grass: '#3d7a78', path: '#8a82bd', cliff: ['#7f78b4', '#716aa6', '#8d87c2'], water: '#4d5fe0', tree: ['#1c2f6b', '#3f77ad'], tuft: ['#23636f', '#5fc0a8'],
+        flowers: ['#8fb4ff', '#c9b4ff', '#ffffff'], cloud: '#a9b4f2', foe: ['#ffd25a', '#fff6cf'], rock: '#8f8ac0', night: true }
     ];
-    const ground = { key: '', tile: null, frame: null, clouds: [] };
+    const ground = { key: '', tile: null, clouds: [] };
+    const TAU = Math.PI * 2, DUSK = '#4b3f96';      // 影子一律偏紫
+
+    // 星形亮光
+    function star4(g, x, y, r, col) {
+      g.fillStyle = col; g.beginPath(); g.moveTo(x, y - r);
+      for (const [a, b] of [[r, 0], [0, r], [-r, 0], [0, -r]]) g.quadraticCurveTo(x, y, x + a, y + b);
+      g.fill();
+    }
+    function oval(g, x, y, rx, ry, col, rot = 0) { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, TAU); g.fill(); }
+    // 一片尖葉
+    function blade(g, x, y, ang, len, wid, c0, c1) {
+      const tx = x + Math.sin(ang) * len, ty = y - Math.cos(ang) * len, nx = Math.cos(ang) * wid, ny = Math.sin(ang) * wid;
+      const mx = (x + tx) / 2, my = (y + ty) / 2, f = g.createLinearGradient(x, y, tx, ty);
+      f.addColorStop(0, c0); f.addColorStop(1, c1);
+      g.fillStyle = f; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(mx - nx, my - ny, tx, ty); g.quadraticCurveTo(mx + nx, my + ny, x, y); g.fill();
+    }
+    // 草叢：由後往前的尖葉
+    function tuft(g, x, y, s, L) {
+      oval(g, x + s * 0.12, y + s * 0.08, s * 0.62, s * 0.2, 'rgba(60,45,130,0.22)');
+      for (let row = 0; row < 3; row++) for (let i = 0; i < 7 - row; i++) {
+        const k = (i + 0.5) / (7 - row) * 2 - 1;
+        blade(g, x + k * s * 0.4, y + s * (row * 0.07 - 0.04), k * 0.85, s * (0.72 - Math.abs(k) * 0.12 - row * 0.15), s * 0.13, L.tuft[0], mix(L.tuft[0], L.tuft[1], 0.55 + row * 0.2));
+      }
+    }
+    // 紙風車花：四片摺起來的色紙
+    function flower(g, x, y, r, col) {
+      oval(g, x + r * 0.2, y + r * 0.5, r * 0.9, r * 0.45, 'rgba(60,45,130,0.18)');
+      for (let i = 0; i < 4; i++) {
+        const a = i * Math.PI / 2 + 0.35, p = (d, k) => [x + Math.cos(a + d) * r * k, y + Math.sin(a + d) * r * k];
+        for (const [pts, q] of [[[p(0, 1.05), p(0.78, 0.95)], mix(col, DUSK, 0.2)], [[p(0, 1.05), p(0.5, 0.55)], col]]) {
+          g.fillStyle = q; g.beginPath(); g.moveTo(x, y); for (const t of pts) g.lineTo(t[0], t[1]); g.fill();
+        }
+      }
+      oval(g, x, y, r * 0.2, r * 0.2, '#ff8a4d');
+    }
+    // 摺紙樹冠：一面一面的三角折面，朝左上的面比較亮
+    function leafBall(g, cx, cy, rx, ry, L) {
+      const n = 9, rim = [], mid = [], top = [cx - rx * 0.16, cy - ry * 0.22];
+      for (let i = 0; i < n; i++) {
+        const a = i / n * TAU + 0.2, b = a + Math.PI / n, k = i % 2 ? 1 : 0.93;
+        rim.push([cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k]); mid.push([cx + Math.cos(b) * rx * 0.56, cy + Math.sin(b) * ry * 0.56]);
+      }
+      const tri = (a, b, c, up) => {
+        const x = (a[0] + b[0] + c[0]) / 3 - cx, y = (a[1] + b[1] + c[1]) / 3 - cy, li = clamp(0.5 - (x / rx) * 0.38 - (y / ry) * 0.55 + up, 0, 1);
+        g.fillStyle = g.strokeStyle = li < 0.18 ? mix(L.tree[0], DUSK, 0.3) : mix(L.tree[0], L.tree[1], li); g.lineWidth = rx * 0.02; g.lineJoin = 'round';
+        g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.lineTo(c[0], c[1]); g.closePath(); g.fill(); g.stroke();
+      };
+      for (let i = 0; i < n; i++) { const j = (i + 1) % n; tri(rim[i], rim[j], mid[i], i % 2 ? 0.05 : -0.06); tri(mid[i], rim[j], mid[j], 0.04); tri(mid[i], mid[j], top, i % 2 ? 0.16 : 0.04); }
+    }
+    function tree(g, x, y, s, L, seed = 0) {
+      oval(g, x + s * 0.42, y + s * 0.1, s * 0.85, s * 0.34, 'rgba(60,45,130,0.26)');
+      const tw = s * 0.17, f = g.createLinearGradient(x - tw, 0, x + tw, 0);
+      f.addColorStop(0, '#b0714a'); f.addColorStop(0.5, '#935739'); f.addColorStop(1, '#5d3540');
+      g.fillStyle = L.night ? '#3b3160' : f;
+      g.beginPath(); g.moveTo(x - tw, y - s * 0.8); g.quadraticCurveTo(x - tw * 0.8, y - s * 0.1, x - tw * 1.7, y + s * 0.08);
+      g.quadraticCurveTo(x, y + s * 0.16, x + tw * 1.7, y + s * 0.08); g.quadraticCurveTo(x + tw * 0.8, y - s * 0.1, x + tw, y - s * 0.8); g.fill();
+      if (L.night) {              // 夜晚的針葉樹
+        for (let j = 0; j < 4; j++) {
+          const w = s * (0.78 - j * 0.16), by = y - s * (0.28 + j * 0.42), top = by - s * 0.72, n = 7 - j, c = mix(L.tree[0], L.tree[1], 0.1 + j * 0.26);
+          for (const [dy, col] of [[s * 0.06, mix(c, '#0d1440', 0.45)], [0, c]]) {
+            g.fillStyle = col; g.beginPath(); g.moveTo(x - w, by + dy); g.quadraticCurveTo(x - w * 0.3, by - s * 0.3 + dy, x, top + dy); g.quadraticCurveTo(x + w * 0.3, by - s * 0.3 + dy, x + w, by + dy);
+            for (let i = n - 1; i >= 0; i--) { const a = x - w + i * 2 * w / n; g.quadraticCurveTo(a + w / n, by + s * 0.2 + dy, a, by + dy); }
+            g.fill();
+          }
+          g.fillStyle = 'rgba(150,200,255,0.16)'; g.beginPath(); g.moveTo(x - w * 0.8, by - s * 0.02); g.quadraticCurveTo(x - w * 0.28, by - s * 0.28, x, top); g.quadraticCurveTo(x - w * 0.1, by - s * 0.2, x - w * 0.3, by); g.fill();
+        }
+        return;
+      }
+      leafBall(g, x, y - s * 1.05, s * 0.8, s * 0.7, L);
+    }
+    function bush(g, x, y, s, L) {
+      oval(g, x + s * 0.16, y + s * 0.08, s * 0.6, s * 0.2, 'rgba(60,45,130,0.24)');
+      leafBall(g, x, y - s * 0.28, s * 0.52, s * 0.38, L);
+      [[-0.28, -0.28], [0.1, -0.46], [0.3, -0.18]].forEach(([a, b], i) => flower(g, x + a * s, y + b * s, s * 0.13, L.flowers[i % 2]));
+    }
+    function rock(g, x, y, s, col) {
+      oval(g, x + s * 0.14, y + s * 0.06, s * 0.5, s * 0.2, 'rgba(60,45,130,0.26)');
+      g.fillStyle = mix(col, DUSK, 0.28); g.beginPath(); g.roundRect(x - s * 0.4, y - s * 0.45, s * 0.8, s * 0.55, s * 0.18); g.fill();
+      g.fillStyle = mix(col, '#ffffff', 0.35); g.beginPath(); g.roundRect(x - s * 0.4, y - s * 0.52, s * 0.8, s * 0.32, s * 0.14); g.fill();
+    }
+    function glowShroom(g, x, y, s) {
+      const f = g.createRadialGradient(x, y - s * 0.3, 0, x, y - s * 0.3, s * 1.1);
+      f.addColorStop(0, 'rgba(255,232,120,0.6)'); f.addColorStop(1, 'rgba(255,232,120,0)'); g.fillStyle = f; g.fillRect(x - s * 1.2, y - s * 1.5, s * 2.4, s * 2.4);
+      for (const [dx, k] of [[-0.2, 1], [0.26, 0.7]]) {
+        oval(g, x + dx * s, y - s * 0.08 * k, s * 0.11 * k, s * 0.17 * k, '#fff6d6');
+        oval(g, x + dx * s, y - s * 0.36 * k, s * 0.3 * k, s * 0.25 * k, '#ffdf5e'); oval(g, x + dx * s - s * 0.08 * k, y - s * 0.44 * k, s * 0.11 * k, s * 0.07 * k, '#fffbe0');
+      }
+    }
+
     function buildGround(stage) {
       const key = `${stage}|${Math.round(field.w)}|${gameCanvas.width}|${field.h}`;
       if (ground.key === key) return;
       ground.key = key;
-      const L = STAGE_LOOK[stage];
-      const c = newCanvas(field.w, field.h * 1.4), W = c.width, H = c.height;
-      const g = c.getContext('2d'), u = W / 100;
-      let seed = 7 + stage * 101;
-      const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-      const pick = (a) => a[Math.floor(rnd() * a.length)];
-      const wrap = (fn) => { for (const dy of [-H, 0, H]) { g.save(); g.translate(0, dy); fn(); g.restore(); } };
-      const sh = (k) => shadow(g, k * u);
-      const orb = (x, y, r, col) => {
-        const f = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.08, x, y, r);
-        f.addColorStop(0, lit(col)); f.addColorStop(1, mix(col, '#4f7f90', 0.16));
-        g.fillStyle = f; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
-      };
-      const box = (x, y, w, h, r, col) => { g.fillStyle = col; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
-      const soft = (x, y, r, sr) => {     // 圓滑的不規則島形
-        const p = sr.map((s, i) => { const a = i / sr.length * Math.PI * 2, k = r * (0.78 + s * 0.4); return [x + Math.cos(a) * k, y + Math.sin(a) * k]; });
-        g.beginPath();
-        p.forEach((q, i) => {
-          const n = p[(i + 1) % p.length], m = [(q[0] + n[0]) / 2, (q[1] + n[1]) / 2];
-          if (!i) { const e = p[p.length - 1]; g.moveTo((e[0] + q[0]) / 2, (e[1] + q[1]) / 2); }
-          g.quadraticCurveTo(q[0], q[1], m[0], m[1]);
-        });
-        g.closePath();
-      };
-      const seeds = (n) => Array.from({ length: n }, rnd);
-      g.fillStyle = L.base; g.fillRect(0, 0, W, H);
+      const L = STAGE_LOOK[stage], c = Math.max(20, Math.round(field.w / 12)), N = Math.max(16, Math.round(field.h * 1.5 / c)), H = N * c, W = gameCanvas.width;
+      const tile = newCanvas(W, H), g = tile.getContext('2d'), lift = c * 0.62;
+      const c0 = -Math.ceil(field.x / c), cN = Math.ceil((W - field.x) / c), PX = (i) => Math.round(field.x) + i * c, mod = (r) => ((r % N) + N) % N;
+      const rnd = (a, b, k = 0) => { const v = Math.sin(a * 127.1 + mod(b) * 311.7 + k * 74.7 + stage * 19.3) * 43758.5453; return v - Math.floor(v); };
+      const wave = (r, n, p = 0) => Math.sin(mod(r) / N * TAU * n + p);
 
-      if (stage === 0) {          // 晴空都會：積木小鎮
-        for (let i = 0; i < 40; i++) { const x = rnd() * W, y = rnd() * H, r = u * (3 + rnd() * 5); wrap(() => { g.fillStyle = 'rgba(255,255,255,0.13)'; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }); }
-        const road = '#f5ecdb', rx = u * 24, rw = u * 12, cross = [H * 0.22, H * 0.72];
-        g.fillStyle = road; g.fillRect(rx, 0, rw, H);
-        for (const y of cross) g.fillRect(0, y, W, u * 10);
-        g.fillStyle = '#ffffff';
-        const n = Math.round(H / (u * 9));
-        for (let i = 0; i < n; i++) g.fillRect(rx + rw / 2 - u * 0.6, H * i / n, u * 1.2, H / n * 0.5);
-        for (let i = 0; i < 3; i++) {
-          const x = rx + u * (i % 2 ? 1.2 : 6.9), y = H * (0.08 + i * 0.36), col = ['#f47a82', '#6fb4ee', '#ffc94a'][i];
-          sh(0.8); box(x, y, u * 4, u * 7, u * 1.4, col); sh(0); box(x + u * 0.6, y + u * 2, u * 2.8, u * 1.4, u * 0.5, '#e8f6ff'); box(x + u * 0.6, y + u * 4.8, u * 2.8, u * 1, u * 0.5, '#e8f6ff');
+      // 1. 地形：中間是山谷，兩側是一階一階的台地
+      const hAt = (i, r) => {
+        const out = i < 0 ? -i : i > 11 ? i - 11 : 0, step = Math.floor(mod(r) / 3), side = i < 6 ? 0 : 1;
+        if (!out) return (i === 0 || i === 11) && rnd(side, step * 3, 5) < 0.45 ? 1 : 0;
+        return 1 + (rnd(side + 2, step * 3, 6) < 0.5 ? 1 : 0) * (out > 1 ? 1 : 0) + (out > 3 && rnd(side + 4, step * 3, 7) < 0.6 ? 1 : 0);
+      };
+      const isles = Array.from({ length: 5 }, (_, k) => ({ x: k % 2 ? 1.6 + rnd(k, 1, 8) * 1.5 : 8.4 + rnd(k, 1, 8) * 1.8, y: (k + 0.4) * N / 5, r: 1.5 + rnd(k, 2, 8) }));
+      const ponds = Array.from({ length: 2 }, (_, k) => ({ x: k ? 2.2 : 9.2, y: N * (0.3 + k * 0.5), r: 1.5 }));
+      const far = (o, i, r) => { let d = Math.abs(mod(r) - o.y); d = Math.min(d, N - d); return Math.hypot(i - o.x, d); };
+      const typ = (i, r) => {     // 3 草、2 沙或步道、1 水
+        if (hAt(i, r) > 0) return 3;
+        if (L.sea) { const d = Math.min(...isles.map(o => far(o, i, r) - o.r)); return d < -0.4 ? 3 : d < 0.5 ? 2 : 1; }
+        if (ponds.some(o => far(o, i, r) < o.r)) return 1;
+        const mid = 5.5 + 2.1 * wave(r, 1) + 0.9 * wave(r, 2, 1);
+        if (Math.abs(i - mid) < 1.05 || (mod(r) === Math.floor(N * 0.62) && i > mid)) return 2;
+        return 3;
+      };
+      const COL = [0, L.water, L.path, L.grass], lip = mix(L.grass, L.tree[0], 0.42);
+
+      // 2. 一排一排由遠到近畫，前面的自然蓋住後面
+      const things = [];
+      for (let r = -3; r <= N + 3; r++) {
+        for (let i = c0; i < cN; i++) {
+          const h = hAt(i, r), t = typ(i, r), x = PX(i), y = r * c - h * lift, below = hAt(i, r + 1), v = rnd(i, r);
+          // 頂面
+          g.fillStyle = COL[t]; g.fillRect(x, y, c + 1, c + 1);
+          if (t === 3) {
+            for (let k = 0; k < 5; k++) oval(g, x + rnd(i, r, 20 + k) * c, y + rnd(i, r, 30 + k) * c, c * (0.1 + rnd(i, r, 40 + k) * 0.16), c * 0.06, k % 2 ? 'rgba(255,255,190,0.16)' : 'rgba(30,110,60,0.09)', -0.5);
+            if (v < 0.16) star4(g, x + c * 0.5, y + c * 0.5, c * 0.12, L.night ? '#9fd8ff' : '#ffe566');
+          } else if (t === 2) {
+            for (let k = 0; k < 3; k++) oval(g, x + rnd(i, r, 20 + k) * c, y + rnd(i, r, 30 + k) * c, c * 0.05, c * 0.035, 'rgba(120,80,90,0.16)');
+          } else {
+            g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = Math.max(1.5, c * 0.045); g.lineCap = 'round';
+            if (v < 0.5) { const a = x + c * (0.2 + v), b = y + c * 0.5; g.beginPath(); g.moveTo(a, b); g.quadraticCurveTo(a + c * 0.14, b - c * 0.12, a + c * 0.28, b); g.quadraticCurveTo(a + c * 0.42, b - c * 0.12, a + c * 0.56, b); g.stroke(); }
+            else if (v > 0.82) oval(g, x + c * 0.4, y + c * 0.4, c * 0.05, c * 0.05, 'rgba(255,255,255,0.9)');
+          }
+          // 左邊比較高：影子落過來
+          const dl = hAt(i - 1, r) - h;
+          if (dl > 0) { const sw = c * 0.42 * dl, f = g.createLinearGradient(x, 0, x + sw, 0); f.addColorStop(0, 'rgba(70,50,145,0.34)'); f.addColorStop(0.75, 'rgba(70,50,145,0.28)'); f.addColorStop(1, 'rgba(70,50,145,0)'); g.fillStyle = f; g.fillRect(x, y, sw, c + 1); }
+          if (hAt(i, r - 1) > h) { g.fillStyle = 'rgba(70,50,145,0.24)'; g.fillRect(x, y, c + 1, c * 0.16); }
+          // 正面：土塊或小瀑布
+          if (below < h) {
+            const fy = y + c, fh = (h - below) * lift, fall = h - below === 1 && rnd(i, r, 3) < 0.16;
+            const col = L.cliff[Math.floor(rnd(i, r, 2) * 3)], f = g.createLinearGradient(0, fy, 0, fy + fh);
+            if (fall) { f.addColorStop(0, mix(L.water, '#ffffff', 0.35)); f.addColorStop(1, L.water); }
+            else { f.addColorStop(0, mix(col, '#ffffff', 0.16)); f.addColorStop(0.58, col); f.addColorStop(0.6, mix(col, DUSK, 0.12)); f.addColorStop(1, mix(col, DUSK, 0.24)); }
+            g.fillStyle = f; g.fillRect(x, fy, c + 1, fh + 1);
+            if (fall) {
+              for (let k = 0; k < 7; k++) oval(g, x + c * (0.15 + rnd(i, r, 50 + k) * 0.7), fy + fh * rnd(i, r, 60 + k), c * 0.035, c * 0.05, '#ffffff');
+              for (let k = 0; k < 5; k++) oval(g, x + c * (0.1 + k * 0.2), fy + fh, c * 0.16, c * 0.1, '#ffffff');
+            } else {
+              g.fillStyle = 'rgba(75,50,120,0.2)'; g.fillRect(x, fy, Math.max(1, c * 0.025), fh);
+              g.fillStyle = 'rgba(255,255,255,0.2)'; g.fillRect(x + c * 0.04, fy, c * 0.04, fh);
+              if (rnd(i, r, 4) < 0.5) oval(g, x + c * (0.3 + rnd(i, r, 5) * 0.4), fy + fh * 0.36, c * 0.1, c * 0.025, 'rgba(90,60,120,0.16)');
+            }
+          }
         }
-        const rows = Math.floor(H / (u * 17)), roofs = ['#f28d7a', '#7fb8e8', '#f5c04e', '#b79cf0', '#6fcfc0'];
-        for (let r = 0; r < rows; r++) for (const cx of [11, 49, 69, 89]) {
-          const x = u * (cx + rnd() * 4 - 2), y = H * (r + 0.5) / rows + u * (rnd() * 4 - 2), kind = rnd(), col = pick(roofs), w = u * (11 + rnd() * 4), h = u * 12;
-          if (cross.some(k => y > k - u * 8 && y < k + u * 18)) continue;
-          wrap(() => {
-          sh(1.4);
-          if (kind < 0.5) {
-            box(x - w / 2, y - h / 2, w, h, u * 2, '#fffaf0'); sh(0); box(x - w / 2, y - h / 2, w, h * 0.58, u * 2, col);
-            box(x - w / 2 + u, y - h / 2 + u * 0.8, w - u * 2, u * 1.1, u * 0.5, 'rgba(255,255,255,0.5)');
-            box(x - u * 3.6, y + h * 0.2, u * 2.4, u * 2.2, u * 0.5, '#bfe0f5'); box(x + u * 1.2, y + h * 0.2, u * 2.4, u * 2.2, u * 0.5, '#bfe0f5');
-          } else if (kind < 0.62) {   // 圓頂積木塔
-            orb(x, y, u * 6, '#fff4df'); orb(x, y, u * 3.8, col); sh(0);
-          } else { orb(x - u * 3, y + u, u * 3.9, '#84cf86'); orb(x + u * 3.4, y - u * 2, u * 4.6, '#73c47c'); orb(x + u * 2, y + u * 4.6, u * 3.2, '#a6e094'); sh(0); }
+        // 草皮的鋸齒邊：蓋在比較低的步道、水和土牆上
+        const bumps = (n, at, col, shade, rr) => { for (const [d, q] of [[c * 0.06, shade], [0, col]]) for (let k = 0; k < n; k++) { const [a, b] = at((k + 0.5) / n); oval(g, a, b + d, rr, rr, q); } };
+        for (let i = c0; i < cN; i++) {
+          const h = hAt(i, r), t = typ(i, r), x = PX(i), y = r * c - h * lift, rr = c * 0.135;
+          const edge = (q) => (q === 3 ? [L.grass, lip] : [L.path, mix(L.path, DUSK, 0.16)]);
+          for (const [di, ex] of [[-1, 0], [1, c]]) {
+            const oh = hAt(i + di, r), ot = typ(i + di, r);
+            if (oh < h || (oh === h && ot < t && t > 1)) { const [a, b] = edge(t); bumps(5, (k) => [x + ex, y + k * c], a, b, rr * (t === 3 ? 1 : 0.8)); }
+          }
+          const nh = hAt(i, r - 1), nt = typ(i, r - 1);
+          if (nh === h && nt !== t) { const top = nt > t, [a, b] = edge(Math.max(nt, t)); if (Math.max(nt, t) > 1) bumps(5, (k) => [x + k * c, y + (top ? c * 0.02 : 0)], a, b, rr); }
+          if (nt > t && t === 1 && nh === h) { g.strokeStyle = 'rgba(255,255,255,0.75)'; g.lineWidth = c * 0.07; g.beginPath(); g.moveTo(x, y + c * 0.28); g.quadraticCurveTo(x + c * 0.25, y + c * 0.36, x + c * 0.5, y + c * 0.28); g.quadraticCurveTo(x + c * 0.75, y + c * 0.2, x + c, y + c * 0.28); g.stroke(); }
+          if (hAt(i, r + 1) < h) {                // 懸在土牆上的草
+            g.fillStyle = 'rgba(70,45,130,0.2)'; g.fillRect(x, y + c, c + 1, c * 0.24);
+            bumps(5, (k) => [x + k * c, y + c + c * 0.02], mix(L.grass, L.tree[0], 0.2), lip, rr);
+            bumps(4, (k) => [x + k * c, y + c - c * 0.05], mix(L.grass, '#ffffff', 0.12), L.grass, rr * 1.05);
+          }
+        }
+        // 上一排的樹和花，等這一排地面畫完再放，影子才不會被切掉
+        for (const f of things.splice(0)) f();
+        for (let i = c0; i < cN; i++) {
+          const h = hAt(i, r), t = typ(i, r), v = rnd(i, r, 1), x = PX(i) + c * 0.5, y = r * c - h * lift + c * 0.62;
+          if (hAt(i, r + 1) > h || t === 1) continue;
+          const lane = i > 1 && i < 10;           // 戰場中央放矮的東西，子彈才看得清楚
+          if (t === 2) { if (L.sea && v < 0.14) things.push(() => rock(g, x, y, c * 0.6, '#ffd9c9')); continue; }
+          const bed = rnd(Math.floor(i / 2), Math.floor(mod(r) / 2) * 2, 9);
+          if (bed < 0.2 && h === 0) things.push(() => {
+            for (let k = 0; k < 9; k++) {
+              const fx0 = x + ((k % 3) - 1 + (Math.floor(k / 3) % 2) * 0.4 - 0.2) * c * 0.33, fy0 = y + (Math.floor(k / 3) - 1.3) * c * 0.31;
+              blade(g, fx0, fy0 + c * 0.1, -0.9, c * 0.24, c * 0.07, L.tuft[0], L.tuft[1]); blade(g, fx0, fy0 + c * 0.1, 0.9, c * 0.24, c * 0.07, L.tuft[0], L.tuft[1]);
+              flower(g, fx0, fy0, c * 0.16, L.flowers[Math.floor(bed * 15) % 3]);
+            }
           });
-        }
-      } else if (stage === 1) {   // 碧海航道：澡盆海、沙灘小島、小船
-        for (let i = 0; i < 70; i++) {
-          const x = rnd() * W, y = rnd() * H, r = u * (1.6 + rnd() * 1.6);
-          g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = u * 0.6; g.lineCap = 'round';
-          g.beginPath(); g.arc(x, y, r, Math.PI * 1.15, Math.PI * 1.85); g.stroke();
-          g.beginPath(); g.arc(x + r * 1.8, y, r, Math.PI * 1.15, Math.PI * 1.85); g.stroke();
-        }
-        for (let i = 0; i < 6; i++) {
-          const x = i % 2 ? rnd() * W * 0.2 : W * (0.8 + rnd() * 0.2), y = H * (i + rnd() * 0.5) / 6, r = u * (11 + rnd() * 7), sr = seeds(9), n = 3 + Math.floor(rnd() * 3), tr = seeds(12);
-          wrap(() => {
-            g.fillStyle = '#b5ecf0'; soft(x, y, r * 1.28, sr); g.fill();
-            sh(1.2); g.fillStyle = '#ffe9bd'; soft(x, y, r, sr); g.fill(); sh(0);
-            g.fillStyle = '#a9dfa0'; soft(x, y, r * 0.68, sr); g.fill();
-            sh(1); for (let k = 0; k < n; k++) orb(x + (tr[k] - 0.5) * r * 0.9, y + (tr[k + 6] - 0.5) * r * 0.9, r * 0.2, '#73c47c'); sh(0);
-          });
-        }
-        for (let i = 0; i < 4; i++) {
-          const x = u * (36 + rnd() * 28), y = H * (i + 0.5) / 4, col = ['#f47a82', '#ffc94a', '#ffffff', '#b79cf0'][i];
-          sh(1); box(x - u * 2.6, y - u * 4.5, u * 5.2, u * 9, u * 2.6, col); sh(0); box(x - u * 1.6, y - u * 0.5, u * 3.2, u * 3.4, u, '#fffaf0');
-        }
-      } else if (stage === 2) {   // 熔岩荒原：沙丘、小火山、糖漿熔岩
-        for (let i = 0; i < 26; i++) {
-          const x = rnd() * W, y = rnd() * H, r = u * (8 + rnd() * 10), sr = seeds(8), col = pick(['#f0c090', '#f9dab4', '#eebb8c']);
-          wrap(() => { g.fillStyle = col; soft(x, y, r, sr); g.fill(); });
-        }
-        for (let i = 0; i < 5; i++) {
-          const x = W * (0.1 + rnd() * 0.8), y = H * (i + 0.2) / 5, r = u * (6 + rnd() * 4), sr = seeds(8);
-          wrap(() => { g.fillStyle = '#dd9b74'; soft(x, y, r * 1.25, sr); g.fill(); g.fillStyle = '#ff9a6b'; soft(x, y, r, sr); g.fill(); g.fillStyle = '#ffd07a'; soft(x - r * 0.1, y - r * 0.1, r * 0.55, sr); g.fill(); });
-        }
-        for (let i = 0; i < 5; i++) {
-          const x = i % 2 ? W * (0.06 + rnd() * 0.2) : W * (0.74 + rnd() * 0.2), y = H * (i + 0.7) / 5, r = u * (8 + rnd() * 4);
-          wrap(() => { sh(1.6); orb(x, y, r, '#c98a72'); sh(0); orb(x, y, r * 0.66, '#dba085'); g.fillStyle = '#ff8f66'; g.beginPath(); g.arc(x, y, r * 0.36, 0, Math.PI * 2); g.fill(); g.fillStyle = '#ffd98a'; g.beginPath(); g.arc(x, y, r * 0.2, 0, Math.PI * 2); g.fill(); });
-        }
-        for (let i = 0; i < 14; i++) { const x = rnd() * W, y = rnd() * H, r = u * (1.5 + rnd() * 1.6), col = pick(['#8fcf9a', '#d9a184', '#8fcf9a']); wrap(() => { sh(0.8); orb(x, y, r, col); orb(x + r * 1.2, y + r * 0.5, r * 0.7, col); sh(0); }); }
-      } else {                    // 環軌星港：圓星星、糖果星球、積木艙
-        for (let i = 0; i < 90; i++) { g.fillStyle = pick(['rgba(255,255,255,.75)', 'rgba(255,236,170,.9)', 'rgba(210,205,255,.7)']); g.beginPath(); g.arc(rnd() * W, rnd() * H, u * (0.3 + rnd() * 0.6), 0, Math.PI * 2); g.fill(); }
-        for (const [px, py, pr, col, ring] of [[0.74, 0.3, 13, '#f3a8cc', 1], [0.2, 0.62, 8, '#8fdccf', 0], [0.58, 0.86, 5, '#ffd58a', 0]]) wrap(() => {
-          const x = W * px, y = H * py, r = u * pr;
-          sh(1.6); orb(x, y, r, col); sh(0);
-          g.fillStyle = 'rgba(255,255,255,0.28)'; for (const [a, b, k] of [[-0.3, 0.25, 0.2], [0.3, -0.1, 0.15], [0.1, 0.5, 0.12]]) { g.beginPath(); g.arc(x + a * r, y + b * r, k * r, 0, Math.PI * 2); g.fill(); }
-          if (ring) { g.strokeStyle = '#ffe6b8'; g.lineWidth = u * 1.6; g.beginPath(); g.ellipse(x, y, r * 1.55, r * 0.42, -0.35, 0.12, Math.PI - 0.12); g.stroke(); }
-        });
-        for (let i = 0; i < 4; i++) {
-          const w = u * (16 + rnd() * 8), h = u * 22, x = i % 2 ? -u * 4 : W - w + u * 4, y = H / 4 * i + u * 8;
-          wrap(() => {
-            sh(1.4); box(x, y, w, h, u * 3, '#a9a3e4'); sh(0); box(x + u, y + u * 0.8, w - u * 2, u * 1.2, u * 0.6, 'rgba(255,255,255,0.4)');
-            for (let k = 0; k < 3; k++) box(x + w * 0.3, y + u * (4.5 + k * 5.6), w * 0.4, u * 3, u * 1.4, ['#ffe08a', '#a8ecf5', '#ffb9cf'][k]);
-          });
+          else if (v < (lane ? 0.035 : h ? 0.24 : 0.16)) things.push(() => tree(g, x, y, c * (lane ? 0.72 : 0.95), L, Math.floor(v * 1000)));
+          else if (v < 0.3) things.push(() => tuft(g, x, y, c * 0.85, L));
+          else if (v < 0.35) things.push(() => (L.night ? glowShroom(g, x, y, c * 0.8) : bush(g, x, y, c * 0.9, L)));
+          else if (v < 0.38) things.push(() => rock(g, x, y, c * 0.7, L.rock));
+          else if (L.night && v < 0.43) things.push(() => glowShroom(g, x, y, c * 0.6));
         }
       }
-      ground.tile = c;
+      ground.tile = tile;
 
-      // 戰場兩側：奶油色底、淡淡的大圓點
-      const f = ground.frame = newCanvas(gameCanvas.width, field.h), fg = f.getContext('2d');
-      fg.fillStyle = '#fdf3e7'; fg.fillRect(0, 0, f.width, f.height);
-      fg.fillStyle = '#fae7d3';
-      for (let j = 0, y = 20; y < f.height + 40; j++, y += 44) for (let x = j % 2 * 22; x < f.width + 40; x += 44) { fg.beginPath(); fg.arc(x, y, 7, 0, Math.PI * 2); fg.fill(); }
-      // 棉花雲先畫好三種重複貼
+      // 平底蓬蓬雲，底部帶一點淡紫
       ground.clouds = [0, 1, 2].map(i => {
-        const r = field.S * (6 + i * 2), cl = newCanvas(r * 5.6, r * 4), cg = cl.getContext('2d');
-        const puffs = [[1.2, 1.8, 0.75], [3.9, 1.9, 0.7], [2.1, 1.35, 0.95], [3.1, 1.5, 0.9], [2.5, 2, 0.8]];
-        shadow(cg, r * 0.32);
-        cg.fillStyle = L.cloud; cg.beginPath();
-        for (const [a, b, k] of puffs) { cg.moveTo((a + k) * r, b * r); cg.arc(a * r, b * r, k * r, 0, Math.PI * 2); }
-        cg.fill(); shadow(cg, 0);
-        for (const [a, b, k] of puffs) {
-          const p = cg.createRadialGradient((a - k * 0.3) * r, (b - k * 0.4) * r, r * 0.05, a * r, b * r, k * r);
-          p.addColorStop(0, lit(L.cloud)); p.addColorStop(0.75, L.cloud); p.addColorStop(1, mix(L.cloud, '#8f93c4', 0.14));
-          cg.fillStyle = p; cg.beginPath(); cg.arc(a * r, b * r, k * r, 0, Math.PI * 2); cg.fill();
-        }
+        const r = field.S * (6 + i * 1.6), cl = newCanvas(r * 5.6, r * 3.4), cg = cl.getContext('2d');
+        const trace = (dy, k2) => { cg.beginPath(); for (const [a, b, k] of [[1.1, 1.9, 0.6], [4.1, 1.95, 0.55], [1.95, 1.4, 0.85], [3.15, 1.5, 0.8], [2.6, 1.05, 0.7]]) { cg.moveTo((a + k) * r, b * r + dy); cg.arc(a * r, b * r + dy, k * r * k2, 0, TAU); } cg.roundRect(r * 0.9, r * 1.6 + dy, r * 3.5, r * 0.9, r * 0.45); cg.fill(); };
+        cg.fillStyle = mix(L.cloud, '#8f86dc', 0.34); trace(r * 0.12, 1);
+        const f = cg.createLinearGradient(0, r * 0.3, 0, r * 2.6); f.addColorStop(0, '#ffffff'); f.addColorStop(0.55, L.cloud); f.addColorStop(1, mix(L.cloud, '#a59cf0', 0.35));
+        cg.fillStyle = f; trace(0, 1);
         return cl;
       });
     }
 
-    const clouds = Array.from({ length: 5 }, (_, i) => ({ x: (i * 43 + 8) % 100, y: i / 5, n: i % 3, k: 1.5 + (i * 0.37 % 0.8) }));
+    const clouds = Array.from({ length: 4 }, (_, i) => ({ x: [4, 92, 18, 80][i], y: i / 4, n: i % 3, k: 1.35 + (i * 0.37 % 0.6) }));
 
+    // 整個視窗都是這個世界，戰場是中間的山谷
     function drawGround() {
-      const stage = (combat.wave - 1) % STAGE_NAMES.length;
+      const stage = (combat.wave - 1) % STAGE_NAMES.length, L = STAGE_LOOK[stage];
       buildGround(stage);
-      const H = ground.tile.height, off = Math.round(fx.scroll * field.S) % H;
-      gCtx.drawImage(ground.tile, field.x, off);
-      gCtx.drawImage(ground.tile, field.x, off - H);
-      gCtx.globalAlpha = 0.88;
+      const H = ground.tile.height, off = Math.round(fx.scroll * field.S) % H, t = performance.now() * 0.001;
+      for (let y = off - H; y < field.h + 12; y += H) gCtx.drawImage(ground.tile, 0, y);
+      // 雲：影子先落在地上
       for (const c of clouds) {
-        const img = ground.clouds[c.n], span = field.h + img.height;
-        gCtx.drawImage(img, X(c.x) - img.width / 2, (c.y * span + fx.scroll * field.S * c.k) % span - img.height);
+        const img = ground.clouds[c.n], span = field.h + img.height, x = X(c.x) - img.width / 2, y = (c.y * span + fx.scroll * field.S * c.k) % span - img.height;
+        oval(gCtx, x + img.width * 0.62, y + img.height * 1.25, img.width * 0.36, img.height * 0.2, 'rgba(70,50,145,0.16)');
+        gCtx.globalAlpha = 0.9; gCtx.drawImage(img, x, y); gCtx.globalAlpha = 1;
       }
-      gCtx.globalAlpha = 1;
-      if (state.overdrive) {      // 核心全開：暖黃色的光暈
+      if (L.night) for (let i = 0; i < 22; i++) {    // 螢火蟲
+        const x = X((i * 37.3) % 100) + Math.sin(t * 0.9 + i) * field.S * 4, y = ((i * 0.173 * field.h) + fx.scroll * field.S + Math.sin(t * 1.3 + i * 2) * 14) % field.h;
+        gCtx.globalAlpha = 0.45 + 0.45 * Math.sin(t * 3 + i * 1.7); ball(x, y, field.S * 0.55, '#ffe97a', false); gCtx.globalAlpha = 1;
+      }
+      if (state.overdrive) {      // 核心全開：暖黃色的陽光
         const x = X(combat.p.x), y = Y(combat.p.y), R = field.w * 0.75, f = gCtx.createRadialGradient(x, y, 0, x, y, R);
-        f.addColorStop(0, 'rgba(255,240,170,0.75)'); f.addColorStop(1, 'rgba(255,240,170,0)');
-        gCtx.fillStyle = f; gCtx.fillRect(field.x, 0, field.w, field.h);
+        f.addColorStop(0, 'rgba(255,244,180,0.75)'); f.addColorStop(1, 'rgba(255,244,180,0)');
+        gCtx.fillStyle = f; gCtx.fillRect(0, 0, gameCanvas.width, field.h);
       }
-      // 速度線
+      // 速度感：迎面飄過的花瓣和葉子
       const p = clamp((fx.speed - 24) / 50, 0, 1);
       if (p > 0.05) {
-        gCtx.strokeStyle = '#fff'; gCtx.lineCap = 'round';
-        gCtx.lineWidth = Math.max(2, field.S * 0.7);
-        gCtx.globalAlpha = 0.2 + p * 0.3;
-        gCtx.beginPath();
-        for (let i = 0; i < 12; i++) {
-          const x = X((i * 37.7) % 100), len = Y(3 + p * 9), y = ((i * 0.317 * field.h) + fx.scroll * field.S * 5) % (field.h + len) - len;
-          gCtx.moveTo(x, y); gCtx.lineTo(x, y + len);
+        gCtx.globalAlpha = 0.45 + p * 0.45;
+        for (let i = 0; i < 16; i++) {
+          const q = field.S * (0.8 + i % 3 * 0.3), y = ((i * 0.317 * field.h) + fx.scroll * field.S * (2.6 + i % 4 * 0.4)) % (field.h + 40) - 20;
+          oval(gCtx, X((i * 37.7) % 100) + Math.sin(t * 2 + i) * field.S * 2, y, q * 0.6, q * (1.1 + p), i % 3 ? L.flowers[i % 2] : L.tuft[1], Math.sin(t * 3 + i) * 0.5);
         }
-        gCtx.stroke();
-        gCtx.globalAlpha = 1; gCtx.lineCap = 'butt';
+        gCtx.globalAlpha = 1;
       }
     }
 
-    const BOSS_LOOK = [['#f47a82', '#a78be6'], ['#ffc25c', '#6f9ae6'], ['#f4808a', '#8b86b8'], ['#5fd0c2', '#f07fb0']];
+    // ---- 敵人：原創的方塊小怪 ----
+    // 一團柔軟的身體：上面亮、下面帶紫
+    function soft(g, trace, y0, y1, col) {
+      const f = g.createLinearGradient(0, y0, 0, y1);
+      f.addColorStop(0, mix(col, '#ffffff', 0.42)); f.addColorStop(0.5, col); f.addColorStop(1, mix(col, DUSK, 0.32));
+      g.fillStyle = f; g.beginPath(); trace(); g.fill();
+    }
+    const puffy = (g, x, y, rx, ry, col) => { soft(g, () => g.ellipse(x, y, rx, ry, 0, 0, TAU), y - ry, y + ry, col); oval(g, x - rx * 0.36, y - ry * 0.55, rx * 0.3, ry * 0.16, 'rgba(255,255,255,0.5)', -0.3); };
+    // 圓角方塊：看得到頂面和正面
+    function cube(g, x, y, w, h, col, top) {
+      const q = Math.min(w, h) * 0.24;
+      soft(g, () => g.roundRect(x - w / 2, y - h / 2, w, h, q), y - h / 2, y + h / 2, col);
+      const th = h * 0.36;
+      g.fillStyle = mix(top || col, '#ffffff', top ? 0.06 : 0.4); g.beginPath(); g.roundRect(x - w / 2, y - h / 2, w, th, q); g.fill();
+      if (top) {                  // 頂面長草，邊緣垂下來
+        const n = Math.max(4, Math.round(w / h * 5));
+        for (const [d, c] of [[h * 0.05, mix(top, '#2f8a3c', 0.5)], [0, mix(top, '#ffffff', 0.06)]]) for (let i = 0; i < n; i++) oval(g, x - w / 2 + w * (i + 0.5) / n, y - h / 2 + th * 0.9 + d, w / n * 0.56, h * 0.1, c);
+      }
+    }
+    function critter(e, c1, c2, stage) {      // 每種小怪只畫一次，存成小圖
+      const r = e.r * field.S, P = 2.1, L = STAGE_LOOK[stage], m = e.model || 0;
+      return sprite(`e${e.kind}${m}${c1}${c2}${stage}${r.toFixed(1)}`, () => {
+        const cv = newCanvas(r * P * 2, r * P * 2), g = cv.getContext('2d');
+        g.translate(cv.width / 2, cv.height / 2); g.scale(r, r);
+        const moss = L.night ? '#7fd8b4' : '#a5d85c';
+        if (e.kind === 'scout') {             // 豆豆蟲：圓身體、頭上一對芽
+          for (const s of [-1, 1]) { g.strokeStyle = mix(c1, DUSK, 0.35); g.lineWidth = 0.09; g.lineCap = 'round'; g.beginPath(); g.moveTo(s * 0.2, -0.7); g.quadraticCurveTo(s * 0.3, -1.1, s * 0.55, -1.15); g.stroke(); puffy(g, s * 0.6, -1.15, 0.17, 0.17, '#ffd95e'); }
+          for (const s of [-1, 1]) puffy(g, s * 0.42, 0.82, 0.26, 0.2, mix(c1, DUSK, 0.18));
+          puffy(g, 0, 0, 0.98, 0.92, c1); oval(g, 0, 0.38, 0.6, 0.4, c2);
+        } else if (e.kind === 'tank') {       // 苔石怪：長草的方塊
+          for (const s of [-1, 1]) { cube(g, s * 0.5, 0.92, 0.5, 0.42, mix(L.rock, DUSK, 0.14)); cube(g, s * 1.2, 0.2, 0.46, 0.66, L.rock); }
+          cube(g, 0, 0, 1.9, 1.8, L.rock, moss);
+          for (const k of [-0.5, 0, 0.5]) blade(g, 0.3, -0.75, k, 0.6, 0.16, '#3fae62', '#c4f59a');
+          flower(g, -0.45, -0.7, 0.24, c1);
+        } else if (m === 0) {                 // 苔石王：疊起來的巨岩，頭上長一棵樹
+          tree(g, 0.3, -0.62, 0.62, L, 2); tuft(g, -0.5, -0.62, 0.6, L);
+          for (const s of [-1, 1]) { cube(g, s * 0.55, 0.92, 0.6, 0.45, '#a59cc0'); cube(g, s * 1.3, -0.1, 0.55, 0.5, '#c9c1dd', moss); cube(g, s * 1.42, 0.45, 0.66, 0.66, '#b5accf'); }
+          cube(g, 0, 0.1, 2, 1.65, '#b9b0d2', moss);
+          g.fillStyle = 'rgba(80,60,140,0.16)'; for (const [a, b, w] of [[-0.85, 0.6, 0.4], [0.5, 0.72, 0.36], [0.62, -0.05, 0.26]]) { g.beginPath(); g.roundRect(a, b, w, 0.1, 0.05); g.fill(); }
+        } else if (m === 1) {                 // 沙堡蟹：背著一座沙堡
+          for (const s of [-1, 1]) for (const k of [0, 1, 2]) puffy(g, s * (1.05 + k * 0.06), 0.35 + k * 0.28, 0.36, 0.13, '#f2785c');
+          for (const s of [-1, 1]) { puffy(g, s * 1.2, -0.2, 0.2, 0.34, '#f2785c'); puffy(g, s * 1.42, -0.62, 0.42, 0.42, '#ff8f6b'); g.fillStyle = '#b94a4a'; g.beginPath(); g.moveTo(s * 1.42, -0.62); g.lineTo(s * 1.28, -1.1); g.lineTo(s * 1.6, -1.1); g.fill(); }
+          for (const [x, y, w, h] of [[-0.55, -0.72, 0.5, 0.8], [0.55, -0.72, 0.5, 0.8], [0, -0.92, 0.6, 1]]) cube(g, x, y, w, h, '#f3d79c');
+          for (const x of [-0.16, 0.16]) cube(g, x, -1.45, 0.16, 0.2, '#f3d79c');
+          g.fillStyle = '#4b9be8'; g.beginPath(); g.moveTo(0, -1.95); g.lineTo(0.42, -1.8); g.lineTo(0, -1.65); g.fill(); g.fillStyle = '#8a5a40'; g.fillRect(-0.03, -1.97, 0.06, 0.5);
+          puffy(g, 0, 0.28, 1.12, 0.78, '#ff8f6b'); oval(g, 0, 0.68, 0.7, 0.28, '#ffd9b8');
+        } else if (m === 2) {                 // 陶窯怪：肚子裡有火的大陶罐
+          for (const s of [-1, 1]) { g.strokeStyle = '#a3523f'; g.lineWidth = 0.22; g.beginPath(); g.arc(s * 1.05, -0.05, 0.42, 0, TAU); g.stroke(); g.strokeStyle = '#cf7a58'; g.lineWidth = 0.12; g.beginPath(); g.arc(s * 1.05, -0.09, 0.42, 0, TAU); g.stroke(); cube(g, s * 0.5, 1.12, 0.46, 0.36, '#a3523f'); }
+          for (const [x, h, w, c] of [[-0.3, 0.8, 0.34, '#ff7a3d'], [0.32, 0.75, 0.34, '#ff7a3d'], [0, 1.1, 0.42, '#ff9a3d'], [0, 0.7, 0.26, '#ffe27a']]) blade(g, x, -0.75, x * 0.4, h, w, '#fff0a0', c);
+          puffy(g, 0, 0.2, 1.22, 1, '#d98462'); soft(g, () => g.roundRect(-0.85, -0.98, 1.7, 0.36, 0.18), -0.98, -0.62, '#e89a74');
+          g.strokeStyle = '#fff0d2'; g.lineWidth = 0.08; g.beginPath(); for (let i = 0; i <= 12; i++) g[i ? 'lineTo' : 'moveTo'](-0.96 + i * 0.16, (i % 2 ? 0.78 : 0.92)); g.stroke();
+        } else {                              // 月光菇王
+          const f = g.createRadialGradient(0, -0.3, 0.3, 0, -0.3, 2); f.addColorStop(0, 'rgba(190,170,255,0.5)'); f.addColorStop(1, 'rgba(190,170,255,0)'); g.fillStyle = f; g.fillRect(-2, -2, 4, 4);
+          for (const s of [-1, 1]) { puffy(g, s * 0.42, 1.12, 0.32, 0.2, '#cbbcf0'); puffy(g, s * 0.98, 0.62, 0.22, 0.32, '#efe6ff'); }
+          puffy(g, 0, 0.45, 0.84, 0.78, '#f4ecff');
+          soft(g, () => { g.moveTo(-1.6, -0.12); g.bezierCurveTo(-1.65, -1.9, 1.65, -1.9, 1.6, -0.12); g.bezierCurveTo(1.2, 0.2, -1.2, 0.2, -1.6, -0.12); }, -1.5, 0.15, '#8a68e0');
+          for (const [x, y, k] of [[0, -1.05, 0.28], [-0.85, -0.68, 0.22], [0.85, -0.68, 0.22], [-0.4, -0.42, 0.14], [0.45, -0.4, 0.14], [1.25, -0.28, 0.12], [-1.25, -0.28, 0.12]]) { oval(g, x, y, k * 1.25, k, 'rgba(255,236,130,0.4)'); oval(g, x, y, k, k * 0.78, '#ffec8a'); }
+        }
+        return cv;
+      });
+    }
+    // 表情：眼睛盯著主角，臉頰粉粉的，眉毛有點兇
+    function face(x, y, s, lx, ly, wide = 1) {
+      for (const k of [-1, 1]) {
+        const ex = x + k * s * 0.5 * wide;
+        oval(gCtx, ex, y, s * 0.24, s * 0.32, '#ffffff'); oval(gCtx, ex + lx * s * 0.07, y + ly * s * 0.07, s * 0.18, s * 0.25, '#2e2a52');
+        oval(gCtx, ex + lx * s * 0.07 - s * 0.06, y + ly * s * 0.07 - s * 0.1, s * 0.065, s * 0.085, '#ffffff');
+        oval(gCtx, ex + k * s * 0.26, y + s * 0.36, s * 0.17, s * 0.1, 'rgba(255,110,130,0.5)');
+        gCtx.strokeStyle = '#2e2a52'; gCtx.lineWidth = s * 0.1; gCtx.lineCap = 'round';
+        gCtx.beginPath(); gCtx.moveTo(ex - k * s * 0.2, y - s * 0.36); gCtx.lineTo(ex + k * s * 0.2, y - s * 0.5); gCtx.stroke();
+      }
+      gCtx.lineWidth = s * 0.08; gCtx.beginPath(); gCtx.arc(x, y + s * 0.5, s * 0.14, Math.PI * 1.15, Math.PI * 1.85); gCtx.stroke(); gCtx.lineCap = 'butt';
+    }
 
     function drawEnemy(e) {
-      const r = e.r * field.S, t = performance.now() * 0.001, boss = e.kind === 'boss';
-      const stage = (combat.wave - 1) % STAGE_LOOK.length, m = e.model || 0;
-      let [c1, c2] = boss ? BOSS_LOOK[m] : STAGE_LOOK[stage].foe;
-      if (e.flash > 0.4) { if (boss) c1 = mix(c1, '#ffffff', 0.4); else c1 = c2 = '#ffffff'; } // 首領一直中彈，只微亮
-      const at = (pts) => pts.map(([x, y]) => [x * r, y * r]);
-      const both = (pts, col) => { for (const s of [-1, 1]) solid(at(pts.map(([x, y]) => [x * s, y])), col); };
-      const jet = (x, y, w) => { gCtx.save(); gCtx.translate(x * r, y * r); gCtx.rotate(Math.PI); flame(0, 0, w * r, r * (0.55 + Math.random() * 0.2)); gCtx.restore(); };
+      const r = e.r * field.S, t = performance.now() * 0.001, boss = e.kind === 'boss', m = e.model || 0;
+      const stage = (combat.wave - 1) % STAGE_LOOK.length, [c1, c2] = STAGE_LOOK[stage].foe, img = critter(e, c1, c2, stage);
+      const a = Math.atan2(combat.p.y - e.y, combat.p.x - e.x), lx = Math.cos(a), ly = Math.sin(a), bob = Math.sin(t * (boss ? 3 : 7) + e.x) * 0.045;
       gCtx.save();
       gCtx.translate(X(e.x), Y(e.y));
-      let eye = 0.24;
-      if (e.kind === 'scout') {
-        jet(0, -0.8, 0.2);
-        both([[0.3, -0.35], [1.35, -0.8], [1.15, 0.5], [0.35, 0.45]], c1);
-        solid(at([[-0.5, -0.8], [0.5, -0.8], [0.58, 0.35], [0, 1.1], [-0.58, 0.35]]), c2);
-      } else if (e.kind === 'tank') {
-        both([[0.95, 0], [1.3, 0], [1.22, 1.05], [1.02, 1.05]], '#7182b0');
-        for (const s of [-1, 1]) jet(s * 0.5, -0.85, 0.18);
-        both([[0.4, -0.6], [1.5, -0.35], [1.5, 0.35], [0.5, 0.6]], c2);
-        solid(at([[-0.6, -0.9], [0.6, -0.9], [0.72, 0.3], [0, 1.05], [-0.72, 0.3]]), c1);
-      } else {
-        gCtx.rotate(Math.sin(t * 1.4) * 0.035);
-        for (const s of [-1, 1]) jet(s * 0.35, -0.8, 0.14);
-        if (m === 0) {            // 鏽蝕巨像：厚肩、四管砲
-          both([[0.66, 0.1], [0.92, 0.1], [0.88, 0.78], [0.7, 0.78]], '#7182b0');
-          both([[1.05, 0.05], [1.26, 0.05], [1.22, 0.58], [1.09, 0.58]], '#7182b0');
-          both([[0.38, -0.6], [1.4, -0.8], [1.62, -0.2], [1.45, 0.3], [0.42, 0.34]], c1);
-          both([[1.28, -0.85], [1.7, -0.68], [1.76, 0.2], [1.48, 0.42], [1.33, 0.1]], c2);
-          solid(at([[-0.52, -0.95], [0.52, -0.95], [0.62, 0.13], [0.3, 0.75], [-0.3, 0.75], [-0.62, 0.13]]), c2);
-          solid(at([[-0.3, -0.72], [0.3, -0.72], [0.37, 0], [0.15, 0.42], [-0.15, 0.42], [-0.37, 0]]), c1);
-        } else if (m === 1) {     // 雷暴母艦：大三角翼
-          both([[0.3, -0.8], [1.9, -0.1], [1.5, 0.55], [0.35, 0.5]], c2);
-          both([[1.0, -0.36], [1.35, -0.24], [1.1, 0.45], [0.8, 0.46]], c1);
-          both([[1.55, 0.1], [1.75, 0.1], [1.7, 0.95], [1.6, 0.95]], '#7182b0');
-          solid(at([[0, -1.05], [0.6, -0.6], [0.55, 0.45], [0, 1], [-0.55, 0.45], [-0.6, -0.6]]), c1);
-          solid(at([[0, -0.6], [0.36, -0.3], [0.32, 0.3], [0, 0.6], [-0.32, 0.3], [-0.36, -0.3]]), c2);
-        } else if (m === 2) {     // 黑曜堡壘：方正城牆、砲塔
-          both([[0.5, -0.75], [1.55, -0.8], [1.65, 0.6], [0.5, 0.78]], c2);
-          for (const [x, y] of [[1.08, -0.35], [1.12, 0.25]]) both([[x - 0.24, y - 0.2], [x + 0.24, y - 0.2], [x + 0.24, y + 0.2], [x - 0.24, y + 0.2]], c1);
-          both([[1.0, 0.45], [1.24, 0.45], [1.2, 1.05], [1.04, 1.05]], '#7182b0');
-          solid(at([[-0.55, -0.95], [0.55, -0.95], [0.8, -0.5], [0.8, 0.45], [0.5, 0.95], [-0.5, 0.95], [-0.8, 0.45], [-0.8, -0.5]]), c2);
-          solid(at([[-0.36, -0.6], [0.36, -0.6], [0.5, 0], [0.36, 0.55], [-0.36, 0.55], [-0.5, 0]]), c1);
-        } else {                  // 虛空引擎：X 形刀翼、圓核心
-          both([[0.3, -0.9], [1.75, -1], [1.15, -0.2], [0.4, 0]], c1);
-          both([[0.4, 0], [1.3, 0.1], [1.6, 1], [0.4, 0.6]], c2);
-          const ring = (k, n) => Array.from({ length: n }, (_, i) => [Math.sin(i / n * Math.PI * 2) * k, Math.cos(i / n * Math.PI * 2) * k]);
-          solid(at(ring(0.86, 12)), c2); solid(at(ring(0.56, 12)), c1);
-        }
-        eye = 0.26 + Math.sin(t * 5) * 0.015;
+      oval(gCtx, r * 0.55, r * 1.75, r * 1.05, r * 0.4, 'rgba(60,45,130,0.22)');   // 地上的影子
+      if (e.kind !== 'boss') {                // 拍動的葉子翅膀
+        const flap = Math.sin(t * 24 + e.x) * 0.35, big = e.kind === 'tank' ? 1.25 : 1;
+        for (const s of [-1, 1]) for (const [k, l] of [[0.95, 1.25], [1.7, 0.9]]) blade(gCtx, s * r * 0.6 * big, -r * 0.2, s * (k + flap), r * l, r * 0.4, '#eafff0', k < 1 ? '#8fe0b4' : '#c4f5d4');
       }
-      // 大眼睛：盯著主角看
-      const a = Math.atan2(combat.p.y - e.y, combat.p.x - e.x), px = Math.cos(a) * r * eye * 0.3, py = Math.sin(a) * r * eye * 0.3;
-      ball(0, 0, r * eye * 1.25, '#f6f7fb');
-      gCtx.fillStyle = NAVY; gCtx.beginPath(); gCtx.arc(px, py, r * eye * 0.66, 0, Math.PI * 2); gCtx.fill();
-      gCtx.fillStyle = '#fff'; gCtx.beginPath(); gCtx.arc(px - r * eye * 0.22, py - r * eye * 0.24, r * eye * 0.22, 0, Math.PI * 2); gCtx.fill();
+      gCtx.scale(1 + bob, 1 - bob);
+      if (boss) gCtx.rotate(Math.sin(t * 1.4) * 0.035);
+      gCtx.drawImage(img, -img.width / 2, -img.height / 2);
+      const [fy, fs, fw] = e.kind === 'scout' ? [-0.08, 0.72, 1] : e.kind === 'tank' ? [0.22, 0.7, 1.15] : [[0.28, 0.72, 1.2], [0.22, 0.66, 1.2], [0.2, 0.7, 1.15], [0.42, 0.62, 1.1]][m];
+      face(0, fy * r, fs * r, lx, ly, fw);
+      if (e.flash > 0.05) {       // 中彈：整隻閃白，首領一直中彈所以只微亮
+        gCtx.globalCompositeOperation = 'lighter'; gCtx.globalAlpha = Math.min(1, e.flash) * (boss ? 0.22 : 0.75);
+        gCtx.drawImage(img, -img.width / 2, -img.height / 2);
+        gCtx.globalCompositeOperation = 'source-over'; gCtx.globalAlpha = 1;
+      }
       if (e.kind === 'tank' && e.hp < e.maxHp) {
-        pill(-r - 2, -r * 1.75 - 2, r * 2 + 4, 10, '#ffffff'); pill(-r, -r * 1.75, r * 2, 6, '#e6e0ee');
-        pill(-r, -r * 1.75, Math.max(6, r * 2 * e.hp / e.maxHp), 6, '#ef6570');
+        pill(-r - 2, -r * 1.75 - 2, r * 2 + 4, 10, '#ffffff'); pill(-r, -r * 1.75, r * 2, 6, '#f3e3d0');
+        pill(-r, -r * 1.75, Math.max(6, r * 2 * e.hp / e.maxHp), 6, '#ff7a5c');
       }
       gCtx.restore();
     }
@@ -3155,27 +3248,28 @@
       const x = field.x + field.w * 0.1, w = field.w * 0.8, y = 32, k = Math.max(0, b.hp / b.maxHp);
       gCtx.font = '15px Huninn, "PingFang TC", "Microsoft JhengHei", sans-serif';
       const label = `首領　${b.name}`, lw = gCtx.measureText(label).width + 28;
-      shadow(gCtx, 5);
-      pill(x - 4, y - 4, w + 8, 22, '#ffffff'); pill(x + 8, y - 25, lw, 24, '#ffffff');
-      shadow(gCtx, 0);
-      pill(x, y, w, 14, '#efeaf2');
+      pill(x - 6, y - 5, w + 12, 24, '#ffd2a3'); pill(x - 2, y - 2, w + 4, 18, '#fffefb'); pill(x + 8, y - 27, lw, 24, '#c8452f');
+      pill(x, y, w, 14, '#f3e3d0');
       if (k > 0.02) { pill(x, y, Math.max(14, w * k), 14, k < 0.4 ? '#ef6570' : '#ff9d55'); pill(x + 6, y + 3, Math.max(2, w * k - 12), 3, 'rgba(255,255,255,0.55)'); }
-      gCtx.fillStyle = NAVY; gCtx.fillText(label, x + 22, y - 8);
+      gCtx.fillStyle = '#ffffff'; gCtx.fillText(label, x + 22, y - 10);
     }
 
     function drawItems() {
       const t = performance.now() * 0.004;
       for (const it of combat.items) {
-        const L = ITEM_LOOK[it.kind], x = X(it.x), y = Y(it.y), q = field.S * (it.kind === 'gem' ? 1.4 : 3.6);
-        if (it.kind === 'gem') ball(x, y, q * (1 + Math.sin(t * 2 + it.x) * 0.12), L.color);
-        else {
-          const r = q * (1 + Math.sin(t * 2) * 0.06);
-          ball(x, y, r * 1.18, '#ffffff'); ball(x, y, r, L.color, false);
-          gCtx.font = `600 ${Math.round(q * 1.4)}px Fredoka, sans-serif`;
-          gCtx.textAlign = 'center'; gCtx.textBaseline = 'middle';
-          gCtx.fillStyle = NAVY; gCtx.fillText(L.text, x, y + 1);
-          gCtx.textAlign = 'left'; gCtx.textBaseline = 'alphabetic';
-        }
+        const L = ITEM_LOOK[it.kind], x = X(it.x), y = Y(it.y), q = field.S * (it.kind === 'gem' ? 1.6 : 4);
+        if (it.kind === 'gem') { star4(gCtx, x, y, q * (1.7 + Math.sin(t * 2 + it.x) * 0.25), '#ffffff'); star4(gCtx, x, y, q * 1.15, L.color); continue; }
+        // 圓角小方塊，上面一片嫩芽
+        const img = sprite(`i${it.kind}${q.toFixed(1)}`, () => {
+          const c = newCanvas(q * 4, q * 4), g = c.getContext('2d');
+          g.translate(q * 2, q * 2); g.scale(q, q);
+          const f = g.createRadialGradient(0, 0, 0.5, 0, 0, 1.9); f.addColorStop(0, 'rgba(255,255,255,0.95)'); f.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = f; g.fillRect(-2, -2, 4, 4);
+          blade(g, 0, -0.85, -0.8, 0.62, 0.18, '#3fae62', '#b9f09a'); blade(g, 0, -0.85, 0.8, 0.62, 0.18, '#3fae62', '#b9f09a');
+          cube(g, 0, 0, 2, 2, L.color);
+          g.font = '600 1.25px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#2f4450'; g.fillText(L.text, 0, 0.38);
+          return c;
+        });
+        gCtx.save(); gCtx.translate(x, y + Math.sin(t) * q * 0.15); gCtx.rotate(Math.sin(t * 0.8) * 0.12); gCtx.drawImage(img, -q * 2, -q * 2); gCtx.restore();
       }
     }
 
@@ -3188,14 +3282,14 @@
         if (missile) puff(x - ux * S * 3, y - uy * S * 3, S * 1.5, ['#ffe0b0', '#ffffff'], 5, b.life * 9);
         const len = S * (laser ? 12 : missile || drone ? 2.2 : 2.6);
         const wide = S * (laser ? 1.1 + combat.level * 0.14 : missile ? 1.7 : drone ? 1 : 1.5 + combat.effort * 0.4);
-        const [edge, col] = laser ? ['#3fa9d8', '#9be8fa'] : missile ? ['#ef6570', '#ffffff'] : drone ? ['#4fae62', '#b8f0a0'] : ['#f0932e', '#ffd95e'];
+        const [edge, col] = laser ? ['#2f8fe0', '#8fe6ff'] : missile ? ['#e8484f', '#ffd0c0'] : drone ? ['#2f8f55', '#c9f79a'] : ['#e8791c', '#ffe25e'];
         for (const [c, w, dx] of [[edge, wide + S * 0.55, 0], [col, wide, 0], ['rgba(255,255,255,0.85)', wide * 0.3, -wide * 0.2]]) {
           gCtx.beginPath(); gCtx.moveTo(x - ux * len + dx, y - uy * len); gCtx.lineTo(x + dx, y);
           gCtx.strokeStyle = c; gCtx.lineWidth = w; gCtx.stroke();
         }
       }
       gCtx.lineCap = 'butt';
-      for (const k of fx.sparks) puff(X(k.x), Y(k.y), S * (1.4 + k.t * 1.8), ['#fff3c4', '#ffd0a0'], 5, k.x);
+      for (const k of fx.sparks) { const x = X(k.x), y = Y(k.y), q = S * (3.4 - k.t * 2); star4(gCtx, x, y, q, '#ffffff'); star4(gCtx, x + S * 2 * k.t, y - S * 2.4 * k.t, q * 0.5, '#fff3a0'); }
     }
 
     // 敵彈畫在最上層：白邊桃紅圓球，和自己的黃色長條子彈一眼就分得出來
@@ -3227,9 +3321,9 @@
       gCtx.beginPath();
       pts.forEach(([x, y], i) => gCtx[i ? 'lineTo' : 'moveTo'](x * s * u, y * u));
       gCtx.closePath();
-      const c = mix(col, '#39406e', dark + (s > 0 ? 0.13 : 0));
-      gCtx.fillStyle = c; gCtx.strokeStyle = mix(c, '#39406e', 0.22);
-      gCtx.lineWidth = Math.max(1, u * 0.009); gCtx.lineJoin = 'round';
+      const c = mix(col, '#4b3f96', dark * 0.85 + (s > 0 ? 0.12 : 0));
+      gCtx.fillStyle = gCtx.strokeStyle = c;
+      gCtx.lineWidth = Math.max(1.5, u * 0.026); gCtx.lineJoin = 'round';
       gCtx.fill(); gCtx.stroke();
     }
     // 基本款紙飛機，w = 半邊翼展
@@ -3265,7 +3359,7 @@
       const w = 0.4 + lv * 0.014;
 
       // 地面影子：飛機的形狀
-      gCtx.fillStyle = 'rgba(20,20,60,0.2)';
+      gCtx.fillStyle = 'rgba(60,45,130,0.26)';
       gCtx.beginPath();
       [[0, -0.62], [w, 0.32], [0.05, 0.42], [-0.05, 0.42], [-w, 0.32]].forEach(([x, y], i) => gCtx[i ? 'lineTo' : 'moveTo'](X0 + (x + 0.3) * u, Y0 + (y + 0.42) * u));
       gCtx.fill();
@@ -3357,8 +3451,9 @@
       for (const k of fx.rings) {
         const r = (k.r * 0.9 + field.S * 2) * (0.6 + Math.sqrt(k.t) * (k.big ? 2 : 1.2));
         gCtx.globalAlpha = k.t > 0.5 ? (1 - k.t) / 0.5 : 1;
-        if (k.big) puff(k.x, k.y, r * 1.35, ['#ffd27a', '#ffb1c4', '#c9b6f5'], 12, k.t);
-        puff(k.x, k.y, r, ['#ffe0b0', '#ffffff', '#ffc6d0'], 9, k.seed);
+        if (k.big) puff(k.x, k.y, r * 1.35, ['#ffffff', '#fff0b0', '#d9ccff'], 12, k.t);
+        puff(k.x, k.y, r, ['#ffffff', '#f3edff', '#fff7d6'], 9, k.seed);
+        for (let i = 0; i < (k.big ? 12 : 5); i++) { const a = i * 2.4 + k.seed, d = r * (0.9 + k.t * 1.1); star4(gCtx, k.x + Math.cos(a) * d, k.y + Math.sin(a) * d, field.S * (k.big ? 4 : 2.4) * (1 - k.t * 0.6), i % 3 ? '#ffffff' : '#ffe566'); }
       }
       gCtx.globalAlpha = 1;
       if (fx.levelFlash > 0.02) {
@@ -3818,10 +3913,9 @@
       const w = gameCanvas.width, h = gameCanvas.height;
       
       gCtx.save();
-      gCtx.beginPath(); gCtx.rect(field.x, 0, field.w, h); gCtx.clip();
+      drawGround();
       gCtx.save();
       gCtx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
-      drawGround();
       drawItems();
       combat.enemies.forEach(drawEnemy);
       drawBullets();
@@ -3830,8 +3924,7 @@
       drawRings();
       state.particles.forEach(p => {
         gCtx.globalAlpha = Math.max(0, p.life);
-        gCtx.fillStyle = p.color;
-        gCtx.beginPath(); gCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2); gCtx.fill();
+        oval(gCtx, p.x, p.y, p.size * 0.75, p.size * 1.5, p.color, p.x * 0.06 + p.size);
       });
       gCtx.globalAlpha = 1;
       drawEnemyBullets();
@@ -3844,9 +3937,9 @@
       }
       drawBossBar();
       if (state.running && !tracker.moving && state.elapsed > 0) {
-        gCtx.fillStyle = 'rgba(90,80,130,0.28)'; gCtx.fillRect(field.x, 0, field.w, h);
+        gCtx.fillStyle = 'rgba(23,97,107,0.26)'; gCtx.fillRect(field.x, 0, field.w, h);
         const bw = Math.min(field.w * 0.86, 380), bx = field.x + (field.w - bw) / 2, by = h * 0.46 - 38;
-        shadow(gCtx, 10); pill(bx, by, bw, 64, '#ffffff'); shadow(gCtx, 0);
+        pill(bx - 7, by - 6, bw + 14, 76, '#ffd2a3'); pill(bx, by, bw, 64, '#fffefb');
         gCtx.textAlign = 'center';
         gCtx.fillStyle = NAVY;
         gCtx.font = `${Math.round(bw / 16)}px Huninn, "PingFang TC", "Microsoft JhengHei", sans-serif`;
@@ -3855,14 +3948,6 @@
       }
       gCtx.restore();
 
-      // 兩側奶油底與白色圓邊
-      const R = field.x + field.w;
-      if (field.x >= 1) {
-        gCtx.drawImage(ground.frame, 0, 0, field.x, h, 0, 0, field.x, h);
-        gCtx.drawImage(ground.frame, R, 0, w - R, h, R, 0, w - R, h);
-      }
-      gCtx.lineWidth = 8; gCtx.strokeStyle = '#ffffff';
-      shadow(gCtx, 6); gCtx.strokeRect(field.x, -20, field.w, h + 40); shadow(gCtx, 0);
     }
 
     function loop(now) {
