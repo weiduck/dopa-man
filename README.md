@@ -4,7 +4,9 @@
 
 ## 怎麼打開
 
-單一 `index.html`，用瀏覽器開就好。鏡頭模式需要網路（骨架辨識 MediaPipe Pose 從 CDN 載入）。影像只在瀏覽器裡算，不上傳、不存檔。
+線上玩：<https://weiduck.github.io/neon-stride/>（要允許瀏覽器使用鏡頭）
+
+也可以下載後自己開：單一 `index.html`，用瀏覽器開就好。鏡頭模式需要網路（骨架辨識 MediaPipe Pose 從 CDN 載入）。影像只在瀏覽器裡算，不上傳、不存檔。
 
 ## 怎麼玩
 
