@@ -113,6 +113,16 @@
       transform: scale(1.18);
     }
 
+    .armor-hud { margin-top: 10px; display: grid; gap: 4px; }
+    .armor-row { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; font-weight: 700; }
+    .armor-hud .bar-track { height: 7px; }
+    .mini-fill { height: 100%; width: 0; border-radius: 999px; background: #b18cff; }
+    .mini-fill.shield { background: #00c8ff; }
+    .mini-fill.shield.down { background: #ff5f5f; }
+    .mini-fill.fire { background: linear-gradient(90deg, #ffd700, #ff5f2e); }
+    .record-line { text-align: center; font-size: 13px; color: var(--neon-gold); margin-bottom: 8px; }
+    .record-line:empty { display: none; }
+
     /* 中央多巴胺能量條與倒數 */
     .center-hud {
       flex: 1;
@@ -870,6 +880,15 @@
         <div class="label-xs">DOPAMINE SCORE</div>
         <div class="score-value" id="scoreVal">0</div>
         <div class="combo-badge" id="comboBadge">⚡ COMBO x1</div>
+        <div class="armor-hud">
+          <div class="armor-row"><span id="armorName">🦾 Lv.1 原型裝甲</span><span id="armorNext"></span></div>
+          <div class="bar-track"><div class="mini-fill" id="armorFill"></div></div>
+          <div class="armor-row"><span id="shieldLabel">🛡️ 護盾</span><span id="shieldPct">100%</span></div>
+          <div class="bar-track"><div class="mini-fill shield" id="shieldFill"></div></div>
+          <div class="armor-row"><span>🔥 火力</span><span id="fireVal">0%</span></div>
+          <div class="bar-track"><div class="mini-fill fire" id="fireFill"></div></div>
+          <div class="armor-row"><span id="waveVal">第 1 波</span><span id="killVal">擊敗 0</span></div>
+        </div>
       </div>
 
       <div class="center-hud">
@@ -881,7 +900,7 @@
 
         <div class="glass-panel dopamine-bar-wrap" id="dopamineWrap">
           <div class="dopamine-header">
-            <span id="overdriveLabel">⚡ 多巴胺能量條</span>
+            <span id="overdriveLabel">⚡ 核心能量</span>
             <span id="overdrivePct">0%</span>
           </div>
           <div class="bar-track">
@@ -996,9 +1015,11 @@
     <div class="modal-card">
       <div class="game-title">Dopa Runner</div>
       <div class="subtitle">
-        專為 MacBook 設計的多巴胺原地跑步遊戲。<br>
-        透過上方鏡頭捕捉上半身「垂直彈跳」與「擺臂動能」，把每一次踏步變成即時爽感！
+        你的腳步就是裝甲的動力。原地跑，每一步都會開火。<br>
+        跑得越快火力越強，跑得越久裝甲越進化，一路打倒首領！
       </div>
+
+      <div class="record-line" id="recordLine"></div>
 
       <!-- 自由選擇並設定運動目標 -->
       <div class="goal-selector-wrap">
@@ -1068,7 +1089,7 @@
   <!-- 運動結算彈窗 -->
   <div class="modal-backdrop hidden" id="summaryModal">
     <div class="modal-card">
-      <div class="game-title" style="font-size: 32px;">RUN COMPLETE!</div>
+      <div class="game-title" id="summaryTitle" style="font-size: 32px;">任務完成！</div>
       <div class="subtitle" id="summarySubtitle" style="margin-bottom: 10px;">
         太棒了！你的多巴胺迴路已經完全啟動！
       </div>
@@ -1078,6 +1099,14 @@
         <div class="summary-item">
           <div class="label-xs">多巴胺總分</div>
           <div class="val" id="sumScore">0</div>
+        </div>
+        <div class="summary-item">
+          <div class="label-xs">擊敗敵人 / 首領</div>
+          <div class="val" id="sumKills">0 / 0</div>
+        </div>
+        <div class="summary-item">
+          <div class="label-xs">最終裝甲</div>
+          <div class="val" id="sumArmor" style="font-size:18px;">Lv.1</div>
         </div>
         <div class="summary-item">
           <div class="label-xs">總踏步數</div>
@@ -1170,6 +1199,40 @@
         gain.connect(this.ctx.destination);
         osc.start(now);
         osc.stop(now + 0.19);
+      }
+
+      // 共用短音
+      blip(type, f0, f1, vol, dur) {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(f0, now);
+        osc.frequency.exponentialRampToValueAtTime(f1, now + dur);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.01);
+      }
+
+      playShot(effort = 0) { this.blip('square', 700 + effort * 700, 180, 0.035 + effort * 0.025, 0.1); }
+      playHit() { this.blip('sawtooth', 160, 50, 0.16, 0.22); }
+
+      playExplosion(big = false) {
+        if (!this.enabled || !this.ctx) return;
+        const dur = big ? 0.8 : 0.22, sr = this.ctx.sampleRate;
+        const buf = this.ctx.createBuffer(1, Math.ceil(sr * dur), sr);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
+        const src = this.ctx.createBufferSource(), lp = this.ctx.createBiquadFilter(), gain = this.ctx.createGain();
+        src.buffer = buf;
+        lp.type = 'lowpass'; lp.frequency.value = big ? 900 : 1500;
+        gain.gain.value = big ? 0.4 : 0.13;
+        src.connect(lp); lp.connect(gain); gain.connect(this.ctx.destination);
+        src.start();
       }
 
       // 狂熱模式 / 挑戰成功和弦
@@ -1787,6 +1850,217 @@
     }
 
     // =========================================================================
+    // 2c. 裝甲戰鬥核心（純邏輯，不碰畫面）
+    //     即時步頻 → 火力；累積踏步 → 裝甲等級；停下來時敵人也停
+    // =========================================================================
+    const ARMOR_LEVELS = [
+      { xp: 0,    name: '原型裝甲', unlock: '單手脈衝砲',   main: '#5d6b85', trim: '#9fb4d6', glow: '#00f5ff' },
+      { xp: 25,   name: '雙砲裝甲', unlock: '雙手脈衝砲',   main: '#3f6fa8', trim: '#a9d8ff', glow: '#00f5ff' },
+      { xp: 75,   name: '飛行裝甲', unlock: '噴射推進',     main: '#1f8fa6', trim: '#b8fff6', glow: '#5dfff0' },
+      { xp: 160,  name: '飛彈裝甲', unlock: '肩部飛彈',     main: '#5a4bc4', trim: '#d3c9ff', glow: '#b18cff' },
+      { xp: 320,  name: '僚機裝甲', unlock: '護衛僚機',     main: '#8a35c9', trim: '#f1c8ff', glow: '#ff7ae0' },
+      { xp: 650,  name: '重砲裝甲', unlock: '爆裂彈',       main: '#20263a', trim: '#39ff14', glow: '#39ff14' },
+      { xp: 1200, name: '星核裝甲', unlock: '護盾加速回充', main: '#e8eefc', trim: '#00c8ff', glow: '#00f5ff' },
+      { xp: 2100, name: '極光裝甲', unlock: '全武裝強化',   main: '#f7f4ff', trim: '#ff5fd2', glow: '#fff59d' }
+    ];
+    const BOSS_NAMES = ['鏽蝕巨像', '雷暴母艦', '黑曜堡壘', '虛空引擎'];
+
+    class Combat {
+      constructor(emit) {
+        this.emit = emit || (() => {});
+        this.reset();
+      }
+
+      reset() {
+        this.xp = 0;
+        this.level = 1;
+        this.effort = 0;        // 0～1，即時火力
+        this.shield = 100;
+        this.overheat = 0;      // 護盾被打穿後的重啟秒數
+        this.wave = 1;
+        this.kills = 0;
+        this.bosses = 0;
+        this.toSpawn = this.waveSize();
+        this.spawnIn = 1.0;
+        this.enemies = [];
+        this.shots = [];
+        this.stepNo = 0;
+        this.nextId = 1;
+      }
+
+      waveSize() { return Math.min(16, 5 + this.wave * 2); }
+
+      // 90 步/分以下 = 0，180 步/分 = 1
+      static effortOf(spm) { return Math.max(0, Math.min(1, (spm - 90) / 90)); }
+
+      get firepower() {
+        return (1 + (this.level - 1) * 0.45) * (0.4 + this.effort * 1.25) * (this.overheat > 0 ? 0.5 : 1);
+      }
+
+      levelProgress() {
+        const cur = ARMOR_LEVELS[this.level - 1], next = ARMOR_LEVELS[this.level];
+        return next ? (this.xp - cur.xp) / (next.xp - cur.xp) : 1;
+      }
+
+      addXp(v) {
+        this.xp += v;
+        while (this.level < ARMOR_LEVELS.length && this.xp >= ARMOR_LEVELS[this.level].xp) {
+          this.level++;
+          this.shield = 100;
+          this.emit('level', ARMOR_LEVELS[this.level - 1]);
+        }
+      }
+
+      // 最靠近的敵人優先；已經有足夠砲火飛過去的就換下一個
+      pickTarget() {
+        let best = null;
+        for (const e of this.enemies) {
+          if (e.hp - e.incoming <= 0) continue;
+          if (!best || e.z < best.z) best = e;
+        }
+        return best;
+      }
+
+      shoot(kind, side, dmg, dur) {
+        const t = this.pickTarget();
+        if (!t) return false;
+        t.incoming += dmg;
+        this.shots.push({ kind, side, dmg, t: 0, dur, target: t });
+        return true;
+      }
+
+      // 每一步都會開火；踩準節拍傷害更高
+      step(spm, beat, backfill) {
+        this.effort = Combat.effortOf(spm);
+        const beatMul = beat === 'perfect' ? 1.3 : (beat === 'good' ? 1.12 : 1);
+        this.addXp((0.55 + this.effort * 1.2) * beatMul);
+        if (backfill) return;
+        this.stepNo++;
+        const dmg = 10 * this.firepower * beatMul;
+        const side = this.stepNo % 2 ? 1 : -1;
+        let fired = this.shoot('pulse', side, dmg, 0.16);
+        if (this.level >= 2) this.shoot('pulse', -side, dmg * 0.6, 0.2);
+        if (this.level >= 4 && this.stepNo % 4 === 0) {
+          this.shoot('missile', -1, dmg * 1.2, 0.5);
+          this.shoot('missile', 1, dmg * 1.2, 0.56);
+        }
+        if (this.level >= 5 && this.stepNo % 2 === 0) this.shoot('drone', side, dmg * 0.5, 0.22);
+        if (fired) this.emit('fire', null);
+      }
+
+      hit(e, dmg) {
+        if (e.dead) return;
+        e.hp -= dmg;
+        e.flash = 1;
+        if (e.hp > 0) return;
+        e.dead = true;
+        this.kills++;
+        this.addXp(e.kind === 'boss' ? 12 : (e.kind === 'tank' ? 2 : 1));
+        if (e.kind === 'boss') {
+          this.bosses++;
+          this.wave++;
+          this.toSpawn = this.waveSize();
+          this.spawnIn = 2.2;
+        }
+        this.emit('kill', e);
+      }
+
+      spawn(kind) {
+        const grow = 1 + (this.wave - 1) * 0.55;
+        const hp = { scout: 18, tank: 55, boss: 420 }[kind] * grow;
+        const e = {
+          id: this.nextId++, kind, hp, maxHp: hp, incoming: 0, flash: 0, dead: false,
+          z: 1, lane: kind === 'boss' ? 0 : (Math.random() < 0.5 ? -1 : 1) * (0.25 + Math.random() * 0.75),
+          seed: Math.random() * 10, attackIn: 3,
+          speed: { scout: 0.17, tank: 0.11, boss: 0.2 }[kind] * (1 + Math.min(0.5, this.wave * 0.04))
+        };
+        if (kind === 'boss') e.name = BOSS_NAMES[(this.wave - 1) % BOSS_NAMES.length];
+        this.enemies.push(e);
+        this.emit('spawn', e);
+      }
+
+      damageShield(v, e) {
+        if (this.overheat > 0) return;
+        this.shield = Math.max(0, this.shield - v);
+        this.emit('hurt', e);
+        if (this.shield <= 0) {
+          this.overheat = 4;
+          this.emit('overheat', null);
+        }
+      }
+
+      // 衝刺挑戰獎勵：清掉小兵、重創首領
+      shockwave() {
+        for (const e of [...this.enemies]) this.hit(e, e.kind === 'boss' ? e.maxHp * 0.3 : e.hp + 1);
+      }
+
+      update(dt, spm, moving, overdrive) {
+        // 已射出的砲火照常飛完
+        for (const s of this.shots) {
+          s.t += dt;
+          if (s.t < s.dur || s.done) continue;
+          s.done = true;
+          s.target.incoming = Math.max(0, s.target.incoming - s.dmg);
+          this.hit(s.target, s.dmg);
+          if (s.kind === 'missile' || (this.level >= 6 && s.kind === 'pulse')) {
+            for (const e of this.enemies) {
+              if (e !== s.target && Math.abs(e.z - s.target.z) < 0.22) this.hit(e, s.dmg * 0.4);
+            }
+          }
+        }
+        this.shots = this.shots.filter(s => !s.done);
+        for (const e of this.enemies) e.flash = Math.max(0, e.flash - dt * 6);
+
+        const aim = moving ? Combat.effortOf(spm) : 0;
+        this.effort += (aim - this.effort) * Math.min(1, dt * 3);
+
+        if (moving) {
+          if (this.overheat > 0) {
+            this.overheat -= dt;
+            if (this.overheat <= 0) { this.overheat = 0; this.shield = 60; this.emit('reboot', null); }
+          } else {
+            this.shield = Math.min(100, this.shield + dt * (1 + this.effort * 5) * (this.level >= 7 ? 1.8 : 1));
+          }
+
+          const bossAlive = this.enemies.some(e => e.kind === 'boss' && !e.dead);
+          this.spawnIn -= dt;
+          if (this.spawnIn <= 0 && !bossAlive) {
+            if (this.toSpawn > 0 && this.enemies.length < 7) {
+              this.toSpawn--;
+              this.spawn(Math.random() < Math.min(0.4, 0.08 + this.wave * 0.06) ? 'tank' : 'scout');
+              this.spawnIn = Math.max(0.7, 1.75 - this.wave * 0.12) * (0.8 + Math.random() * 0.4) * (1.45 - this.effort * 0.8);
+            } else if (this.toSpawn === 0 && this.enemies.length === 0) {
+              this.spawn('boss');
+            }
+          }
+
+          for (const e of this.enemies) {
+            if (e.dead) continue;
+            if (e.kind === 'boss') {
+              e.z = Math.max(0.36, e.z - e.speed * dt);
+              if (e.z <= 0.36) {
+                e.attackIn -= dt;
+                if (e.attackIn <= 0) { e.attackIn = 2.6; this.damageShield(14, e); }
+              }
+            } else {
+              e.z -= e.speed * dt;
+              if (e.z <= 0.12) { e.dead = true; this.damageShield(e.kind === 'tank' ? 24 : 14, e); }
+            }
+          }
+
+          // 核心全開：胸口光束持續灼燒最前面的敵人
+          if (overdrive) {
+            const t = this.enemies.filter(e => !e.dead).sort((a, b) => a.z - b.z)[0];
+            this.beamTarget = t || null;
+            if (t) this.hit(t, 45 * this.firepower * dt);
+          }
+        }
+        if (!overdrive || !moving) this.beamTarget = null;
+        this.enemies = this.enemies.filter(e => !e.dead);
+      }
+    }
+
+    // =========================================================================
     // 3. 主遊戲引擎（3D 霓虹隧道、多巴胺光球、突發挑戰、粒子特效）
     // =========================================================================
     const gameCanvas = document.getElementById('gameCanvas');
@@ -1881,6 +2155,363 @@
       setTimeout(() => el.remove(), 920);
     }
 
+    // =========================================================================
+    // 3.2 裝甲英雄、敵人與砲火的繪製（原創造型，全部用向量畫）
+    // =========================================================================
+    const fx = { phase: 0, recoil: { '-1': 0, '1': 0 }, rings: [], levelFlash: 0, hurtFlash: 0, lift: 0 };
+
+    const combat = new Combat((type, data) => {
+      if (type === 'fire') {
+        audio.playShot(combat.effort);
+      } else if (type === 'kill') {
+        const p = enemyPos(data);
+        const boss = data.kind === 'boss';
+        spawnParticles(p.x, p.y, boss ? '#ffd700' : '#ff8a3d', boss ? 60 : 14);
+        fx.rings.push({ x: p.x, y: p.y, r: p.r, t: 0, color: boss ? '#ffd700' : '#ff8a3d', big: boss });
+        audio.playExplosion(boss);
+        const pts = { scout: 60, tank: 150, boss: 800 }[data.kind] * (state.overdrive ? 2 : 1);
+        state.score += pts;
+        if (state.orbs.length < 14) {
+          state.orbs.push({ z: data.z, lane: data.lane, isGold: boss || data.kind === 'tank' });
+        }
+        if (boss) {
+          state.shake = 16;
+          audio.playFanfare();
+          spawnFloatingText(`💥 擊破「${data.name}」 +${pts}`, '#ffd700', 50, 36);
+        }
+      } else if (type === 'level') {
+        fx.levelFlash = 1;
+        audio.playFanfare();
+        spawnFloatingText(`🦾 裝甲 Lv.${combat.level}：${data.unlock}`, data.glow, 50, 56);
+      } else if (type === 'spawn' && data.kind === 'boss') {
+        spawnFloatingText(`⚠️ 首領「${data.name}」來襲！加速！`, '#ff5f5f', 50, 40);
+      } else if (type === 'hurt') {
+        fx.hurtFlash = 1;
+        state.shake = Math.max(state.shake, 9);
+        audio.playHit();
+      } else if (type === 'overheat') {
+        spawnFloatingText('🛡️ 護盾重啟中，繼續跑！', '#ff9f5f', 50, 60);
+      } else if (type === 'reboot') {
+        spawnFloatingText('🛡️ 護盾恢復！', '#39ff14', 50, 60);
+      }
+    });
+
+    function horizonBase() { return gameCanvas.height * 0.48; }
+
+    function heroGeom() {
+      const w = gameCanvas.width, h = gameCanvas.height;
+      const size = Math.min(h * 0.32, w * 0.3);
+      return { x: w / 2, ground: h * 0.975 - fx.lift, size };
+    }
+
+    function enemyPos(e) {
+      const w = gameCanvas.width, h = gameCanvas.height, hz = horizonBase();
+      const s = Math.pow(Math.max(0, 1 - e.z), 1.6);
+      const now = performance.now() * 0.001;
+      const boss = e.kind === 'boss';
+      return {
+        x: w / 2 + e.lane * (50 + s * w * 0.3) + Math.sin(now * 1.7 + e.seed) * (boss ? w * 0.07 : 4 + s * 14),
+        y: hz + s * (h - hz) * (boss ? 0.04 : 0.5) - (boss ? 6 : 14) + Math.sin(now * 2.6 + e.seed) * (2 + s * 5),
+        r: (7 + s * h * 0.075) * ({ scout: 1, tank: 1.5, boss: 1.75 }[e.kind])
+      };
+    }
+
+    function poly(pts, fill, stroke, lw = 2) {
+      gCtx.beginPath();
+      pts.forEach(([x, y], i) => (i ? gCtx.lineTo(x, y) : gCtx.moveTo(x, y)));
+      gCtx.closePath();
+      if (fill) { gCtx.fillStyle = fill; gCtx.fill(); }
+      if (stroke) { gCtx.strokeStyle = stroke; gCtx.lineWidth = lw; gCtx.stroke(); }
+    }
+
+    function limb(x1, y1, x2, y2, w1, w2, fill, stroke) {
+      const a = Math.atan2(y2 - y1, x2 - x1) + Math.PI / 2;
+      const c = Math.cos(a), s = Math.sin(a);
+      poly([[x1 + c * w1, y1 + s * w1], [x2 + c * w2, y2 + s * w2], [x2 - c * w2, y2 - s * w2], [x1 - c * w1, y1 - s * w1]], fill, stroke, 1.5);
+    }
+
+    function handPos(side) {
+      const g = heroGeom(), u = g.size;
+      const r = fx.recoil[side];
+      const swing = Math.sin(fx.phase + (side > 0 ? Math.PI : 0));
+      return {
+        x: g.x + side * u * (0.27 + r * 0.03),
+        y: g.ground - u * (0.5 + swing * 0.07) - u * 0.36 * r
+      };
+    }
+
+    function drawEnemy(e) {
+      const { x, y, r } = enemyPos(e);
+      const now = performance.now() * 0.001;
+      const c = { scout: '#ff5f5f', tank: '#ff9f3d', boss: '#ff3d7f' }[e.kind];
+      const body = e.flash > 0.3 ? '#ffffff' : '#1c1426';
+      gCtx.save();
+      gCtx.translate(x, y);
+      if (e.kind === 'scout') {
+        poly([[-r * 1.7, -r * 0.5], [-r * 0.5, -r * 0.2], [-r * 0.5, r * 0.25], [-r * 1.3, r * 0.5]], body, c);
+        poly([[r * 1.7, -r * 0.5], [r * 0.5, -r * 0.2], [r * 0.5, r * 0.25], [r * 1.3, r * 0.5]], body, c);
+        poly([[0, -r * 0.8], [r * 0.7, 0], [0, r * 0.8], [-r * 0.7, 0]], body, c);
+      } else if (e.kind === 'tank') {
+        poly([[-r, -r * 0.5], [-r * 0.5, -r * 0.85], [r * 0.5, -r * 0.85], [r, -r * 0.5], [r, r * 0.45], [r * 0.5, r * 0.8], [-r * 0.5, r * 0.8], [-r, r * 0.45]], body, c, 3);
+        poly([[-r * 1.4, -r * 0.2], [-r, -r * 0.2], [-r, r * 0.6], [-r * 1.4, r * 0.6]], body, c);
+        poly([[r * 1.4, -r * 0.2], [r, -r * 0.2], [r, r * 0.6], [r * 1.4, r * 0.6]], body, c);
+      } else {
+        for (const s of [-1, 1]) {
+          const f = Math.sin(now * 2 + s) * r * 0.1;
+          poly([[s * r * 0.7, -r * 0.4], [s * r * 2, -r * 0.8 + f], [s * r * 1.6, 0], [s * r * 2.1, r * 0.6 + f], [s * r * 0.7, r * 0.4]], body, c, 3);
+        }
+        const hex = [];
+        for (let i = 0; i < 8; i++) {
+          const a = Math.PI / 8 + i * Math.PI / 4;
+          hex.push([Math.cos(a) * r, Math.sin(a) * r * 0.85]);
+        }
+        poly(hex, body, c, 4);
+        poly([[-r * 0.6, -r * 0.35], [-r * 0.12, -r * 0.1], [-r * 0.5, 0]], c);
+        poly([[r * 0.6, -r * 0.35], [r * 0.12, -r * 0.1], [r * 0.5, 0]], c);
+      }
+      // 發光核心
+      const ey = e.kind === 'boss' ? r * 0.38 : 0;
+      gCtx.fillStyle = c;
+      gCtx.beginPath(); gCtx.arc(0, ey, r * 0.3, 0, Math.PI * 2); gCtx.fill();
+      gCtx.fillStyle = '#fff';
+      gCtx.beginPath(); gCtx.arc(0, ey, r * 0.13, 0, Math.PI * 2); gCtx.fill();
+      // 血條
+      if (e.kind === 'boss' || e.hp < e.maxHp) {
+        const bw = e.kind === 'boss' ? Math.max(150, r * 2.6) : r * 2.2, bh = e.kind === 'boss' ? 8 : 4;
+        const by = e.kind === 'boss' ? -r * 0.85 - 16 : r * 1.15 + 4;
+        gCtx.fillStyle = 'rgba(0,0,0,0.65)'; gCtx.fillRect(-bw / 2, by, bw, bh);
+        gCtx.fillStyle = c; gCtx.fillRect(-bw / 2, by, bw * Math.max(0, e.hp / e.maxHp), bh);
+        if (e.kind === 'boss') {
+          gCtx.font = '700 14px "PingFang TC", "Microsoft JhengHei", sans-serif';
+          gCtx.textAlign = 'center';
+          gCtx.fillStyle = '#fff';
+          gCtx.fillText(e.name, 0, by - 7);
+          gCtx.textAlign = 'left';
+        }
+      }
+      gCtx.restore();
+    }
+
+    function dronePos(side) {
+      const g = heroGeom(), t = performance.now() * 0.002;
+      return { x: g.x + side * g.size * 0.55, y: g.ground - g.size * 0.95 + Math.sin(t + side) * 8 };
+    }
+
+    function drawShots() {
+      const A = ARMOR_LEVELS[combat.level - 1];
+      gCtx.lineCap = 'round';
+      for (const s of combat.shots) {
+        const to = enemyPos(s.target);
+        const g = heroGeom();
+        const from = s.kind === 'pulse' ? handPos(s.side)
+          : s.kind === 'drone' ? dronePos(s.side)
+          : { x: g.x + s.side * g.size * 0.2, y: g.ground - g.size * 0.86 };
+        const t = Math.min(1, s.t / s.dur);
+        if (s.kind === 'missile') {
+          const bx = from.x + s.side * 110, by = from.y - 120;
+          const at = (q) => ({
+            x: (1 - q) * (1 - q) * from.x + 2 * q * (1 - q) * bx + q * q * to.x,
+            y: (1 - q) * (1 - q) * from.y + 2 * q * (1 - q) * by + q * q * to.y
+          });
+          for (let i = 0; i < 7; i++) {
+            const p = at(Math.max(0, t - i * 0.035));
+            gCtx.globalAlpha = 1 - i / 7;
+            gCtx.fillStyle = i ? '#ff9f3d' : '#fff';
+            gCtx.beginPath(); gCtx.arc(p.x, p.y, 6 - i * 0.6, 0, Math.PI * 2); gCtx.fill();
+          }
+          gCtx.globalAlpha = 1;
+        } else {
+          const t0 = Math.max(0, t - 0.45);
+          const p0 = { x: from.x + (to.x - from.x) * t0, y: from.y + (to.y - from.y) * t0 };
+          const p1 = { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
+          const lw = s.kind === 'drone' ? 3 : 4 + combat.effort * 7;
+          for (const [c, k, a] of [[A.glow, 2.4, 0.35], [A.glow, 1, 0.9], ['#fff', 0.4, 1]]) {
+            gCtx.globalAlpha = a; gCtx.strokeStyle = c; gCtx.lineWidth = lw * k;
+            gCtx.beginPath(); gCtx.moveTo(p0.x, p0.y); gCtx.lineTo(p1.x, p1.y); gCtx.stroke();
+          }
+          gCtx.globalAlpha = 1;
+        }
+      }
+      // 核心全開光束
+      if (combat.beamTarget && !combat.beamTarget.dead) {
+        const g = heroGeom(), to = enemyPos(combat.beamTarget);
+        const fy = g.ground - g.size * 0.92, jit = Math.random() * 6;
+        for (const [c, lw, a] of [[A.glow, 46 + jit, 0.22], ['#ffd700', 24 + jit, 0.6], ['#fff', 9, 1]]) {
+          gCtx.globalAlpha = a; gCtx.strokeStyle = c; gCtx.lineWidth = lw;
+          gCtx.beginPath(); gCtx.moveTo(g.x, fy); gCtx.lineTo(to.x, to.y); gCtx.stroke();
+        }
+        gCtx.globalAlpha = 1;
+      }
+      gCtx.lineCap = 'butt';
+    }
+
+    // 背影視角的裝甲英雄
+    function drawHero() {
+      const g = heroGeom(), u = g.size, x = g.x, lv = combat.level;
+      const A = ARMOR_LEVELS[lv - 1];
+      const dark = '#10131f';
+      const power = state.overdrive ? 1 : combat.effort;
+      const G = g.ground + fx.lift;
+
+      // 地面光影
+      gCtx.globalAlpha = 0.35 + power * 0.35;
+      gCtx.fillStyle = A.glow;
+      gCtx.beginPath(); gCtx.ellipse(x, G, u * (0.26 + power * 0.14), u * 0.035, 0, 0, Math.PI * 2); gCtx.fill();
+      gCtx.globalAlpha = 1;
+
+      // 火力光環：越努力越亮
+      const aura = gCtx.createRadialGradient(x, g.ground - u * 0.55, u * 0.1, x, g.ground - u * 0.55, u * (0.5 + power * 0.35));
+      aura.addColorStop(0, A.glow);
+      aura.addColorStop(1, 'rgba(0,0,0,0)');
+      gCtx.globalAlpha = 0.1 + power * 0.32;
+      gCtx.fillStyle = aura;
+      gCtx.fillRect(x - u, g.ground - u * 1.5, u * 2, u * 1.6);
+      gCtx.globalAlpha = 1;
+
+      // 噴射火焰
+      if (lv >= 3 && power > 0.02) {
+        for (const s of [-1, 1]) {
+          const len = u * (0.16 + power * 0.4) * (0.8 + Math.random() * 0.4);
+          const fx0 = x + s * u * 0.1, fy = g.ground - u * 0.48;
+          poly([[fx0 - u * 0.04, fy], [fx0 + u * 0.04, fy], [fx0 + s * u * 0.03, fy + len]], A.glow);
+          poly([[fx0 - u * 0.018, fy], [fx0 + u * 0.018, fy], [fx0 + s * u * 0.02, fy + len * 0.6]], '#fff');
+        }
+      }
+
+      // 腿：左右交替抬起
+      for (const s of [-1, 1]) {
+        const up = Math.max(0, Math.sin(fx.phase + (s > 0 ? 0 : Math.PI)));
+        const hx = x + s * u * 0.075, hy = g.ground - u * 0.46;
+        const kx = x + s * u * (0.1 + up * 0.03), ky = g.ground - u * (0.24 + up * 0.08);
+        const ax = x + s * u * 0.095, ay = g.ground - u * (0.04 + up * 0.2);
+        limb(hx, hy, kx, ky, u * 0.062, u * 0.048, dark, A.trim);
+        limb(kx, ky, ax, ay, u * 0.058, u * 0.04, A.main, A.trim);
+        poly([[ax - u * 0.05, ay - u * 0.01], [ax + u * 0.05, ay - u * 0.01], [ax + u * 0.06, ay + u * 0.04], [ax - u * 0.06, ay + u * 0.04]], A.main, A.trim);
+        if (up > 0.25) { gCtx.fillStyle = A.glow; gCtx.fillRect(ax - u * 0.035, ay + u * 0.03, u * 0.07, u * 0.018); }
+      }
+
+      // 手臂：跑步擺動，開火時往前伸
+      for (const s of [-1, 1]) {
+        const h = handPos(s), r = fx.recoil[s];
+        const sx = x + s * u * 0.17, sy = g.ground - u * 0.79;
+        const ex = x + s * u * (0.28 + r * 0.01), ey = (sy + h.y) / 2 + u * 0.07 * (1 - r);
+        limb(sx, sy, ex, ey, u * 0.05, u * 0.042, dark, A.trim);
+        limb(ex, ey, h.x, h.y, u * 0.052, u * 0.04, A.main, A.trim);
+        gCtx.fillStyle = r > 0.2 ? '#fff' : A.glow;
+        gCtx.beginPath(); gCtx.arc(h.x, h.y, u * (0.022 + r * 0.035), 0, Math.PI * 2); gCtx.fill();
+        // 肩甲，等級越高越大
+        const sh = u * (0.065 + lv * 0.005);
+        poly([[sx - s * sh * 0.7, sy - sh], [sx + s * sh, sy - sh * 0.7], [sx + s * sh * 1.25, sy + sh * 0.5], [sx - s * sh * 0.3, sy + sh * 0.7]], A.main, A.trim, 2);
+        if (lv >= 4) { // 肩部飛彈艙
+          poly([[sx - u * 0.04, sy - u * 0.15], [sx + u * 0.04, sy - u * 0.15], [sx + u * 0.04, sy - u * 0.06], [sx - u * 0.04, sy - u * 0.06]], dark, A.trim, 1.5);
+          gCtx.fillStyle = '#ff9f3d';
+          gCtx.fillRect(sx - u * 0.025, sy - u * 0.135, u * 0.02, u * 0.02);
+          gCtx.fillRect(sx + u * 0.006, sy - u * 0.135, u * 0.02, u * 0.02);
+        }
+      }
+
+      // 軀幹與背包
+      const b = (v) => g.ground - u * v;
+      poly([[x - u * 0.17, b(0.84)], [x + u * 0.17, b(0.84)], [x + u * 0.15, b(0.66)], [x + u * 0.09, b(0.54)], [x - u * 0.09, b(0.54)], [x - u * 0.15, b(0.66)]], A.main, A.trim, 2.5);
+      poly([[x - u * 0.1, b(0.54)], [x + u * 0.1, b(0.54)], [x + u * 0.12, b(0.44)], [x, b(0.4)], [x - u * 0.12, b(0.44)]], dark, A.trim, 2);
+      if (lv >= 3) {
+        for (const s of [-1, 1]) {
+          poly([[x + s * u * 0.06, b(0.8)], [x + s * u * 0.14, b(0.77)], [x + s * u * 0.13, b(0.5)], [x + s * u * 0.07, b(0.5)]], dark, A.trim, 1.5);
+        }
+      }
+      if (lv >= 7) { // 光翼
+        gCtx.globalAlpha = 0.3 + power * 0.5;
+        for (const s of [-1, 1]) {
+          for (let i = 0; i < 3; i++) {
+            poly([[x + s * u * 0.13, b(0.78 - i * 0.05)], [x + s * u * (0.62 - i * 0.1), b(1.02 - i * 0.2)], [x + s * u * 0.14, b(0.7 - i * 0.05)]], A.glow);
+          }
+        }
+        gCtx.globalAlpha = 1;
+      }
+      // 六角能量核心
+      const core = [];
+      const cr = u * (0.04 + power * 0.015);
+      for (let i = 0; i < 6; i++) core.push([x + Math.cos(i * Math.PI / 3) * cr, b(0.71) + Math.sin(i * Math.PI / 3) * cr]);
+      gCtx.save();
+      gCtx.shadowBlur = 12 + power * 26; gCtx.shadowColor = A.glow;
+      poly(core, power > 0.6 ? '#fff' : A.glow);
+      gCtx.restore();
+
+      // 頭盔（後腦與雙側天線）
+      poly([[x - u * 0.055, b(0.86)], [x - u * 0.072, b(0.94)], [x - u * 0.05, b(1.01)], [x + u * 0.05, b(1.01)], [x + u * 0.072, b(0.94)], [x + u * 0.055, b(0.86)]], A.main, A.trim, 2.5);
+      for (const s of [-1, 1]) poly([[x + s * u * 0.068, b(0.97)], [x + s * u * 0.115, b(1.07)], [x + s * u * 0.075, b(0.91)]], A.trim);
+      gCtx.fillStyle = A.glow;
+      gCtx.fillRect(x - u * 0.045, b(0.925), u * 0.09, u * 0.014);
+
+      // 僚機
+      if (lv >= 5) {
+        for (const s of [-1, 1]) {
+          const d = dronePos(s), q = u * 0.05;
+          poly([[d.x, d.y - q], [d.x + q * 1.5, d.y], [d.x, d.y + q * 0.8], [d.x - q * 1.5, d.y]], A.main, A.glow, 2);
+          gCtx.fillStyle = '#fff';
+          gCtx.beginPath(); gCtx.arc(d.x, d.y, q * 0.3, 0, Math.PI * 2); gCtx.fill();
+        }
+      }
+
+      // 護盾受擊
+      if (fx.hurtFlash > 0.02) {
+        gCtx.globalAlpha = fx.hurtFlash * 0.8;
+        gCtx.strokeStyle = combat.overheat > 0 ? '#ff5f5f' : '#7bf0ff';
+        gCtx.lineWidth = 5;
+        gCtx.beginPath(); gCtx.ellipse(x, b(0.52), u * 0.48, u * 0.62, 0, 0, Math.PI * 2); gCtx.stroke();
+        gCtx.globalAlpha = 1;
+      }
+    }
+
+    function drawRings() {
+      for (const k of fx.rings) {
+        gCtx.globalAlpha = Math.max(0, 1 - k.t);
+        gCtx.strokeStyle = k.color;
+        gCtx.lineWidth = (k.big ? 10 : 4) * (1 - k.t) + 1;
+        gCtx.beginPath(); gCtx.arc(k.x, k.y, k.r + k.t * (k.big ? 260 : 55), 0, Math.PI * 2); gCtx.stroke();
+      }
+      gCtx.globalAlpha = 1;
+      if (fx.levelFlash > 0.02) {
+        const g = heroGeom();
+        gCtx.globalAlpha = fx.levelFlash * 0.7;
+        gCtx.strokeStyle = ARMOR_LEVELS[combat.level - 1].glow;
+        gCtx.lineWidth = 8;
+        gCtx.beginPath(); gCtx.arc(g.x, g.ground - g.size * 0.5, (1 - fx.levelFlash) * g.size * 1.4, 0, Math.PI * 2); gCtx.stroke();
+        gCtx.globalAlpha = 1;
+      }
+    }
+
+    function updateFx(dt) {
+      // 腳步動畫跟著真正的步頻走
+      if (state.running && tracker.moving) fx.phase += dt * Math.PI * Math.max(60, tracker.cadence) / 60;
+      const lift = state.running && tracker.moving && combat.level >= 3 ? 8 + combat.effort * 26 : 0;
+      fx.lift += (lift - fx.lift) * Math.min(1, dt * 3);
+      fx.levelFlash *= Math.pow(0.06, dt);
+      fx.hurtFlash *= Math.pow(0.02, dt);
+      for (const s of [-1, 1]) fx.recoil[s] *= Math.pow(0.0008, dt);
+      for (const s of combat.shots) if (s.kind === 'pulse' && s.t < 0.04) fx.recoil[s.side] = 1;
+      fx.rings = fx.rings.filter(k => (k.t += dt * 2) < 1);
+    }
+
+    // 歷來戰績，只存在這個瀏覽器
+    const RECORD_KEY = 'dopa-runner-record';
+    function loadRecord() {
+      try { return { kills: 0, bosses: 0, level: 0, ...JSON.parse(localStorage.getItem(RECORD_KEY) || '{}') }; }
+      catch { return { kills: 0, bosses: 0, level: 0 }; }
+    }
+    function saveRecord() {
+      const r = loadRecord();
+      r.kills += combat.kills; r.bosses += combat.bosses; r.level = Math.max(r.level, combat.level);
+      try { localStorage.setItem(RECORD_KEY, JSON.stringify(r)); } catch { /* 無痕模式不能存就算了 */ }
+      showRecord();
+    }
+    function showRecord() {
+      const r = loadRecord();
+      document.getElementById('recordLine').textContent = r.level
+        ? `🏅 累計擊敗 ${r.kills} 個敵人、${r.bosses} 個首領，最高裝甲 Lv.${r.level}` : '';
+    }
+    showRecord();
+
     // 每次偵測到有效踏步時觸發多巴胺回饋與生物力學步幅/距離計算
     tracker.onStepCallback = (cadence, now, backfill) => {
       if (!state.running) return;
@@ -1890,9 +2521,11 @@
 
       // BPM 節拍同步判定
       let beatBonus = 0;
+      let beatVerdict = '';
       if (state.targetBpm > 0 && !backfill) {
         const beatInterval = 60000 / state.targetBpm;
         const verdict = beatJudge.judge(now, state.lastBeatTime, beatInterval, cadence);
+        beatVerdict = verdict;
         const judgeEl = document.getElementById('beatJudgeText');
         if (verdict !== 'learning') state.beatSyncTotal++;
 
@@ -1930,9 +2563,13 @@
           state.overdriveTimer = 8.0;
           document.getElementById('dopamineWrap').classList.add('overdrive-active');
           audio.playFanfare();
-          spawnFloatingText('🌈 HYPER OVERDRIVE! 2x SCORE', '#ffd700', 50, 36);
+          spawnFloatingText('⚡ 核心全開！胸口光束 8 秒', '#ffd700', 50, 36);
         }
       }
+
+      combat.step(cadence, beatVerdict, backfill);
+
+      if (state.stepCount === 8) document.getElementById('demoHint').style.display = 'none';
 
       if (backfill) return; // 補回的前幾步只計數，不重播音效
 
@@ -1940,15 +2577,6 @@
       state.cameraBounce = 14;
       state.shake = state.overdrive ? 6 : 2.5;
       audio.playStep(state.overdrive);
-
-      // 產生賽道多巴胺光球
-      if (state.stepCount % 2 === 0 || state.overdrive) {
-        state.orbs.push({
-          z: 1.0,
-          lane: (Math.random() * 1.4 - 0.7),
-          isGold: Math.random() < (state.overdrive ? 0.35 : 0.14)
-        });
-      }
 
       // Combo 標籤彈跳動畫
       const badge = document.getElementById('comboBadge');
@@ -2158,26 +2786,30 @@
       const banner = document.getElementById('challengeBanner');
       if (!state.challengeActive && state.elapsed >= state.nextChallengeAt) {
         state.challengeActive = true;
-        state.challengeTargetSpm = 130;
+        state.challengeTargetSpm = state.targetBpm > 0 ? state.targetBpm - 10 : 130;
         state.challengeProgress = 0;
-        banner.textContent = `🔥 突發衝刺：維持步頻 > ${state.challengeTargetSpm} SPM 達 5 秒！ (+500 分)`;
+        banner.textContent = `🚨 敵軍突襲：步頻衝過 ${state.challengeTargetSpm} 撐 5 秒，放出震波！`;
         banner.classList.add('show');
       } else if (state.challengeActive) {
         if (spm >= state.challengeTargetSpm) {
           state.challengeProgress += dt;
           const pct = Math.min(100, Math.round((state.challengeProgress / state.challengeDuration) * 100));
-          banner.textContent = `🔥 衝刺中！保持節奏... ${pct}%`;
+          banner.textContent = `🚨 震波充能中，別停！ ${pct}%`;
           if (state.challengeProgress >= state.challengeDuration) {
             state.challengeActive = false;
             state.nextChallengeAt = state.elapsed + 22;
             state.score += 500;
             state.dopamine = Math.min(100, state.dopamine + 35);
             audio.playFanfare();
-            spawnFloatingText('🏆 挑戰完成！+500 DOPAMINE', '#39ff14', 50, 32);
+            spawnFloatingText('🌊 震波全開！+500', '#39ff14', 50, 32);
             banner.classList.remove('show');
+            combat.shockwave();
+            state.shake = 14;
           }
         }
       }
+
+      combat.update(dt, spm, moving, state.overdrive);
 
       // 賽道推進與光球更新
       const forwardSpeed = (state.speedKmh / 10) * (state.overdrive ? 1.55 : 1.0) + 0.12;
@@ -2219,8 +2851,22 @@
     function updateHUD() {
       document.getElementById('scoreVal').textContent = state.score.toLocaleString();
       document.getElementById('comboBadge').textContent = state.overdrive
-        ? `🌈 OVERDRIVE x${state.combo * 2}`
+        ? `⚡ 核心全開 x${state.combo * 2}`
         : `⚡ COMBO x${state.combo}`;
+
+      const next = ARMOR_LEVELS[combat.level];
+      document.getElementById('armorName').textContent = `🦾 Lv.${combat.level} ${ARMOR_LEVELS[combat.level - 1].name}`;
+      document.getElementById('armorNext').textContent = next ? `下一級：${next.unlock}` : '最高級';
+      document.getElementById('armorFill').style.width = `${combat.levelProgress() * 100}%`;
+      const down = combat.overheat > 0;
+      document.getElementById('shieldLabel').textContent = down ? '🛡️ 護盾重啟中' : '🛡️ 護盾';
+      document.getElementById('shieldPct').textContent = down ? `${Math.ceil(combat.overheat)} 秒` : `${Math.round(combat.shield)}%`;
+      document.getElementById('shieldFill').style.width = `${down ? (1 - combat.overheat / 4) * 100 : combat.shield}%`;
+      document.getElementById('shieldFill').classList.toggle('down', down);
+      document.getElementById('fireVal').textContent = `${Math.round(combat.effort * 100)}%`;
+      document.getElementById('fireFill').style.width = `${combat.effort * 100}%`;
+      document.getElementById('waveVal').textContent = `第 ${combat.wave} 波`;
+      document.getElementById('killVal').textContent = `擊敗 ${combat.kills}`;
 
       const t = state.goalType === 'time' ? Math.ceil(state.timeLeft) : Math.floor(state.elapsed);
       const mins = String(Math.floor(t / 60)).padStart(2, '0');
@@ -2242,8 +2888,8 @@
       document.getElementById('dopamineFill').style.width = `${Math.round(state.dopamine)}%`;
       document.getElementById('overdrivePct').textContent = `${Math.round(state.dopamine)}%`;
       document.getElementById('overdriveLabel').textContent = state.overdrive
-        ? '🌈 HYPER OVERDRIVE 啟動中！'
-        : '⚡ 多巴胺能量條';
+        ? '⚡ 核心全開！光束發射中'
+        : '⚡ 核心能量';
 
       document.getElementById('spmVal').textContent = Math.round(tracker.cadence);
       document.getElementById('speedVal').textContent = state.speedKmh.toFixed(1);
@@ -2424,7 +3070,13 @@
         }
       }
 
-      // 8. 粒子特效
+      // 8. 敵人（遠的先畫）、砲火、裝甲英雄
+      [...combat.enemies].sort((a, b) => b.z - a.z).forEach(drawEnemy);
+      drawShots();
+      drawHero();
+      drawRings();
+
+      // 9. 粒子特效
       state.particles.forEach(p => {
         gCtx.globalAlpha = Math.max(0, p.life);
         gCtx.fillStyle = p.color;
@@ -2441,6 +3093,7 @@
       const dt = Math.min(0.25, (now - lastTime) / 1000);
       lastTime = now;
       updateGame(dt, now);
+      updateFx(dt);
       renderGame(now);
       requestAnimationFrame(loop);
     }
@@ -2482,6 +3135,9 @@
       state.nextChallengeAt = 15;
       tracker.resetMotion();
       beatJudge.reset();
+      combat.reset();
+      fx.rings = [];
+      fx.levelFlash = fx.hurtFlash = fx.lift = 0;
       tracker.heightCm = state.heightCm;
       document.getElementById('dopamineWrap').classList.remove('overdrive-active');
       document.getElementById('challengeBanner').classList.remove('show');
@@ -2560,6 +3216,10 @@
       const syncPct = state.beatSyncTotal > 0 ? Math.round((state.beatSyncHits / state.beatSyncTotal) * 100) : null;
 
       document.getElementById('sumScore').textContent = state.score.toLocaleString();
+      document.getElementById('sumKills').textContent = `${combat.kills} / ${combat.bosses}`;
+      document.getElementById('sumArmor').textContent = `Lv.${combat.level} ${ARMOR_LEVELS[combat.level - 1].name}`;
+      document.getElementById('summaryTitle').textContent = state.goalAchieved ? '任務完成！' : '戰鬥結算';
+      saveRecord();
       document.getElementById('sumSteps').textContent = `${state.stepCount} 步`;
       document.getElementById('sumSpm').textContent = `${avgSpm} SPM`;
       document.getElementById('sumDist').textContent = `${Math.round(state.distMeters)} m`;
@@ -2584,11 +3244,9 @@
       }
 
       document.getElementById('summarySubtitle').textContent =
-        state.goalAchieved
-          ? '太神啦！你完美達成了自己設定的運動目標，大腦多巴胺已滿載！'
-          : (state.stepCount > 80
-            ? '太棒了！你的多巴胺迴路已經完全啟動，身體正在感謝你！'
-            : '成功跨出第一步！只要開始動起來，你就已經贏過昨天的自己！');
+        combat.bosses > 0
+          ? `你用 ${state.stepCount} 步打倒了 ${combat.bosses} 個首領！`
+          : `你用 ${state.stepCount} 步擊退了 ${combat.kills} 個敵人！`;
 
       document.getElementById('summaryModal').classList.remove('hidden');
     }
