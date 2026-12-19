@@ -955,7 +955,7 @@
         <div class="score-value" id="scoreVal">0</div>
         <div class="combo-badge" id="comboBadge">⚡ COMBO x1</div>
         <div class="armor-hud">
-          <div class="armor-row"><span id="armorName">✈️ Lv.1 白紙飛機</span><span id="armorNext"></span></div>
+          <div class="armor-row"><span id="armorName">🤖 Lv.1 鐵皮小子</span><span id="armorNext"></span></div>
           <div class="bar-track"><div class="mini-fill" id="armorFill"></div></div>
           <div class="armor-row"><span id="shieldLabel">🛡️ 護盾</span><span id="shieldPct">100%</span></div>
           <div class="bar-track"><div class="mini-fill shield" id="shieldFill"></div></div>
@@ -1090,7 +1090,7 @@
       <div class="game-title">Dopa Man</div>
       <div class="subtitle">
         原地跑，Dopa Man 就起飛，每一步都會開火。<br>
-        跑越快，火力越強、閃彈越靈活；跑越久，紙飛機越進化。
+        跑越快，火力越強、閃彈越靈活；跑越久，裝甲越進化。
       </div>
 
       <div class="record-line" id="recordLine"></div>
@@ -2209,14 +2209,14 @@
     //     即時步頻 → 火力與靈活度；累積踏步 → 飛機等級；停下來時戰場凍結
     // =========================================================================
     const ARMOR_LEVELS = [
-      { xp: 0,    name: '白紙飛機', unlock: '脈衝機砲',     main: '#ffffff', trim: '#9db4cc', glow: '#ffa25e' },
-      { xp: 25,   name: '雙砲紙機', unlock: '雙管機砲',     main: '#58a6f2', trim: '#ffffff', glow: '#ffa25e' },
-      { xp: 75,   name: '雙翼紙機', unlock: '三向散射',     main: '#1fb3a0', trim: '#ffe08a', glow: '#f98a4a' },
-      { xp: 160,  name: '飛彈紙機', unlock: '追蹤飛彈',     main: '#7a5fe0', trim: '#ffc94a', glow: '#ffc94a' },
-      { xp: 320,  name: '領隊紙機', unlock: '護衛僚機',     main: '#ee4f86', trim: '#ffe08a', glow: '#ffc94a' },
-      { xp: 650,  name: '重砲紙機', unlock: '爆裂彈',       main: '#34457c', trim: '#ff8a2b', glow: '#ffc94a' },
-      { xp: 1200, name: '星星紙機', unlock: '護盾加速回充', main: '#dce6f5', trim: '#1a9be0', glow: '#74e0ff' },
-      { xp: 2100, name: '黃金紙機', unlock: '五向全武裝',   main: '#ffc730', trim: '#3a55d8', glow: '#ffffff' }
+      { xp: 0,    name: '鐵皮小子', unlock: '脈衝機砲',     main: '#c3cede', trim: '#ff6a4a', glow: '#5fe8ff' },
+      { xp: 25,   name: '雙砲小子', unlock: '雙管機砲',     main: '#3f92ec', trim: '#ffffff', glow: '#ffe25e' },
+      { xp: 75,   name: '飛翼戰士', unlock: '三向散射',     main: '#17ab96', trim: '#ffe08a', glow: '#ffe25e' },
+      { xp: 160,  name: '飛彈戰士', unlock: '追蹤飛彈',     main: '#7a5fe0', trim: '#ffc94a', glow: '#8dffd2' },
+      { xp: 320,  name: '鋼甲隊長', unlock: '護衛僚機',     main: '#ea3560', trim: '#eaf0fa', glow: '#5fe8ff' },
+      { xp: 650,  name: '重砲隊長', unlock: '爆裂彈',       main: '#34509c', trim: '#ff8a2b', glow: '#ffd21a' },
+      { xp: 1200, name: '閃電戰將', unlock: '護盾加速回充', main: '#eef3fc', trim: '#1a9be0', glow: '#4fe3ff' },
+      { xp: 2100, name: '黃金戰神', unlock: '五向全武裝',   main: '#ffc21f', trim: '#3a55d8', glow: '#5ff0ff' }
     ];
     const BOSS_NAMES = ['鋼顎挖掘王', '霜翼母機', '熔核巨兵', '星蝕之眼'];
     const STAGE_NAMES = ['不夜城上空', '極地要塞', '熔岩裂谷', '星海前線'];
@@ -2739,7 +2739,7 @@
     }
 
     // =========================================================================
-    // 3.2 直向捲軸場景：美式漫畫戰場、紙飛機主角、機械軍團、彈幕（原創造型，全部用向量畫）
+    // 3.2 直向捲軸場景：美式漫畫戰場、鋼甲小英雄主角、機械軍團、彈幕（原創造型，全部用向量畫）
     // =========================================================================
     const fx = { phase: 0, kick: { '-1': 0, '1': 0 }, muzzle: 0, rings: [], sparks: [], levelFlash: 0, hurtFlash: 0, bombFlash: 0, bank: 0, scroll: 0, speed: 0, side: 1 };
     const bodySteer = new BodySteer();
@@ -2800,7 +2800,7 @@
       } else if (type === 'level') {
         fx.levelFlash = 1;
         audio.playLevelUp();
-        spawnFloatingText(`✈️ 紙飛機 Lv.${combat.level}：${data.unlock}`, data.glow, 50, 56);
+        spawnFloatingText(`🤖 鋼甲 Lv.${combat.level}：${data.unlock}`, data.glow, 50, 56);
       } else if (type === 'boss') {
         audio.boss = true;
         audio.playWarning();
@@ -3235,132 +3235,148 @@
       burst(x, y, S * 9, '#ffd21a', Math.floor(t * 14), 12); burst(x, y, S * 5.5, '#ffffff', Math.floor(t * 14) + 5, 10, 0);
     }
 
-    // 俯視飛行的主角：紙折的小飛機，粗墨線加平塗。等級越高，紙越大張、翼越多、武器越多
-    // 一片紙：平面色塊加一道摺痕，光從左上來，所以右半邊暗一點
-    function paper(u, pts, col, s = 1, dark = 0) {
-      gCtx.beginPath();
-      pts.forEach(([x, y], i) => gCtx[i ? 'lineTo' : 'moveTo'](x * s * u, y * u));
-      gCtx.closePath();
-      gCtx.fillStyle = mix(col, '#1a1450', dark * 0.8 + (s > 0 ? 0.2 : 0)); gCtx.strokeStyle = NAVY;
-      gCtx.lineWidth = Math.max(1.6, u * 0.021); gCtx.lineJoin = 'round';
-      gCtx.fill(); gCtx.stroke();
+    // ---- 主角：原創的 Q 版鋼甲小英雄。大頭盔、噴射靴，踏哪隻腳就揮哪邊的拳；等級越高，裝甲越厚、翼和武器越多 ----
+    // 圓角裝甲片：頂點當控制點畫成圓弧，左上亮面、右下暗面加網點
+    function shell(g, pts, col, s = 0) {
+      const p = s ? pts.map(([x, y]) => [x * s, y]) : pts.concat(pts.slice().reverse().map(([x, y]) => [-x, y]));
+      const trace = () => {
+        g.beginPath();
+        p.forEach(([x, y], i) => { const [a, b] = p[(i + 1) % p.length]; if (!i) { const [c, d] = p[p.length - 1]; g.moveTo((x + c) / 2, (y + d) / 2); } g.quadraticCurveTo(x, y, (x + a) / 2, (y + b) / 2); });
+        g.closePath();
+      };
+      const xs = p.map(a => a[0]), ys = p.map(a => a[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), k = Math.min(x1 - x0, y1 - y0) * 0.16;
+      trace(); g.fillStyle = mix(col, DUSK, 0.34); g.fill();
+      g.save(); g.clip();
+      dots(g, x0, y0, x1, y1, 0.13, mix(col, DUSK, 0.62), (x, y) => clamp((x - x0) / (x1 - x0) * 0.5 + (y - y0) / (y1 - y0) * 0.5 - 0.15, 0, 0.7));
+      g.translate(-k, -k * 0.8); trace(); g.fillStyle = col; g.fill();
+      g.translate(-k * 3.6, -k * 3.2); trace(); g.globalAlpha = 0.3; g.fillStyle = '#ffffff'; g.fill();
+      g.restore();
+      trace(); g.strokeStyle = NAVY; g.lineWidth = 0.075; g.lineJoin = 'round'; g.stroke();
     }
-    // 基本款紙飛機，w = 半邊翼展
-    function drawDart(u, w, main, trim, ruled) {
-      // 外輪廓先畫一圈特別粗的墨線
-      gCtx.beginPath(); [[0, -0.62], [w, 0.32], [0.12, 0.28], [0.05, 0.42], [-0.05, 0.42], [-0.12, 0.28], [-w, 0.32]].forEach(([x, y], i) => gCtx[i ? 'lineTo' : 'moveTo'](x * u, y * u)); gCtx.closePath();
-      gCtx.lineJoin = 'round'; gCtx.strokeStyle = NAVY; gCtx.lineWidth = Math.max(4, u * 0.065); gCtx.stroke();
-      for (const s of [-1, 1]) {
-        paper(u, [[0, -0.62], [w, 0.32], [0.12, 0.26]], main, s);
-        if (ruled) {               // 作業紙的藍線
-          gCtx.strokeStyle = 'rgba(80,140,220,0.5)'; gCtx.lineWidth = Math.max(1, u * 0.011);
-          gCtx.beginPath();
-          for (const k of [0.45, 0.6, 0.75, 0.9]) { gCtx.moveTo(s * u * (0.12 * k + 0.02), u * (-0.62 + 0.88 * k)); gCtx.lineTo(s * u * (w * k - 0.015), u * (-0.62 + 0.94 * k)); }
-          gCtx.stroke();
-        } else {
-          paper(u, [[w * 0.74, 0.076], [w, 0.32], [w * 0.66, 0.302]], trim, s);
-        }
-        paper(u, [[0, -0.62], [w * 0.5, -0.15], [0.07, -0.1]], mix(main, '#ffffff', 0.3), s);
-        paper(u, [[0, -0.62], [0.12, 0.26], [0.05, 0.42]], main, s, 0.14);
-        paper(u, [[0, -0.62], [0.05, 0.42], [0, 0.34]], main, s, 0.32);
-      }
+    // 一個零件畫一次就存成小圖；q = 一個單位幾像素，原點在圖的正中央
+    function heroPart(key, q, span, paint) {
+      return sprite(`h${key}${q.toFixed(1)}`, () => {
+        const c = newCanvas(q * span * 2, q * span * 2), g = c.getContext('2d');
+        g.translate(c.width / 2, c.height / 2); g.scale(q, q); paint(g);
+        return outlined(c, Math.max(1.5, q * 0.075));
+      });
     }
-    // 紙捲砲管
-    function paperTube(u, x, y, r, len, col, trim) {
-      gCtx.fillStyle = NAVY; gCtx.fillRect((x - r * 1.5) * u, (y - r * 0.5) * u, r * 3 * u, (len + r) * u);
-      gCtx.fillStyle = col; gCtx.fillRect((x - r) * u, y * u, r * 2 * u, len * u); gCtx.fillStyle = '#ffffff'; gCtx.fillRect((x - r * 0.7) * u, y * u, r * 0.5 * u, len * u);
-      gCtx.fillStyle = trim; gCtx.fillRect((x - r * 1.15) * u, (y + len * 0.2) * u, r * 2.3 * u, u * 0.035);
-      gCtx.fillStyle = NAVY; gCtx.beginPath(); gCtx.ellipse(x * u, y * u, r * u, r * 0.45 * u, 0, 0, Math.PI * 2); gCtx.fill();
+    const stamp = (img, x = 0, y = 0) => gCtx.drawImage(img, x - img.width / 2, y - img.height / 2);
+    const STEEL = '#b9c6dc';
+
+    function heroHead(q, lv, main, trim, eye) {
+      return heroPart(`head${lv}${main}`, q, 2, (g) => {
+        const both = (f) => { f(-1); f(1); };
+        if (lv >= 7) both(s => shell(g, [[0.6, -0.45], [0.95, -0.75], [1.5, -1.5], [1.42, -0.6], [1.05, 0], [0.75, 0]], lv >= 8 ? '#ffffff' : trim, s));   // 頭盔翼
+        both(s => shell(g, [[0.72, -0.3], [1.15, -0.32], [1.18, 0.32], [0.72, 0.36]], trim, s));                 // 耳側圓盤
+        shell(g, [[0, -1.02], [0.72, -1.02], [1.06, -0.4], [0.98, 0.42], [0.6, 0.86], [0, 0.86]], main);         // 頭盔
+        shell(g, [[0, 0.3], [0.5, 0.3], [0.66, 0.42], [0.42, 0.86], [0, 0.88]], mix(main, '#ffffff', 0.5));      // 護顎
+        g.strokeStyle = NAVY; g.lineWidth = 0.06; g.beginPath(); for (const x of [-0.16, 0, 0.16]) { g.moveTo(x, 0.52); g.lineTo(x, 0.7); } g.stroke();
+        poly(g, [[0, -0.2], [0.82, -0.4], [0.9, 0.02], [0.66, 0.36], [0.2, 0.4], [0, 0.3], [-0.2, 0.4], [-0.66, 0.36], [-0.9, 0.02], [-0.82, -0.4]], NAVY);   // 面罩
+        both(s => {                                                                                              // 又大又兇的發光眼
+          poly(g, [[s * 0.12, 0.0], [s * 0.74, -0.27], [s * 0.76, 0.04], [s * 0.56, 0.25], [s * 0.24, 0.25]], eye);
+          poly(g, [[s * 0.3, 0.03], [s * 0.62, -0.1], [s * 0.6, 0.06], [s * 0.48, 0.16], [s * 0.34, 0.16]], '#ffffff');
+        });
+        shell(g, lv >= 5 ? [[0, -1.5], [0.12, -1.45], [0.3, -0.5], [0, -0.22]] : [[0, -1.16], [0.14, -1.14], [0.2, -0.5], [0, -0.26]], trim);   // 額頭的脊
+        if (lv >= 8) lamp(g, 0, -0.62, 0.11, '#4fe3ff');
+      });
+    }
+
+    function heroBody(q, lv, main, trim, eye) {
+      return heroPart(`body${lv}`, q, 3.2, (g) => {
+        const both = (f) => { f(-1); f(1); }, dark = mix(main, DUSK, 0.35);
+        if (lv >= 8) both(s => shell(g, [[0.2, 0.2], [1.7, -0.7], [3.05, -1.5], [2.75, -0.3], [1.9, 0.5], [0.3, 0.7]], '#ffffff', s));
+        if (lv >= 7) both(s => shell(g, [[0.2, 0.5], [1.4, 0.9], [2.2, 1.9], [1.35, 1.7], [0.3, 1.2]], trim, s));
+        if (lv >= 3) both(s => {                                                                                 // 噴射翼
+          shell(g, [[0.2, 0.1], [1.5, -0.2], [2.5, 0.35], [2.6, 1.15], [1.9, 0.85], [1.3, 1.1], [0.2, 0.9]], trim, s);
+          shell(g, [[0.3, 0.25], [1.4, 0], [1.95, 0.3], [1.5, 0.75], [0.3, 0.75]], main, s);
+        });
+        if (lv >= 4) both(s => { for (const [x, y] of [[1.62, 0.1], [1.98, 0.28], [2.34, 0.48]]) {               // 翼下飛彈
+          shell(g, [[x - 0.14, y], [x + 0.14, y], [x + 0.14, y + 0.75], [x - 0.14, y + 0.75]], '#ffffff', s);
+          shell(g, [[x, y - 0.42], [x + 0.17, y + 0.12], [x - 0.17, y + 0.12]], '#ff4b4b', s);
+        } });
+        if (lv >= 6) both(s => {                                                                                 // 肩上重砲
+          shell(g, [[0.98, -1.75], [1.42, -1.75], [1.42, 0.5], [0.98, 0.5]], '#8d9abb', s);
+          shell(g, [[0.9, -1.95], [1.5, -1.95], [1.5, -1.5], [0.9, -1.5]], '#ff8a2b', s);
+          oval(g, s * 1.2, -1.74, 0.17, 0.1, NAVY);
+        });
+        both(s => {                                                                                              // 腿和噴射靴
+          shell(g, [[0.08, 0.95], [0.5, 0.9], [0.52, 1.5], [0.14, 1.5]], STEEL, s);
+          shell(g, [[0.06, 1.28], [0.6, 1.22], [0.74, 1.95], [0.06, 1.98]], main, s);
+          shell(g, [[0.1, 1.78], [0.7, 1.74], [0.72, 2.04], [0.1, 2.06]], trim, s);
+        });
+        shell(g, [[0, 0.1], [0.75, 0.12], [0.86, 0.55], [0.5, 1.2], [0, 1.28]], main);                           // 身體
+        shell(g, [[0, 0.95], [0.5, 0.9], [0.36, 1.28], [0, 1.36]], dark);
+        // 胸口閃電
+        for (const [w, c] of [[0.2, NAVY], [0, eye]]) { const b = [[0.1, 0.3], [-0.24, 0.72], [-0.02, 0.72], [-0.1, 1.04], [0.24, 0.6], [0.02, 0.6]]; poly(g, b, c); if (w) { g.strokeStyle = NAVY; g.lineWidth = w; g.lineJoin = 'round'; g.stroke(); } }
+      });
+    }
+
+    // 手臂朝上出拳，原點在肩膀
+    function heroArm(q, lv, main, trim, s) {
+      return heroPart(`arm${lv}${s}`, q, 2.4, (g) => {
+        const fat = lv >= 6 ? 0.1 : lv >= 4 ? 0.05 : 0;
+        shell(g, [[-0.16, 0.16], [0.26, 0.2], [0.62, -0.5], [0.22, -0.6]], STEEL, s);
+        if (lv >= 2) { const x = 0.86 + fat; shell(g, [[x - 0.13, -1.5], [x + 0.13, -1.5], [x + 0.13, -0.4], [x - 0.13, -0.4]], '#8d9abb', s); oval(g, s * x, -1.4, 0.09, 0.06, NAVY); }   // 前臂機砲
+        shell(g, [[0.12 - fat, -1.05], [0.78 + fat, -1.05], [0.72 + fat, -0.25], [0.24 - fat, -0.25]], main, s);  // 前臂
+        shell(g, [[0.06 - fat, -1.18], [0.84 + fat, -1.18], [0.82 + fat, -0.86], [0.08 - fat, -0.86]], trim, s);
+        shell(g, [[0.1, -1.72], [0.78, -1.72], [0.84, -1.1], [0.06, -1.1]], mix(main, '#ffffff', 0.25), s);      // 拳頭
+        g.strokeStyle = NAVY; g.lineWidth = 0.06; g.lineCap = 'round'; g.beginPath(); for (const x of [0.3, 0.46, 0.62]) { g.moveTo(s * x, -1.56); g.lineTo(s * x, -1.36); } g.stroke();
+        const k = lv >= 5 ? 1.3 : 1;                                                                             // 肩甲，5 級起加大
+        shell(g, [[-0.34 * k, -0.3 * k], [0.36 * k, -0.4 * k], [0.46 * k, 0.26 * k], [-0.22 * k, 0.36 * k]], main, s);
+        if (lv >= 5) shell(g, [[-0.2, -0.22], [0.34, -0.32], [0.42, 0], [-0.16, 0.06]], trim, s);
+      });
     }
 
     function drawHero() {
-      const lv = combat.level, u = field.S * (21 + lv * 1.5), A = ARMOR_LEVELS[lv - 1];
+      const lv = combat.level, u = field.S * (18 + lv * 1.25), A = ARMOR_LEVELS[lv - 1], q = u * 0.3;
       const power = state.overdrive ? 1 : combat.effort, t = performance.now() / 1000;
       const X0 = X(combat.p.x), Y0 = Y(combat.p.y) + Math.sin(t * 3) * u * 0.015;
-      const w = 0.4 + lv * 0.014;
 
-      // 地面影子：飛機的形狀
-      gCtx.fillStyle = 'rgba(20,20,60,0.4)';
-      gCtx.beginPath();
-      [[0, -0.62], [w, 0.32], [0.05, 0.42], [-0.05, 0.42], [-w, 0.32]].forEach(([x, y], i) => gCtx[i ? 'lineTo' : 'moveTo'](X0 + (x + 0.3) * u, Y0 + (y + 0.42) * u));
-      gCtx.fill();
+      // 地面影子
+      oval(gCtx, X0 + u * 0.3, Y0 + u * 0.5, u * (lv >= 3 ? 0.5 : 0.32), u * 0.26, 'rgba(20,20,60,0.4)');
 
       gCtx.save();
       gCtx.translate(X0, Y0);
       gCtx.rotate(fx.bank * 0.32 + Math.sin(t * 2.1) * 0.025);
-      gCtx.scale(1 - Math.abs(fx.bank) * 0.25, 1);
       // 受擊後短暫閃爍
       if (combat.safe > 0 && Math.floor(performance.now() / 70) % 2) gCtx.globalAlpha = 0.45;
 
       // 8 級或核心全開：背後的漫畫爆炸星形
       if (lv >= 8 || state.overdrive) {
-        burst(0, 0, u * 0.86, '#ffd21a', Math.floor(t * 3), 16, u * 0.03);
-        burst(0, 0, u * 0.7, '#fff3a8', Math.floor(t * 3) + 3, 16, 0);
+        burst(0, 0, u * 0.92, '#ffd21a', Math.floor(t * 3), 16, u * 0.03);
+        burst(0, 0, u * 0.74, '#fff3a8', Math.floor(t * 3) + 3, 16, 0);
       }
 
-      // 噴射：哪隻腳踏地，哪邊噴得長；3 級起多兩具，7 級再多兩具
+      // 噴射：哪隻腳踏地，哪邊噴得長；3 級起翼上多兩具，7 級再多兩具
       for (const s of [-1, 1]) {
-        const len = u * (0.14 + power * 0.28 + fx.kick[s] * 0.22) * (0.85 + Math.random() * 0.3);
-        flame(s * u * 0.07, u * 0.36, u * 0.05, len);
-        if (lv >= 3) flame(s * u * 0.26, u * 0.32, u * 0.045, len * 0.8);
-        if (lv >= 7) flame(s * u * 0.44, u * 0.36, u * 0.04, len * 0.65);
+        const len = u * (0.16 + power * 0.28 + fx.kick[s] * 0.24) * (0.85 + Math.random() * 0.3);
+        if (lv >= 3) flame(s * q * 1.5, q * 0.85, u * 0.05, len * 0.8);
+        if (lv >= 7) flame(s * q * 2.2, q * 1, u * 0.045, len * 0.7);
+        flame(s * q * 0.4, q * 1.95, u * 0.065, len);
       }
 
-      for (const s of [-1, 1]) {
-        gCtx.save();
-        gCtx.scale(1 - fx.kick[s] * 0.07, 1);     // 踏步時那一側的翼拍一下
-        if (lv >= 7) paper(u, [[0.06, 0.1], [0.34, 0.66], [0.2, 0.6], [0.05, 0.42]], A.trim, s);           // 尾翼
-        if (lv >= 8) paper(u, [[0.04, -0.3], [w + 0.4, -0.02], [w + 0.24, 0.12], [0.1, 0.12]], A.trim, s); // 第三層翼
-        if (lv >= 3) {                                                                                     // 第二層翼
-          const q = w + 0.06 + lv * 0.018;
-          paper(u, [[0.05, -0.2], [q, 0.26], [q + 0.02, 0.46], [0.1, 0.3]], A.trim, s, 0.04);
-          paper(u, [[q - 0.1, 0.19], [q, 0.26], [q + 0.02, 0.46], [q - 0.09, 0.42]], A.main, s);
-        }
-        if (lv >= 6) paper(u, [[0.02, -0.46], [0.32, -0.3], [0.3, -0.2], [0.06, -0.22]], A.trim, s);       // 前翼
-        gCtx.restore();
+      stamp(heroBody(q, lv, A.main, A.trim, A.glow));
+      for (const s of [-1, 1]) {   // 踏步時那一側出拳
+        const y = q * (0.42 - fx.kick[s] * 0.6), x = s * q * 1.02;
+        stamp(heroArm(q, lv, A.main, A.trim, s), x, y);
+        if (s === fx.side && fx.muzzle > 0.15) burst(x + s * q * 0.5, y - q * 1.95, u * (0.07 + fx.muzzle * 0.08), '#ffe14a', combat.kills + s, 8, u * 0.016);
       }
-
-      drawDart(u, w, A.main, A.trim, lv === 1);
-
-      const rec = fx.muzzle * 0.05;
-      for (const s of [-1, 1]) {
-        if (lv >= 2) {             // 紙捲砲管，6 級變粗
-          const r = lv >= 6 ? 0.055 : 0.034, y = -0.3 + rec;
-          if (fx.muzzle > 0.15) burst(s * u * 0.25, u * (y - 0.04), u * (0.05 + fx.muzzle * 0.07), '#ffe14a', combat.kills + s, 7, u * 0.016);
-          paperTube(u, s * 0.25, y, r, 0.42, '#a3b0ca', lv >= 6 ? '#ff8a2b' : A.trim);
-        }
-        if (lv >= 4) for (let i = 0; i < 2; i++) { // 翼上的小紙飛彈
-          const x = s * (0.335 + i * 0.075) * u, y = (0.13 + i * 0.08) * u, q = u * 0.15;
-          gCtx.save(); gCtx.translate(x, y);
-          for (const k of [-1, 1]) paper(q, [[0, -0.7], [0.3, 0.45], [0, 0.25]], '#ff5a52', k);
-          gCtx.restore();
-        }
-      }
-      if (lv < 2 && fx.muzzle > 0.15) burst(0, -u * 0.67, u * (0.05 + fx.muzzle * 0.07), '#ffe14a', combat.kills, 7, u * 0.016);
-      if (lv >= 7) {               // 摺紙星星
-        for (let i = 0; i < 5; i++) {
-          gCtx.save(); gCtx.translate(0, u * 0.06); gCtx.rotate(i * Math.PI * 0.4);
-          for (const k of [-1, 1]) paper(u * 0.3, [[0, -0.5], [0.13, -0.18], [0, 0]], '#ffe27a', k);
-          gCtx.restore();
-        }
-      }
+      stamp(heroHead(q, lv, A.main, A.trim, A.glow), 0, -q * (0.55 + (fx.kick[1] + fx.kick[-1]) * 0.06));
       gCtx.restore();
 
-      // 隊友：兩架小紙飛機
+      // 隊友：兩架小鋼甲僚機
       if (lv >= 5) for (const s of [-1, 1]) {
-        const q = field.S * 9;
-        gCtx.save();
-        gCtx.translate(X0 + s * field.S * 14, Y0 - field.S * 9 + Math.sin(t * 3 + s) * field.S * 0.7);
-        flame(0, q * 0.36, q * 0.1, q * 0.5);
-        drawDart(q, 0.45, s < 0 ? '#22b8a6' : '#ff8a2b', '#ffffff', false);   // 左右兩位隊友，各有自己的顏色
-        gCtx.restore();
+        const k = field.S * 2.4, x = X0 + s * field.S * 18, y = Y0 - field.S * 12 + Math.sin(t * 3 + s) * field.S * 0.7;
+        flame(x, y + k * 0.75, k * 0.3, k * 1.5);
+        stamp(heroHead(k, 1, s < 0 ? '#22b8a6' : '#ff8a2b', '#ffffff', '#fff27a'), x, y);
       }
       // 護盾受擊
       if (fx.hurtFlash > 0.02) {
         gCtx.globalAlpha = Math.min(1, fx.hurtFlash * 1.2);
         for (const [cl, lw] of [['#ffffff', field.S * 1.5], [combat.overheat > 0 ? '#ef6570' : '#6fcdf0', field.S * 0.7]]) {
           gCtx.strokeStyle = cl; gCtx.lineWidth = lw;
-          gCtx.beginPath(); gCtx.arc(X0, Y0, u * 0.6, 0, Math.PI * 2); gCtx.stroke();
+          gCtx.beginPath(); gCtx.arc(X0, Y0, u * 0.68, 0, Math.PI * 2); gCtx.stroke();
         }
         gCtx.globalAlpha = 1;
       }
@@ -3763,7 +3779,7 @@
         : `⚡ COMBO x${state.combo}`;
 
       const next = ARMOR_LEVELS[combat.level];
-      document.getElementById('armorName').textContent = `✈️ Lv.${combat.level} ${ARMOR_LEVELS[combat.level - 1].name}`;
+      document.getElementById('armorName').textContent = `🤖 Lv.${combat.level} ${ARMOR_LEVELS[combat.level - 1].name}`;
       document.getElementById('armorNext').textContent = next ? `下一級：${next.unlock}` : '最高級';
       document.getElementById('armorFill').style.width = `${combat.levelProgress() * 100}%`;
       const down = combat.overheat > 0;
