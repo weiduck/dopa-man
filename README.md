@@ -1,10 +1,10 @@
-# NEON STRIDE 原地跑步遊戲 🏃
+# Dopa Runner 原地跑步遊戲 🏃
 
 對著電腦鏡頭原地跑，畫面裡的霓虹賽道就跟著前進。跟上節拍加分，能量滿了進入 8 秒雙倍分數。
 
 ## 怎麼打開
 
-線上玩：<https://weiduck.github.io/neon-stride/>（要允許瀏覽器使用鏡頭）
+線上玩：<https://weiduck.github.io/dopa-runner/>（要允許瀏覽器使用鏡頭）
 
 也可以下載後自己開：單一 `index.html`，用瀏覽器開就好。鏡頭模式需要網路（骨架辨識 MediaPipe Pose 從 CDN 載入）。影像只在瀏覽器裡算，不上傳、不存檔。
 
