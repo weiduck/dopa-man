@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Dopa DJ：讓 Dopa Man 網頁能叫這台 Mac 的「音樂」App 換歌。
 
-只聽本機（127.0.0.1），只接受遊戲網頁的要求，只做五件事：
-看歌單、看現在播什麼、播歌單裡的某一首、暫停、記住每首歌的 BPM。不連外、不改歌單。
-BPM 存在這台 Mac 的 ~/Library/Application Support/Dopa DJ/bpm.json（只有歌曲代號和數字）。
+只聽本機（127.0.0.1），只接受遊戲網頁的要求，只做六件事：
+看歌單、看現在播什麼、播歌單裡的某一首、暫停、記住每首歌的 BPM、找歌詞。不改歌單。
+只有找歌詞會連外：把歌名、表演者、長度傳給 lrclib.net，每首找到後就不再問。
+BPM 和歌詞存在這台 Mac 的 ~/Library/Application Support/Dopa DJ/（bpm.json、lyrics.json）。
 用法：python3 dopa-dj.py [--playlist 歌單名稱] [--open]
 """
-import argparse, json, os, re, subprocess, sys, threading
+import argparse, json, os, re, subprocess, sys, threading, time, unicodedata
+import urllib.error, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = 8798
@@ -15,6 +17,9 @@ ORIGINS = {'https://weiduck.github.io'}
 FAVORITES = ['喜好歌曲', '最愛歌曲', 'Favorite Songs', 'Favourite Songs']
 
 BOOK = os.path.expanduser('~/Library/Application Support/Dopa DJ/bpm.json')
+LYRICS = os.path.join(os.path.dirname(BOOK), 'lyrics.json')
+LRCLIB = 'https://lrclib.net/api/'
+RETRY = 7 * 86400          # 找不到歌詞的歌，七天後再問一次
 
 # 參數都用 argv 傳進去，不拼進程式碼
 SCRIPT = '''
@@ -80,6 +85,93 @@ end run
 '''
 
 lock = threading.Lock()
+lyric_lock = threading.Lock()      # 找歌詞要連外，不能卡住換歌
+
+# 簡體和正體互轉，用 macOS 內建的
+HAN = """function run(a){ObjC.import('Foundation');
+return a.slice(1).map(s=>$(s).stringByApplyingTransformReverse(a[0],false).js).join(String.fromCharCode(31))}"""
+
+
+def han(way, *texts):
+    r = subprocess.run(['osascript', '-l', 'JavaScript', '-', way, *texts], input=HAN, capture_output=True, text=True, timeout=20)
+    out = r.stdout.rstrip('\n').split('\x1f')
+    return out if not r.returncode and len(out) == len(texts) else list(texts)
+
+
+def traditional(lines):
+    """簡體歌詞轉成正體；日文和本來就是正體的不動"""
+    text = '\n'.join(lines)
+    if not re.search('[\u4e00-\u9fff]', text) or re.search('[\u3040-\u30ff]', text):
+        return lines
+    hans, hant = han('Hant-Hans', text)[0], han('Hans-Hant', text)[0]
+    changed = lambda other: sum(a != b for a, b in zip(text, other))
+    out = hant.split('\n')
+    return out if changed(hant) > changed(hans) and len(out) == len(lines) else lines
+
+
+CREDIT = re.compile(r'^(作?[词詞曲]|[编編]曲|作[词詞曲者].{0,4}|制作.{0,4}|[製制]作.{0,4}|[监監][制製]|混音.{0,4}|[录錄]音.{0,4}|母[带帶].{0,4}|和[声聲]|吉他|[贝貝]斯|鼓|原唱|演唱|歌手|[发發]行.{0,4}|出品.{0,4}|OP|SP|Lyrics by|Composed by|Produced by)\s*[:：]', re.I)
+
+
+def parse(lrc):
+    """LRC 變成 [[秒, 句子], ...]；空句子是間奏，留著好讓上一句消失"""
+    rows, tag = [], re.compile(r'\[(\d+):(\d+(?:[.:]\d+)?)\]')
+    for raw in lrc.splitlines():
+        at = tag.findall(raw)
+        text = re.sub(r'<\d+:\d+(?:\.\d+)?>', '', tag.sub('', raw)).strip()[:200]
+        if not CREDIT.match(text):
+            rows += [[round(int(m) * 60 + float(s.replace(':', '.')), 2), text] for m, s in at]
+    rows.sort(key=lambda r: r[0])
+    return rows[:500]
+
+
+def plain(s):
+    """比對用：只留字母、數字和漢字"""
+    return ''.join(c for c in unicodedata.normalize('NFKC', s).casefold() if c.isalnum())
+
+
+def ask(path, **q):
+    req = urllib.request.Request(LRCLIB + path + '?' + urllib.parse.urlencode(q), headers={'User-Agent': 'DopaDJ/1.0'})
+    try:
+        with urllib.request.urlopen(req, timeout=12) as r:
+            return json.loads(r.read(3_000_000))
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise
+
+
+def choose(song, hits):
+    """表演者要對、長度差 2.5 秒以內才用，免得拿到別的版本、時間全錯。song 和 hits 都先轉成簡體"""
+    name, short, artist = plain(song['name']), plain(bare(song['name'])), plain(song['artist'])
+    good = []
+    for h in hits:
+        n, a, gap = plain(h['name']), plain(h['artist']), abs(h['duration'] - song['duration'])
+        if gap <= 2.5 and short and short in n and a and artist and (a in artist or artist in a):
+            good.append((n != name, gap, h['lrc']))
+    return min(good, key=lambda g: g[:2])[2] if good else ''
+
+
+def bare(name):
+    return re.sub(r'[(（\[【].*?[)）\]】]', '', name).strip() or name
+
+
+def find_lyrics(song):
+    hit = ask('get', track_name=song['name'], artist_name=song['artist'], duration=round(song['duration']))
+    if hit and hit.get('syncedLyrics'):
+        return hit['syncedLyrics']
+    name, artist = han('Hant-Hans', song['name'], song['artist'])
+    s = dict(song, name=name, artist=artist)
+    for q in (f'{bare(name)} {artist.strip("_ ")}', bare(name)):
+        hits = [dict(name=h.get('trackName') or '', artist=h.get('artistName') or '', duration=h.get('duration') or 0, lrc=h['syncedLyrics'])
+                for h in ask('search', q=q) or [] if h.get('syncedLyrics')]
+        if hits:
+            flat = han('Hant-Hans', *[h[k] for h in hits for k in ('name', 'artist')])
+            for i, h in enumerate(hits):
+                h['name'], h['artist'] = flat[2 * i:2 * i + 2]
+        lrc = choose(s, hits)
+        if lrc:
+            return lrc
+    return ''
 
 
 def music(*args, timeout=20):
@@ -104,6 +196,34 @@ class DJ:
                 self.book = {k: float(v) for k, v in json.load(f).items()}
         except (OSError, ValueError, AttributeError, TypeError):
             self.book = {}
+        try:
+            with open(LYRICS) as f:
+                self.words = {k: v for k, v in json.load(f).items() if isinstance(v['lines'], list)}
+        except (OSError, ValueError, AttributeError, TypeError, KeyError):
+            self.words = {}
+
+    def lyrics(self, sid, shift=None):
+        """歌詞和這首的時間微調（秒，正的＝歌詞晚一點出來）"""
+        song = next((s for s in self.songs if s['id'] == sid), None)
+        if not song:
+            raise ValueError('歌單裡沒有這首')
+        w = self.words.get(sid)
+        if not w or (not w['lines'] and time.time() - w.get('checked', 0) > RETRY):
+            rows = parse(find_lyrics(song))
+            texts = traditional([t for _, t in rows])
+            w = dict(lines=[[r[0], t] for r, t in zip(rows, texts)], shift=0, checked=int(time.time()))
+            self.keep(sid, w)
+        if shift is not None:
+            w = dict(w, shift=round(max(-15.0, min(15.0, shift)), 1))
+            self.keep(sid, w)
+        return dict(id=sid, lines=w['lines'], shift=w.get('shift', 0))
+
+    def keep(self, sid, w):
+        self.words[sid] = w
+        os.makedirs(os.path.dirname(LYRICS), exist_ok=True)
+        with open(LYRICS + '.tmp', 'w') as f:
+            json.dump(self.words, f, ensure_ascii=False)
+        os.replace(LYRICS + '.tmp', LYRICS)
 
     def learn(self, sid, bpm):
         if sid not in {s['id'] for s in self.songs}:
@@ -183,16 +303,16 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def run(self, work):
+    def run(self, work, gate=lock):
         if not self.allowed():
             return self.reply(403, dict(error='只接受 Dopa Man 網頁'))
         try:
-            with lock:
+            with gate:
                 data = work()
         except ValueError as e:
             return self.reply(400, dict(error=str(e)))
         except Exception as e:
-            print('音樂 App 沒有照做：', e, flush=True)
+            print('找不到歌詞：' if gate is lyric_lock else '音樂 App 沒有照做：', e, flush=True)
             denied = '-1743' in str(e)
             return self.reply(500, dict(error='denied' if denied else str(e)[:200]))
         self.reply(200, data)
@@ -223,12 +343,21 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError('BPM 不合理')
             return self.dj.learn(sid, b['bpm'])
 
+        def lyrics():
+            b, sid = body()
+            shift = b.get('shift')
+            if shift is not None and (type(shift) not in (int, float) or not abs(shift) < 1000):
+                raise ValueError('時間不合理')
+            return self.dj.lyrics(sid, shift)
+
         def play():
             b, sid = body()
             s = self.dj.play(sid, float(b.get('fade', 2)))
             print('▶', s.get('name', ''), flush=True)
             return s
 
+        if self.path == '/lyrics':
+            return self.run(lyrics, lyric_lock)
         work = {'/play': play, '/bpm': learn, '/pause': self.dj.pause}.get(self.path)
         self.run(work) if work else self.reply(404)
 
