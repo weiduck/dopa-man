@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 """Dopa DJ：讓 Dopa Man 網頁能叫這台 Mac 的「音樂」App 換歌。
 
-只聽本機（127.0.0.1），只接受遊戲網頁的要求，只做四件事：
-看歌單、看現在播什麼、播歌單裡的某一首、暫停。不連外、不存檔、不改歌單。
+只聽本機（127.0.0.1），只接受遊戲網頁的要求，只做五件事：
+看歌單、看現在播什麼、播歌單裡的某一首、暫停、記住每首歌的 BPM。不連外、不改歌單。
+BPM 存在這台 Mac 的 ~/Library/Application Support/Dopa DJ/bpm.json（只有歌曲代號和數字）。
 用法：python3 dopa-dj.py [--playlist 歌單名稱] [--open]
 """
-import argparse, json, re, subprocess, sys, threading
+import argparse, json, os, re, subprocess, sys, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = 8798
 GAME = 'https://weiduck.github.io/dopa-man/'
 ORIGINS = {'https://weiduck.github.io'}
 FAVORITES = ['喜好歌曲', '最愛歌曲', 'Favorite Songs', 'Favourite Songs']
+
+BOOK = os.path.expanduser('~/Library/Application Support/Dopa DJ/bpm.json')
 
 # 參數都用 argv 傳進去，不拼進程式碼
 SCRIPT = '''
@@ -96,6 +99,23 @@ def num(s):
 class DJ:
     def __init__(self, name):
         self.name, self.songs = name, []
+        try:
+            with open(BOOK) as f:
+                self.book = {k: float(v) for k, v in json.load(f).items()}
+        except (OSError, ValueError, AttributeError, TypeError):
+            self.book = {}
+
+    def learn(self, sid, bpm):
+        if sid not in {s['id'] for s in self.songs}:
+            raise ValueError('歌單裡沒有這首')
+        if not 50 <= bpm <= 220:
+            raise ValueError('BPM 不合理')
+        self.book[sid] = round(bpm, 1)
+        os.makedirs(os.path.dirname(BOOK), exist_ok=True)
+        with open(BOOK + '.tmp', 'w') as f:
+            json.dump(self.book, f, indent=1)
+        os.replace(BOOK + '.tmp', BOOK)
+        return dict(id=sid, bpm=self.book[sid])
 
     def find(self):
         names = music('playlists').split('\n')
@@ -109,7 +129,7 @@ class DJ:
             raise RuntimeError('找不到歌單')
         rows = [r.split('\x1f') for r in music('list', name).split('\n') if r]
         # 下架的歌播不出來，先拿掉
-        self.songs = [dict(id=r[0], name=r[1], artist=r[2], duration=num(r[3])) for r in rows
+        self.songs = [dict(id=r[0], name=r[1], artist=r[2], duration=num(r[3]), bpm=self.book.get(r[0], 0)) for r in rows
                       if len(r) == 5 and r[4] not in ('no longer available', 'removed', 'error', 'not uploaded')]
         self.playlist = name
         return dict(playlist=name, songs=self.songs)
@@ -190,16 +210,26 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(413)
         raw = self.rfile.read(size)
 
-        def play():
+        def body():
             b = json.loads(raw or b'{}')
             sid = b.get('id') if isinstance(b, dict) else None
             if not isinstance(sid, str) or not re.fullmatch(r'[0-9A-F]{16}', sid):
                 raise ValueError('歌曲代號不對')
+            return b, sid
+
+        def learn():
+            b, sid = body()
+            if type(b.get('bpm')) not in (int, float):
+                raise ValueError('BPM 不合理')
+            return self.dj.learn(sid, b['bpm'])
+
+        def play():
+            b, sid = body()
             s = self.dj.play(sid, float(b.get('fade', 2)))
             print('▶', s.get('name', ''), flush=True)
             return s
 
-        work = {'/play': play, '/pause': self.dj.pause}.get(self.path)
+        work = {'/play': play, '/bpm': learn, '/pause': self.dj.pause}.get(self.path)
         self.run(work) if work else self.reply(404)
 
     def log_message(self, *a):

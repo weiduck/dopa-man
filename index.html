@@ -941,6 +941,22 @@
     .hr-track { position: relative; }
     #hrMark { position: absolute; top: -2px; bottom: -2px; width: 5px; margin-left: -2px; background: var(--ink); }
     #musicSource { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* 正在播放：歌名和表演者，放在戰場最上方中間，不擋主角和底部的倒數 */
+    .now-playing { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: min(44vw, 560px); padding: 1px 14px 1px 8px; background: #fffaf0; color: var(--ink); border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); pointer-events: none; }
+    .now-playing.hidden { display: none; }
+    @media (min-width: 980px) { .now-playing:not(.hidden) ~ .challenge-banner { top: 116px; } }   /* 讓位給歌名和首領血條 */
+    @media (max-width: 979px) { .now-playing { max-width: calc(100vw - 376px); } }
+    @media (max-width: 639px) { .now-playing { display: none; } }
+    .now-playing > i { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--ink); background: radial-gradient(circle, #fffaf0 0 4px, #d9452f 5px 10px, #1d2440 11px); animation: np-spin 2.4s linear infinite; }
+    .now-playing > div { min-width: 0; }
+    .now-playing b, .now-playing span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .now-playing b { font-size: 18px; line-height: 1.25; font-weight: 900; }
+    .now-playing span { font-size: 13px; line-height: 1.25; font-weight: 700; color: #2c6490; }
+    .now-playing span:empty { display: none; }
+    .now-playing.fresh { animation: np-in 0.5s cubic-bezier(0.2, 1.5, 0.4, 1); }
+    @keyframes np-in { from { transform: translate(-50%, -90px); } }
+    @keyframes np-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .now-playing, .now-playing > i { animation: none !important; } }
     .bpm-sync { justify-content: space-between; margin-top: 3px; }
     .bpm-sync .beat-judge { text-align: left; }
     .bpm-sync.hidden { display: none; }
@@ -1131,6 +1147,7 @@
         </div>
       </div>
     </div>
+    <div class="now-playing hidden" id="nowPlaying"><i></i><div><b id="npTitle"></b><span id="npArtist"></span></div></div>
     <div class="challenge-banner" id="challengeBanner">🔥 突發衝刺挑戰！</div>
   </div>
 
@@ -1791,6 +1808,7 @@
         this.cand = []; this.away = []; this.off = 0;
         this.version = 0;            // 換拍子就加一
         this.weak = 0; this.calm = 99; this.surge = 0;
+        this.known = 0; this.doubt = 0;   // 已經知道這首歌的 BPM（DJ 記的）：只找拍點，不重猜快慢
       }
 
       // 一格 10 毫秒的頻段能量，t 是這一格的時間（秒）
@@ -1807,11 +1825,20 @@
         for (let b = 0; b < 6; b++) f += Math.min(2.5, Math.max(0, L[b] - this.prev[0][b])) * (b === 0 ? 1.6 : 1);
         this.flux.push(f); if (this.flux.length > 1000) this.flux.shift();
         this.loud.push(total); if (this.loud.length > 1200) this.loud.shift();
-        if (++this.sinceEst >= 50 && this.flux.length >= 500) { this.sinceEst = 0; this.follow(this.estimate(), cadence); }
+        if (++this.sinceEst >= 50 && this.flux.length >= 500) {
+          this.sinceEst = 0;
+          let e = this.estimate(this.known);
+          // 連續 20 秒都對不上、又清楚聽到別的拍子，就不再相信記得的 BPM
+          if (this.known && e.conf < 0.07) {
+            const free = this.estimate();
+            if (free.conf > 0.2 && ++this.doubt >= 40) { this.known = 0; e = free; }
+          } else this.doubt = 0;
+          this.follow(e, cadence);
+        }
       }
 
-      // 目前這 10 秒的拍子：{ bpm, conf, beatT }
-      estimate() {
+      // 目前這 10 秒的拍子：{ bpm, conf, beatT }。給了 known 就只在它附近微調
+      estimate(known = 0) {
         const n = this.flux.length, x = new Float64Array(n), W = 40;
         let sum = 0;
         for (let i = 0; i < Math.min(W, n); i++) sum += this.flux[i];
@@ -1827,8 +1854,8 @@
         for (let l = 0; l < 490 && l < n - 60; l++) { let s = 0; for (let i = l; i < n; i++) s += x[i] * x[i - l]; ac[l] = s / (n - l); }
         if (ac[0] <= 1e-9) return { bpm: 0, conf: 0, beatT: 0 };
         const at = (l) => { const i = Math.round(l); return i + 1 < 490 ? Math.max(ac[i - 1], ac[i], ac[i + 1]) : 0; };
-        let best = 0, top = -1;
-        for (let bpm = 62; bpm <= 200; bpm *= 1.006) {
+        let best = known, top = -1;
+        if (!known) for (let bpm = 62; bpm <= 200; bpm *= 1.006) {
           const l = 6000 / bpm;
           const s = (at(l) + at(l * 2) + at(l * 3) * 0.5 + at(l * 4)) / 3.5 * Math.exp(-0.5 * (Math.log2(bpm / 128) / 0.75) ** 2);
           if (s > top) { top = s; best = bpm; }
@@ -1852,7 +1879,7 @@
       // 鎖定之後慢慢跟；換歌要連續好幾次都聽到新的拍子才換
       follow(e, cadence) {
         this.conf += (e.conf - this.conf) * 0.4;
-        const good = e.conf > 0.13;
+        const good = e.conf > (this.known ? 0.07 : 0.13);
         this.weak = good ? 0 : this.weak + 1;
         this.watchLoudness();
         if (!good) return;
@@ -3966,6 +3993,20 @@
         } finally { clearTimeout(timer); }
       }
 
+      // 讀歌單。BPM 以小程式存的為準；小程式還不知道的，把這個瀏覽器記得的給它
+      take(songs) {
+        this.songs = songs;
+        for (const s of songs) {
+          if (s.bpm) this.book[s.id] = s.bpm;
+          else if (this.book[s.id]) this.save(s.id, this.book[s.id]);
+        }
+      }
+      save(id, bpm) {
+        this.book[id] = bpm;
+        try { localStorage.setItem(DJ_KEY, JSON.stringify(this.book)); } catch { /* 不能存就只記這次 */ }
+        this.call('/bpm', { id, bpm }).catch(err => console.warn('BPM 沒存進小程式：', err));
+      }
+
       stepOf(id) { const b = this.book[id]; return b ? b * stepsPerBeat(b) : 0; }
       get position() { return this.now ? this.now.position + (this.now.state === 'playing' ? (performance.now() - this.at) / 1000 : 0) : 0; }
 
@@ -3987,7 +4028,7 @@
         await myMusic.listen();
         if (myMusic.mode !== 'mic') return;
         const job = ++this.job;
-        this.on = true; this.songs = list.songs; this.playlist = list.playlist;
+        this.on = true; this.playlist = list.playlist; this.take(list.songs);
         this.seen(await this.call('/now'));
         if (job !== this.job) return;
         this.wasPlaying = this.now.state === 'playing';
@@ -4010,7 +4051,7 @@
           if (job !== this.job) return;
           if (this.switching) continue;
           try {
-            if (++this.ticks % 15 === 0) { const l = await this.call('/list'); if (l.songs.length) this.songs = l.songs; }  // 中途加歌也抓得到
+            if (++this.ticks % 15 === 0) { const l = await this.call('/list'); if (l.songs.length) this.take(l.songs); }  // 中途加歌也抓得到
             const n = await this.call('/now');
             if (job !== this.job) return;
             if (this.switching) continue;
@@ -4039,19 +4080,19 @@
         const f = myMusic.finder, bpm = this.book[this.now.id] || 0;
         this.since = performance.now(); this.good = 0; this.last = 0;
         f.reset();
-        if (bpm) { f.lock({ bpm, beatT: audio.ctx.currentTime }); f.off = 5; }
+        if (bpm) { f.lock({ bpm, beatT: audio.ctx.currentTime }); f.off = 5; f.known = bpm; }
       }
 
-      // 新歌播 12 秒後，拍子連續 8 秒穩定才記下來
+      // 新歌播 12 秒後，拍子連續 8 秒穩定才記下來；和已知的差很多時，要穩定 30 秒才改
       learn(sec) {
         const f = myMusic.finder;
         if (this.now.state !== 'playing' || !f.bpm || f.weak || f.conf < 0.2 || performance.now() - this.since < 12000) { this.good = 0; return; }
         this.good = this.last && Math.abs(f.bpm / this.last - 1) < 0.02 ? this.good + sec : 0;
         this.last = f.bpm;
-        if (this.good < 8) return;
+        const known = this.book[this.now.id], same = known && Math.abs(f.bpm / known - 1) < 0.03;
+        if (same || this.good < (known ? 30 : 8)) return;
         this.good = 0;
-        this.book[this.now.id] = Math.round(f.bpm * 10) / 10;
-        try { localStorage.setItem(DJ_KEY, JSON.stringify(this.book)); } catch { /* 不能存就只記這次 */ }
+        this.save(this.now.id, Math.round(f.bpm * 10) / 10);
       }
 
       async play(song, fade = 2) {
@@ -4091,9 +4132,9 @@
       const m = myMusic, bpm = Math.round(m.on ? m.bpm : state.targetBpm || 60 / audio.beatSec);
       if (!m.on) return { bpm, from: audio.enabled ? '🎵 遊戲配樂' : '🔇 已靜音' };
       if (m.paused) return { bpm, from: '⏸ 點一下畫面' };
-      if (!bpm) return { bpm, from: dj.on && dj.now?.name ? `🎛️ ${dj.now.name}` : m.mode === 'tap' ? '👆 按 T 點拍子' : '🎧 找拍子中…' };
+      if (!bpm) return { bpm, from: dj.on ? '🎛️ 記拍子中…' : m.mode === 'tap' ? '👆 按 T 點拍子' : '🎧 找拍子中…' };
       const two = stepsPerBeat(bpm) === 2 ? '・一拍踏兩步' : '';
-      if (dj.on && dj.now?.name) return { bpm, from: `🎛️ ${dj.now.name}${two}` };
+      if (dj.on && dj.now?.name) return { bpm, from: `🎛️ ${dj.playlist}${two}` };
       if (m.mode === 'mic' && m.finder.weak >= 12) return { bpm, from: '🎤 聽不清楚' };
       return { bpm, from: m.mode === 'tap' ? '👆 你點的拍子' : m.mode === 'mic' ? '🎤 現場音樂' : `🎧 ${m.song ? m.song.name : '你的歌'}` };
     }
@@ -4101,7 +4142,19 @@
       const p = nowPlaying(), put = (id, v) => { const el = document.getElementById(id); if (el.textContent !== v) el.textContent = v; };
       put('musicBpm', p.bpm ? String(p.bpm) : '--');
       put('musicSource', p.from);
+      showSong();
       showRhythm();
+    }
+    // 正在播放的歌名和表演者。DJ 和音檔才知道是哪首；遊戲配樂、單純聽現場和點拍子沒有歌名
+    function showSong() {
+      const song = dj.on ? dj.now?.state === 'playing' && dj.now : myMusic.mode === 'file' && myMusic.song;
+      const box = document.getElementById('nowPlaying'), title = song && song.name || '', artist = song && song.artist || '';
+      box.classList.toggle('hidden', !title || !state.running);
+      if (box.dataset.song === title + '\n' + artist) return;
+      box.dataset.song = title + '\n' + artist;
+      document.getElementById('npTitle').textContent = title;
+      document.getElementById('npArtist').textContent = artist;
+      box.classList.remove('fresh'); void box.offsetWidth; box.classList.add('fresh');   // 換歌時彈一下
     }
     function pulseBeatDot() {
       const dot = document.getElementById('beatDot');
@@ -4869,7 +4922,7 @@
     function drawBossBar() {
       const b = combat.boss;
       if (!b) return;
-      const x = field.x + field.w * 0.1, w = field.w * 0.8, y = 34, k = b.locked ? 1 - director.part : Math.max(0, b.hp / b.maxHp);
+      const x = field.x + field.w * 0.1, w = field.w * 0.8, y = document.getElementById('nowPlaying').classList.contains('hidden') ? 34 : 86, k = b.locked ? 1 - director.part : Math.max(0, b.hp / b.maxHp);
       gCtx.font = '900 16px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
       const label = b.locked ? `護盾　${b.name}` : b.stun ? `癱瘓　${b.name}` : `首領　${b.name}`, lw = gCtx.measureText(label).width + 28;
       gCtx.fillStyle = NAVY; gCtx.fillRect(x + 1, y + 1, w + 8, 24); gCtx.fillRect(x - 4, y - 4, w + 8, 24);
