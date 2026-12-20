@@ -958,7 +958,7 @@
   <div id="toastMsg" class="toast-msg"></div>
 
   <!-- 模擬模式提示 -->
-  <div id="demoHint" class="demo-hint">🎮 模擬模式：規律連按 [空白鍵] 跑步，← → 左右飛，F／J 出拳</div>
+  <div id="demoHint" class="demo-hint">🎮 模擬模式：規律連按 [空白鍵] 跑步，← → 左右飛，F／J 出拳，一起按放大招</div>
 
   <!-- 遊戲 HUD 介面 -->
   <div class="hud-layer">
@@ -1046,7 +1046,7 @@
 
         <div class="glass-panel dopamine-bar-wrap" id="dopamineWrap">
           <div class="dopamine-header">
-            <span id="overdriveLabel">⚡ 核心能量</span>
+            <span id="overdriveLabel">⚡ 大招能量</span>
             <span id="overdrivePct">0%</span>
           </div>
           <div class="bar-track">
@@ -1190,7 +1190,7 @@
       </div>
 
       <div class="tips-box">
-        🕹️ <strong>操控：</strong><strong>人往左右移，主角就跟著飛</strong>（起跑的位置是中間，移約 30 公分到底）；<strong>邊跑邊朝鏡頭出拳，發射掌心砲</strong>，手肘抬到肩膀高。鍵盤用 ← → 和 F／J。<br>
+        🕹️ <strong>操控：</strong><strong>人往左右移，主角就跟著飛</strong>（起跑的位置是中間，移約 30 公分到底）；<strong>邊跑邊朝鏡頭出拳，發射掌心砲</strong>，手肘抬到肩膀高；<strong>能量滿了，雙拳同時向上就放大招</strong>。鍵盤用 ← → 和 F／J（一起按是雙拳）。<br>
         ❤️ <strong>心率反應爐（可不接）：</strong>心率越高傷害越高；衝高後放慢，讓心率降 12 下，就能放熱血衝擊波。選「心率」目標，關卡就由心率帶著走：衝刺破護盾、放慢散熱、再起跑蓄力、一拳轟掉首領。Apple Watch 要先裝心率轉播 App。心率只在這個瀏覽器裡用。不舒服就停。<br>
         💡 <strong>最佳追蹤姿勢：</strong>站在 MacBook 前約 1～1.5 公尺處，讓頭部、雙肩與手肘完整入鏡。所有影像皆在瀏覽器本地即時運算，<strong>絕不上傳任何畫面</strong>。
       </div>
@@ -2369,8 +2369,9 @@
       }
 
       // 出拳：從那隻手打出貫穿的大砲彈，沿路掃掉敵彈。side：-1 左手、1 右手
-      palm(side) {
-        if (this.palmIn > 0) return false;
+      // pair：雙拳的第二發，不受冷卻限制
+      palm(side, pair = false) {
+        if (this.palmIn > 0 && !pair) return false;
         this.palmIn = 0.5;
         this.bullets.push({ kind: 'palm', x: this.p.x + side * 6, y: this.p.y - 8, vx: 0, vy: -150, r: 6, dmg: 18 * this.firepower, seen: new Set() });
         this.emit('palm', side);
@@ -2520,6 +2521,13 @@
       bomb() {
         this.ebullets = [];
         for (const e of [...this.enemies]) this.hit(e, e.kind === 'boss' ? e.maxHp * 0.3 : e.hp + 1);
+      }
+
+      // 大招：清空彈幕和小兵，首領扣三成五，護盾補 50
+      ultimate() {
+        this.ebullets = [];
+        if (this.overheat <= 0) this.shield = Math.min(100, this.shield + 50);
+        for (const e of [...this.enemies]) this.hit(e, e.kind === 'boss' ? e.maxHp * 0.35 : e.hp + 1);
       }
 
       // 心率回合：破盾後首領癱瘓、小兵撤光
@@ -2771,11 +2779,12 @@
 
     // 出拳：手肘在 0.4 秒內抬到接近肩膀高，手腕也在肩膀附近或更高。
     // 鏡頭擺得低時，擺臂看起來也會很高，所以先學這個人平常擺多高，明顯超過才算。編號 11～16 是使用者自己的左右手
+    // 兩手在 0.18 秒內一起舉上去、而且同時停在高點，就是雙拳（大招）；左右快速連打時先出的手已經在收，不會誤認
     class PunchDetector {
-      constructor() { this.onPunch = null; this.reset(); }
+      constructor() { this.onPunch = null; this.onDouble = null; this.reset(); }
       reset() {
         // top：跑步擺臂時手肘最高到哪；learn：開跑後已經觀察了幾秒
-        this.arm = [0, 1].map(() => ({ log: [], n: 0, armed: false, top: -0.6, learn: 0, hi: -9, lo: 9 }));
+        this.arm = [0, 1].map(() => ({ log: [], n: 0, armed: false, top: -0.6, learn: 0, hi: -9, lo: 9, at: -1e9, el: -9, peak: -9 }));
         this.lastT = -1e9;
       }
       get busy() { return this.arm.some(a => a.n > 0); }
@@ -2800,8 +2809,12 @@
         [[11, 13, 15, -1], [12, 14, 16, 1]].forEach(([s, e, w, side], i) => {
           const a = this.arm[i];
           if (gap) { a.log = []; a.n = 0; a.armed = false; a.hi = -9; a.lo = 9; }
-          if (lm[e].visibility < 0.5) { a.n = 0; return; }
+          // 往上舉到超出畫面上緣時，辨識信心會變低，但位置仍在上方，照樣算舉高
+          const seen = (p, v) => lm[p].visibility >= v || lm[p].y < 0.03;
+          if (!seen(e, 0.5)) { a.n = 0; return; }
           const lift = (p) => (lm[s].y - lm[p].y) * H / unit, el = lift(e);
+          a.el = el;
+          a.peak = a.n ? Math.max(a.peak, el) : el;
           a.log.push({ t, el });
           while (a.log[0].t < t - 400) a.log.shift();
           if (a.learn < 2) {                      // 開跑頭 2 秒先認識擺臂，還不算出拳
@@ -2812,9 +2825,15 @@
           const line = clamp(a.top + 0.17, -0.24, 0.15);
           if (el < line - 0.12) { a.armed = true; a.n = 0; return; }   // 收手了，才能打下一拳
           const rose = el - Math.min(...a.log.map(o => o.el)) >= 0.25;
-          const up = el > line && lm[w].visibility > 0.25 && lift(w) > -0.25;
+          const up = el > line && seen(w, 0.25) && lift(w) > -0.25;
           a.n = up && (rose || a.n) ? a.n + 1 : 0;
-          if (a.armed && a.n >= 2) { a.armed = false; if (this.onPunch) this.onPunch(side, t); }
+          if (a.armed && a.n >= 2) {
+            a.armed = false;
+            a.at = t;
+            const o = this.arm[1 - i];
+            if (o.n > 0 && t - o.at <= 180 && o.el > o.peak - 0.12) { if (this.onDouble) this.onDouble(t); }
+            else if (this.onPunch) this.onPunch(side, t);
+          }
         });
       }
     }
@@ -2846,6 +2865,7 @@
       dopamine: 0,
       overdrive: false,
       overdriveTimer: 0,
+      ultWait: 0,          // 大招集滿後等了幾秒
       stepLengthM: 0,      // 單步估算步幅 (m)
       speedKmh: 0,         // 等效時速 (km/h)
       powerW: 0,           // 估算機械功率 (W)
@@ -3261,13 +3281,44 @@
     // =========================================================================
     // 3.2 直向捲軸場景：美式漫畫戰場、鋼甲小英雄主角、機械軍團、彈幕（原創造型，全部用向量畫）
     // =========================================================================
-    const fx = { phase: 0, kick: { '-1': 0, '1': 0 }, punch: { '-1': 0, '1': 0 }, muzzle: 0, rings: [], sparks: [], levelFlash: 0, hurtFlash: 0, bombFlash: 0, bank: 0, scroll: 0, speed: 0, side: 1 };
+    const fx = { phase: 0, kick: { '-1': 0, '1': 0 }, punch: { '-1': 0, '1': 0 }, muzzle: 0, rings: [], sparks: [], levelFlash: 0, hurtFlash: 0, bombFlash: 0, ult: 0, bank: 0, scroll: 0, speed: 0, side: 1 };
     const bodySteer = new BodySteer(), punches = new PunchDetector();
     punches.onPunch = (side) => {
       if (!state.running) return;
       if (state.goalType === 'heart' && director.ready) { finisher = side; fx.punch[side] = 1; return; }
       if (tracker.moving) combat.palm(side);      // 停下來時戰場暫停，邊跑邊打才算
     };
+    let lastPalm = 1;
+    const ultReady = () => !state.overdrive && state.dopamine >= 100;
+    // 雙拳向上：能量滿了放大招，沒滿就是左右各一發掌心砲
+    punches.onDouble = () => {
+      if (!state.running) return;
+      if (state.goalType === 'heart' && director.ready) { finisher = 1; fx.punch[-1] = fx.punch[1] = 1; return; }
+      if (!tracker.moving) return;
+      const rest = state.goalType === 'heart' && (director.phase === 'cool' || director.phase === 'gap');   // 沒有敵人，留著
+      if (ultReady() && !rest) return unleash(true);
+      fx.punch[-1] = fx.punch[1] = 1;
+      combat.palm(-lastPalm, true);
+      if (!ultReady() && !state.overdrive) spawnFloatingText(`大招 ${Math.round(state.dopamine)}%`, '#bfe9de', 50, 50);
+    };
+
+    // byFists：雙拳打出來的才有全螢幕衝擊；等 15 秒沒看到雙拳，就只自動放光束
+    function unleash(byFists) {
+      state.overdrive = true;
+      state.overdriveTimer = 8.0;
+      state.ultWait = 0;
+      state.dopamine = 100;
+      document.getElementById('dopamineWrap').classList.add('overdrive-active');
+      audio.playOverdrive();
+      if (!byFists) { spawnFloatingText('⚡ 光束自動發射', '#ffd45e', 50, 36); return; }
+      audio.playBomb();
+      combat.ultimate();
+      fx.ult = fx.punch[-1] = fx.punch[1] = 1;
+      fx.bombFlash = 0.7;
+      state.shake = 18;
+      state.score += 500;
+      spawnFloatingText('🙌 大招！雙拳齊發 +500', '#ffd45e', 50, 32);
+    }
     const keySteer = { left: false, right: false };
 
     // 戰場在畫面中央，左右留給儀表板；S = 戰場單位換算成像素
@@ -3299,6 +3350,7 @@
         fx.kick[fx.side] = 1;
         fx.muzzle = 1;
       } else if (type === 'palm') {
+        lastPalm = data;
         fx.punch[data] = 1;
         state.shake = Math.max(state.shake, 6);
         audio.playPalm();
@@ -3931,6 +3983,34 @@
       });
     }
 
+    // 大招：從主角炸開的漫畫爆炸星形和三道震波；集滿時在主角下方提示
+    function drawUltimate() {
+      const x = X(combat.p.x), y = Y(combat.p.y), S = field.S;
+      if (fx.ult > 0) {
+        const k = 1 - fx.ult, e = 1 - Math.pow(1 - k, 3), R = Math.hypot(field.w, field.h);
+        gCtx.save();
+        gCtx.globalAlpha = Math.min(1, fx.ult * 2.2);
+        burst(x, y, S * (14 + e * 50), '#d9452f', 5, 18, S * 1.2);
+        burst(x, y, S * (10 + e * 36), '#f5b82e', 9, 16, S);
+        burst(x, y, S * (6 + e * 20), '#fff8e7', 2, 14, S * 0.8);
+        for (let i = 0; i < 3; i++) {
+          const r = R * (e - i * 0.13);
+          if (r <= 0) continue;
+          for (const [c, w] of [[NAVY, 4.2], ['#7fe0d0', 2.4]]) { gCtx.strokeStyle = c; gCtx.lineWidth = S * w * (1 - i * 0.22); gCtx.beginPath(); gCtx.arc(x, y, r, 0, TAU); gCtx.stroke(); }
+        }
+        gCtx.restore();
+      } else if (state.running && ultReady() && !(state.goalType === 'heart' && !['warm', 'rush'].includes(director.phase))) {
+        const z = 1 + Math.sin(performance.now() / 110) * 0.07, tx = field.x + field.w / 2, ty = field.h * 0.64;
+        gCtx.save();
+        gCtx.translate(tx, ty); gCtx.scale(z, z);
+        gCtx.font = `900 ${S * 7.5}px "Noto Sans TC", "PingFang TC", sans-serif`;
+        gCtx.textAlign = 'center'; gCtx.textBaseline = 'middle'; gCtx.lineJoin = 'round';
+        gCtx.strokeStyle = NAVY; gCtx.lineWidth = S * 2; gCtx.strokeText('雙拳向上！', 0, 0);
+        gCtx.fillStyle = '#ffd45e'; gCtx.fillText('雙拳向上！', 0, 0);
+        gCtx.restore();
+      }
+    }
+
     function drawHero() {
       const lv = combat.level, u = field.S * (18 + lv * 1.25), A = ARMOR_LEVELS[lv - 1], q = u * 0.3;
       const power = state.overdrive ? 1 : combat.effort, t = performance.now() / 1000;
@@ -4030,8 +4110,9 @@
       fx.levelFlash *= Math.pow(0.06, dt);
       fx.hurtFlash *= Math.pow(0.02, dt);
       fx.bombFlash *= Math.pow(0.03, dt);
+      fx.ult = Math.max(0, fx.ult - dt / 0.9);
       fx.muzzle *= Math.pow(0.0005, dt);
-      for (const s of [-1, 1]) { fx.kick[s] *= Math.pow(0.004, dt); fx.punch[s] *= Math.pow(0.02, dt); }
+      for (const s of [-1, 1]) { fx.kick[s] *= Math.pow(0.004, dt); fx.punch[s] = Math.max(fx.punch[s] * Math.pow(0.02, dt), Math.min(1, fx.ult * 2)); }
       fx.sparks = fx.sparks.filter(k => (k.t += dt * 6) < 1);
       fx.rings = fx.rings.filter(k => (k.t += dt * 2) < 1);
     }
@@ -4081,7 +4162,7 @@
         } else if (verdict === 'perfect') {
           state.beatSyncHits++;
           beatBonus = 30;
-          state.dopamine = Math.min(100, state.dopamine + 4);
+          state.dopamine = Math.min(100, state.dopamine + 0.8);
           judgeEl.textContent = '✨ PERFECT BEAT!';
           judgeEl.style.color = '#a8500f';
         } else if (verdict === 'good') {
@@ -4102,15 +4183,8 @@
       state.score += stepPoints;
 
       if (!state.overdrive) {
-        const charge = cadence >= 145 ? 6.5 : 4.2;
+        const charge = cadence >= 145 ? 2.2 : 1.5;      // 約 35～65 步集滿一次大招，踩準節拍比較快
         state.dopamine = Math.min(100, state.dopamine + charge);
-        if (state.dopamine >= 100) {
-          state.overdrive = true;
-          state.overdriveTimer = 8.0;
-          document.getElementById('dopamineWrap').classList.add('overdrive-active');
-          audio.playOverdrive();
-          spawnFloatingText('⚡ 核心全開！機首光束 8 秒', '#ffd45e', 50, 36);
-        }
       }
 
       combat.step(cadence, beatVerdict, backfill);
@@ -4319,6 +4393,12 @@
           state.overdrive = false;
           document.getElementById('dopamineWrap').classList.remove('overdrive-active');
         }
+      } else if (ultReady()) {
+        if (!state.ultWait) audio.playOrb(true);
+        // 有敵人、正在跑才倒數；心率回合的蓄力段留給收尾那一拳
+        const hold = scripted && director.phase !== 'warm' && director.phase !== 'rush';
+        state.ultWait += moving && !hold && combat.enemies.length ? dt : 1e-6;
+        if (state.ultWait >= 15) unleash(false);
       } else if (tracker.cadence < 30) {
         // 停止跑步時緩慢衰退連擊與能量
         state.dopamine = Math.max(0, state.dopamine - dt * 5);
@@ -4439,7 +4519,7 @@
       document.getElementById('overdrivePct').textContent = `${Math.round(state.dopamine)}%`;
       document.getElementById('overdriveLabel').textContent = state.overdrive
         ? '⚡ 核心全開！光束發射中'
-        : '⚡ 核心能量';
+        : ultReady() ? '🙌 大招就緒！雙拳向上' : '⚡ 大招能量';
 
       document.getElementById('spmVal').textContent = Math.round(tracker.cadence);
       document.getElementById('speedVal').textContent = state.speedKmh.toFixed(1);
@@ -4489,6 +4569,7 @@
       drawBullets();
       drawBeam();
       drawHeartGlow();
+      drawUltimate();
       drawHero();
       drawRings();
       state.particles.forEach(p => {
@@ -4549,6 +4630,7 @@
       state.dopamine = 0;
       state.overdrive = false;
       state.overdriveTimer = 0;
+      state.ultWait = 0;
       state.stepLengthM = 0;
       state.speedKmh = 0;
       state.powerW = 0;
@@ -4581,7 +4663,7 @@
       keySteer.left = keySteer.right = false;
       fx.rings = [];
       fx.sparks = [];
-      fx.levelFlash = fx.hurtFlash = fx.bombFlash = 0;
+      fx.levelFlash = fx.hurtFlash = fx.bombFlash = fx.ult = 0;
       tracker.heightCm = state.heightCm;
       document.getElementById('dopamineWrap').classList.remove('overdrive-active');
       const banner = document.getElementById('challengeBanner');
@@ -4858,9 +4940,13 @@
         keySteer[k] = type === 'keydown';
       });
     }
-    // F 左拳、J 右拳
+    // F 左拳、J 右拳，0.15 秒內一起按就是雙拳
+    let lastKey = { code: '', t: -1e9 };
     window.addEventListener('keydown', (e) => {
-      if ((e.code === 'KeyF' || e.code === 'KeyJ') && state.running && !e.repeat) punches.onPunch(e.code === 'KeyF' ? -1 : 1);
+      if ((e.code !== 'KeyF' && e.code !== 'KeyJ') || !state.running || e.repeat) return;
+      const t = performance.now(), pair = lastKey.code !== e.code && t - lastKey.t < 150;
+      lastKey = pair ? { code: '', t: -1e9 } : { code: e.code, t };
+      if (pair) punches.onDouble(t); else punches.onPunch(e.code === 'KeyF' ? -1 : 1, t);
     });
     window.addEventListener('blur', () => { keySteer.left = keySteer.right = false; });
 
