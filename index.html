@@ -4236,10 +4236,10 @@
     ];
     const cueOf = (text, skip = []) => CUES.find(([k, re, no]) => !skip.includes(k) && re.test(no ? text.replace(no, '') : text))?.[0] || '';
     const SCENES = [    // 對應 STAGE_LOOK 第 5 張起
-      { id: 'sea', name: '夜海', icon: '🌊', from: { sea: 2, star: 1 } },
-      { id: 'bloom', name: '花季', icon: '🌸', from: { flower: 2, heart: 0.5 } },
-      { id: 'rain', name: '雨城', icon: '🌧️', from: { rain: 2 } },
-      { id: 'fire', name: '烈火', icon: '🔥', from: { fire: 2, bolt: 1 } }
+      { id: 'sea', name: '暗潮海灣', icon: '🌊', from: { sea: 2, star: 1 } },
+      { id: 'bloom', name: '繁花原野', icon: '🌸', from: { flower: 2, heart: 0.5 } },
+      { id: 'rain', name: '雷雨都城', icon: '🌧️', from: { rain: 2 } },
+      { id: 'fire', name: '烈焰荒原', icon: '🔥', from: { fire: 2, bolt: 1 } }
     ];
     // 沒人指定主題的歌：歌名算三句，數哪個主題的字最多；都沒有就看快慢
     function guessScene(name, lines, step) {
@@ -4777,7 +4777,7 @@
       { base: '#a8d3cb', road: '#cbe6de', top: ['#f3f6e8', '#e1eee4', '#fbfbf1'], wall: '#86bab3', lit: '#ee8a4c', line: '#558f8c', smoke: '#fbfbf1', foe: ['#2f5580', '#f5b82e'] },
       { base: '#dda07c', road: '#f5b82e', top: ['#cc7f5d', '#c07152', '#d98f6b'], wall: '#a15b45', lit: '#f5b82e', line: '#7d4334', smoke: '#f7dcc0', foe: ['#1f8a80', '#f5b82e'] },
       { base: '#263a62', road: '#3a5580', top: ['#6b90a6', '#5c8097', '#7ea3b4'], wall: '#3b5877', lit: '#f5b82e', line: '#141e3a', smoke: '#a9c3c9', foe: ['#e0654a', '#f5b82e'] },
-      // 以下是跟著歌詞換的主題，順序和 SCENES 一樣：夜海、花季、雨城、烈火
+      // 以下是跟著歌詞換的主題，順序和 SCENES 一樣：暗潮海灣、繁花原野、雷雨都城、烈焰荒原
       { base: '#2b5580', road: '#8fa9b8', top: ['#b8b496', '#4f8074', '#3c655f'], wall: '#3f6a90', lit: '#d9452f', line: '#16294a', smoke: '#7f9cbd', foe: ['#c3a6f5', '#ffd45e'] },
       { base: '#b5d48f', road: '#f1dfae', top: ['#f2b3c4', '#f8cdd6', '#e893ab'], wall: '#d98aa2', lit: '#f7a8bd', line: '#5f7f52', smoke: '#fffaf0', foe: ['#f5b82e', '#fff8e7'] },
       { base: '#74879f', road: '#8d9db2', top: ['#a9b6c4', '#8b9aae', '#bcc5cc'], wall: '#56677f', lit: '#ffd45e', line: '#34425a', smoke: '#c3ccd6', foe: ['#d9452f', '#ffd45e'] },
@@ -4819,13 +4819,13 @@
           const pts = Array.from({ length: 7 }, (_, k) => [x + (k - 3) * b * 0.28, y + (rnd(i, k, 8) - 0.5) * b * 0.7]);
           for (const [w, c] of [[0.24, L.line], [0.17, L.road], [0.07, '#ffd45e']]) { g.strokeStyle = c; g.lineWidth = b * w; g.lineJoin = g.lineCap = 'round'; g.beginPath(); pts.forEach((p, k) => g[k ? 'lineTo' : 'moveTo'](p[0], p[1])); g.stroke(); }
         });
-      } else if (stage === 4) {                 // 夜海：暗浪
+      } else if (stage === 4) {                 // 暗潮海灣：暗浪
         each(18, 1, (x, y, v) => halo(x, y, b * (0.9 + v), '#1f426b', 0.85));
         each(80, 5, (x, y, v) => { g.strokeStyle = v < 0.4 ? '#7fb0cf' : '#1f426b'; g.lineWidth = b * 0.03; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + b * 0.1, y - b * 0.1, x + b * 0.2, y); g.stroke(); });
-      } else if (stage === 5) {                 // 花季：草地上一叢一叢的小花
+      } else if (stage === 5) {                 // 繁花原野：草地上一叢一叢的小花
         each(20, 1, (x, y, v) => halo(x, y, b * (0.8 + v), '#94bd73', 0.8));
         each(150, 5, (x, y, v, i) => { const q = b * (0.05 + v * 0.035), c = ['#fffaf0', '#f28fa9', '#ffd45e', '#b79cf0'][i % 4]; for (let k = 0; k < 5; k++) oval(g, x + Math.cos(k / 5 * TAU) * q, y + Math.sin(k / 5 * TAU) * q, q * 0.72, q * 0.72, c); oval(g, x, y, q * 0.55, q * 0.55, c === '#ffd45e' ? '#e8833a' : '#f5b82e'); });
-      } else if (stage === 6) {                 // 雨城：濕的馬路、標線、水窪
+      } else if (stage === 6) {                 // 雷雨都城：濕的馬路、標線、水窪
         g.fillStyle = L.road; for (const k of [1, 3, 5]) g.fillRect(field.x + (k - 0.16) * b, 0, b * 0.32, H);
         g.fillStyle = '#e3e2cf'; for (const k of [1, 3, 5]) for (let r = 0; r < N; r++) g.fillRect(field.x + (k - 0.025) * b, (r + 0.3) * b, b * 0.05, b * 0.4);
         each(26, 5, (x, y, v) => { const q = b * (0.18 + v * 0.22); oval(g, x, y, q * 1.5, q * 0.7, L.line); oval(g, x, y, q * 1.4, q * 0.6, '#9fc0d6'); g.strokeStyle = '#e6f3ef'; g.lineWidth = b * 0.025; g.beginPath(); g.ellipse(x, y, q * 0.7, q * 0.28, 0, 0, TAU); g.stroke(); });
@@ -4924,7 +4924,7 @@
           } else for (let k = 0; k < 2; k++) { const a = X1 + w * (0.16 + k * 0.38), c = ty + d * (0.2 + rnd(i, r, 50 + k) * 0.35), s = b * 0.13, p = [[a, c], [a + s * 1.3, c], [a + s * 1.3, c + s], [a, c + s]]; poly(g, p, mix(col, L.wall, 0.4)); line(p, 0.022); }
         } else { const ay = ty - b * 0.1; g.fillStyle = L.line; g.fillRect(cx - b * 0.016, ay - b * 0.3, b * 0.032, b * 0.34); oval(g, cx, ay - b * 0.3, b * 0.07, b * 0.07, L.line); oval(g, cx, ay - b * 0.3, b * 0.045, b * 0.045, '#d9452f'); }
       };
-      // 花季：圓圓的花樹，大棵在兩側
+      // 繁花原野：圓圓的花樹，大棵在兩側
       const trees = () => each(34, 30, (x, y, v, i) => {
         const at = (x - field.x) / field.w, lane = at > 0.12 && at < 0.88, R = b * (lane ? 0.24 + v * 0.1 : 0.5 + v * 0.3), c = L.top[i % 3];
         oval(g, x + R * 0.4, y + R * 0.95, R * 1.1, R * 0.45, 'rgba(50,80,50,0.35)');
@@ -5047,7 +5047,7 @@
       o.drawImage(cv, 0, 0);
       return out;
     }
-    // 歌詞主題的敵人：夜海水母和鯊魚、花季蜜蜂和甲蟲、雨城雨傘和雷雲、烈火火苗和岩漿怪。眼睛由 drawEnemy 畫
+    // 歌詞主題的敵人：暗潮海灣水母和鯊魚、繁花原野蜜蜂和甲蟲、雷雨都城雨傘和雷雲、烈焰荒原火苗和岩漿怪。眼睛由 drawEnemy 畫
     function critter(g, kind, n, c1, c2) {
       const small = kind === 'scout', both = (f) => { f(-1); f(1); };
       const rope = (pts, w, col) => { for (const [k, c] of [[w + 0.1, NAVY], [w, col]]) { g.strokeStyle = c; g.lineWidth = k; g.lineCap = g.lineJoin = 'round'; g.beginPath(); pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y)); g.stroke(); } };
