@@ -1880,6 +1880,86 @@
     // 歌的 BPM 換成好跑的步頻：慢歌一拍踏兩步，太快的歌兩拍踏一步
     function stepsPerBeat(bpm) { return bpm < 95 ? 2 : bpm > 195 ? 0.5 : 1; }
 
+    // 1c. 即時耳朵：每 10 毫秒聽一次，大鼓、小鼓、鈸一響就回報，不必等抓到 BPM
+    class DrumEars {
+      constructor() {
+        this.parts = [['kick', [0], 0.2, 1, 2.8], ['snare', [4], 0.15, 0.6, 1.3], ['hat', [5], 0.09, 0.8, 1.8]].map(([name, bands, gap, rise, over]) => ({ name, bands, gap, rise, over, buf: [], log: [], slow: 0, peak: 0, since: 9 }));
+        this.levels = new Float64Array(6); this.tops = new Float64Array(6);
+        this.fast = 0; this.top = 0;
+      }
+      // 回傳這一格響了哪些：[[名稱, 強度 0～1]]
+      add(e, sure = false) {       // sure：已經抓到 BPM，確定有音樂，門檻放低
+        const out = [];
+        let total = 0;
+        for (let b = 0; b < 6; b++) {
+          total += e[b];
+          this.tops[b] = Math.max(e[b], this.tops[b] * 0.998, 1e-8);
+          const v = Math.sqrt(e[b] / this.tops[b]);
+          this.levels[b] = Math.max(v, this.levels[b] * 0.965);
+        }
+        this.fast += (total - this.fast) * 0.03;
+        this.top = Math.max(this.fast, this.top * 0.9993);
+        for (const p of this.parts) {
+          p.buf.push(p.bands.reduce((a, b) => a + e[b], 0)); if (p.buf.length > 3) p.buf.shift();
+          const v = p.buf.reduce((a, b) => a + b, 0) / p.buf.length;      // 平均 30 毫秒，雜音才不會誤觸
+          p.slow += (v - p.slow) * (p.slow ? 0.005 : 1);
+          p.peak = Math.max(v, p.peak * 0.998);
+          const L = Math.log(v + p.slow * 0.05 + 1e-10);
+          p.log.push(L); if (p.log.length > 5) p.log.shift();
+          p.since += 0.01;
+          if (p.since > p.gap && L - p.log[0] > p.rise && v > p.slow * (sure ? Math.min(2, p.over) : p.over) && v > p.peak * 0.12 && v > 1e-8) { p.since = 0; out.push([p.name, Math.min(1, 0.45 + 0.55 * Math.sqrt(v / p.peak))]); }
+        }
+        return out;
+      }
+      // 現在有多大聲（和最近最大聲比），沒聲音就是 0
+      get loud() { return this.top < 1e-7 ? 0 : Math.min(1, Math.sqrt(this.fast / this.top)); }
+      fade(dt) { for (let b = 0; b < 6; b++) this.levels[b] *= Math.pow(0.05, dt); this.fast *= Math.pow(0.2, dt); }
+    }
+
+    // 1d. 律動：把拍子變成畫面和招式共用的訊號。有 BPM 就照拍點走，還沒抓到就跟著大鼓走
+    const MOVES = [['wave', '音波圈'], ['notes', '音符齊射'], ['bolt', '落雷']];
+    class Groove {
+      constructor() { this.reset(); }
+      reset() {
+        this.n = 0; this.last = -1e9; this.phase = 1; this.pulse = 0; this.side = 1; this.amp = 0; this.period = 0;
+        this.kick = this.snare = this.hat = 0; this.kicked = false;
+        this.good = this.total = 0; this.mood = 0; this.mix = 1; this.was = 0;
+      }
+      hit(name, v) { this[name] = Math.max(this[name], v); if (name === 'kick') this.kicked = true; }
+      step(verdict) { if (!verdict || verdict === 'learning') return; this.total++; if (verdict !== 'off') this.good++; }
+      // 這 8 拍踩得準不準：準就放強化版
+      power() { const k = this.total >= 3 && this.good / this.total >= 0.7 ? 2 : 1; this.good = this.total = 0; return k; }
+      get move() { return Math.floor(Math.max(0, this.n - 1) / 8) % MOVES.length; }
+      get pip() { return this.n ? (this.n - 1) % 8 + 1 : 0; }
+      nextMood() { this.was = this.mood; this.mood = (this.mood + 1) % 4; this.mix = 0; }
+      // period、at：每拍幾毫秒、某一拍的時間；回傳這個畫面有沒有落在拍子上
+      update(dt, now, period, at, loud) {
+        this.pulse *= Math.pow(0.004, dt); this.kick *= Math.pow(0.002, dt); this.snare *= Math.pow(0.002, dt); this.hat *= Math.pow(0.0002, dt);
+        this.amp += (loud - this.amp) * Math.min(1, dt * 4);
+        this.mix = Math.min(1, this.mix + dt / 1.2);
+        this.period = period;
+        const since = now - this.last;
+        let beat = false;
+        if (period) {
+          const x = (now - at) / period, ph = x - Math.floor(x);
+          beat = (ph < this.phase - 0.5 && since > period * 0.6) || since > period * 1.5;
+          this.phase = ph;
+        } else {
+          beat = this.kicked && since > 280;
+          this.phase = beat ? 0 : Math.min(1, since / 450);
+        }
+        this.kicked = false;
+        if (beat) { this.last = now - (period ? (this.phase > 0.5 ? 0 : this.phase * period) : 0); this.n++; this.side = -this.side; this.pulse = 1; }
+        return beat;
+      }
+      // 畫面用：落拍那一下的力道、兩拍之間跳起來的高度
+      get bounce() { return Math.max(this.pulse * 0.75, this.kick) * this.amp; }
+      get hop() { return Math.sin(Math.PI * Math.min(1, this.phase)) * this.amp; }
+      // 敵機前進的速度倍率：拍點往前衝、拍間慢下來，平均剛好 1
+      get gait() { return this.period ? 1 + 0.65 * Math.cos(this.phase * Math.PI * 2) : 1; }
+    }
+    const ears = new DrumEars(), groove = new Groove();
+
     const audio = new DopamineAudio();
 
     // 非阻塞提示訊息
@@ -2506,6 +2586,10 @@
         this.palmIn = 0;        // 掌心砲冷卻
         this.heat = 1;          // 心率反應爐的傷害倍率，沒接心率就是 1
         this.hype = 1;          // 玩家的歌進副歌時的傷害倍率
+        this.waves = [];        // 節拍招式：往外擴的音波圈
+        this.quant = 0;         // 一拍幾秒；有拍子時敵機在拍點上開火
+        this.pulse = false;     // 這個畫面剛好落拍
+        this.gait = 1;          // 敵機跟拍前進的速度倍率
         this.script = null;     // 心率回合：{ pace } 由導演決定出兵速度和首領何時登場
       }
 
@@ -2738,6 +2822,32 @@
         for (const e of [...this.enemies]) this.hit(e, e.kind === 'boss' ? e.maxHp * 0.3 : e.hp + 1);
       }
 
+      // 節拍招式：每 8 拍一次，k = 2 是踩準拍子的強化版
+      special(kind, k = 1) {
+        const p = this.p, dmg = 14 * this.firepower * k;
+        if (kind === 'wave') this.waves.push({ x: p.x, y: p.y, r: 4, max: 45 + k * 30, dmg, k, seen: new Set() });
+        else if (kind === 'notes') {
+          const n = 3 + k * 2;
+          for (let i = 0; i < n; i++) { const a = (i - (n - 1) / 2) * 0.17; this.bullets.push({ kind: 'note', x: p.x, y: p.y - 9, vx: Math.sin(a) * 135, vy: -Math.cos(a) * 135, r: 2.6, dmg: dmg * 0.7, i }); }
+        } else {
+          const near = this.enemies.filter(e => !e.dead && e.y > 0 && e.y < p.y).sort((a, b) => b.y - a.y).slice(0, k * 2);
+          for (const e of near) { this.emit('bolt', { x: e.x, y: e.y, k }); this.hit(e, dmg * 1.2, 2); }
+        }
+        this.emit('special', { kind, k });
+      }
+
+      moveWaves(dt) {
+        for (const w of this.waves) {
+          w.r += 120 * dt;
+          this.ebullets = this.ebullets.filter(b => Math.hypot(b.x - w.x, b.y - w.y) > w.r);
+          for (const e of this.enemies) {
+            if (e.dead || e.y < 0 || w.seen.has(e) || Math.hypot(e.x - w.x, e.y - w.y) > w.r + e.r) continue;
+            w.seen.add(e); this.hit(e, w.dmg, 2);
+          }
+        }
+        this.waves = this.waves.filter(w => w.r < w.max);
+      }
+
       // 大招：清空彈幕和小兵，首領扣三成五，護盾補 50
       ultimate() {
         this.ebullets = [];
@@ -2799,6 +2909,7 @@
       update(dt, spm, moving, overdrive, steer) {
         const n = Math.max(1, Math.ceil(dt / 0.02));
         for (let i = 0; i < n; i++) this.tick(dt / n, spm, moving, overdrive, steer);
+        this.pulse = false;
       }
 
       tick(dt, spm, moving, overdrive, steer) {
@@ -2816,6 +2927,7 @@
         for (const b of this.bursts) { b.in -= dt; if (b.in <= 0) this.fireRound(b.dmg); }
         this.bursts = this.bursts.filter(b => b.in > 0);
         this.moveBullets(dt);
+        this.moveWaves(dt);
 
         this.beam = overdrive && moving;
         if (moving) {
@@ -2945,14 +3057,15 @@
             if (e.t < 8) { e.y += (home - e.y) * Math.min(1, dt * 1.4); e.x = e.x0 + Math.sin(e.t * 0.9 + e.seed) * 8; }
             else e.y += 26 * dt;
           } else {
-            e.y += e.speed * dt;
+            e.y += e.speed * dt * this.gait;
             if (e.path === 'snake') e.x = e.x0 + Math.sin(e.y * 0.06) * 24;
             else if (e.path === 'cross') e.x = e.x0 + e.side * clamp(e.y / (H * 0.8), 0, 1) * 84;
             else e.x = e.x0 + Math.sin(e.t * 1.6) * 5;
           }
           if (e.y > 4 && e.y < H * 0.6) {
             e.shootIn -= dt;
-            if (e.shootIn <= 0) this.enemyFire(e);
+            // 有拍子時等到拍點才開火，提早或延後最多半拍，火力平均不變
+            if (!this.quant ? e.shootIn <= 0 : this.pulse ? e.shootIn <= this.quant / 2 : e.shootIn < -this.quant) this.enemyFire(e);
           }
           if (e.kind !== 'boss' && Math.hypot(e.x - p.x, e.y - p.y) < e.r + 2.5) {
             this.damageShield(15);
@@ -3380,6 +3493,10 @@
       async ready() {
         audio.init();
         if (this.meter) return;
+        return this.making ||= this.make().finally(() => { this.making = null; });
+      }
+
+      async make() {
         const c = audio.ctx, code = `const BandMeter = ${BandMeter.toString()};
           registerProcessor('band-meter', class extends AudioWorkletProcessor {
             constructor() { super(); this.m = new BandMeter(sampleRate); }
@@ -3395,12 +3512,14 @@
         try { await c.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
         const node = new AudioWorkletNode(c, 'band-meter', { numberOfInputs: 1, numberOfOutputs: 1 });
         node.port.onmessage = ({ data }) => {
-          const had = this.finder.bpm;
+          const had = this.finder.bpm, lag = this.mode === 'mic' ? 0 : c.outputLatency || 0;
+          for (const [name, v] of ears.add(data[0], had > 0 || !this.on)) if (hitQueue.length < 60) hitQueue.push([data[1] + lag, name, v]);
           if (this.mode === 'mic' || (this.mode === 'file' && this.src)) this.finder.add(data[0], data[1], this.mode === 'mic' && tracker.moving ? tracker.cadence : 0);
           if (!had !== !this.finder.bpm) this.onChange();
         };
         const mute = c.createGain(); mute.gain.value = 0;
         node.connect(mute); mute.connect(c.destination);
+        audio.music.connect(node);       // 內建配樂也一起聽，戰場才會跟著鼓動
         this.meter = node;
       }
 
@@ -3518,7 +3637,7 @@
         this.onChange();
       }
 
-      begin() { this.seenVer = -1; this.seenSurge = this.finder.surge; this.streak = this.hype = this.best = 0; this.playSong(); }
+      begin() { this.ready().catch(err => console.warn('聽不到鼓點，只照 BPM 動：', err)); this.seenVer = -1; this.seenSurge = this.finder.surge; this.streak = this.hype = this.best = 0; this.playSong(); }
 
       // 每個畫面呼叫：把遊戲的節拍對到歌上
       sync(dt, now, moving) {
@@ -3548,6 +3667,7 @@
             this.hype = 8;
             state.score += 300;
             fx.bombFlash = Math.max(fx.bombFlash, 0.35);
+            groove.nextMood();
             spawnFloatingText('🔥 音樂爆發！傷害 ×1.5', '#ffd45e', 50, 30);
           }
         }
@@ -3568,6 +3688,33 @@
       }
     }
     const myMusic = new MyMusic();
+
+    // 每個畫面呼叫一次：找出現在的拍點，落拍時讓戰場出招、換景
+    const hitQueue = [];
+    function updateGroove(dt, now) {
+      const c = audio.ctx, live = c && c.state === 'running';
+      let period = 0, at = 0;
+      if (myMusic.on) {
+        if (myMusic.bpm && (live || myMusic.mode === 'tap')) { period = 60000 / myMusic.bpm; at = myMusic.beatMs; }
+      } else if (state.running && live && audio.nextT) { period = audio.beatSec * 1000; at = (audio.nextT - (audio.pos % 4) * audio.beatSec / 4) * 1000; }
+      while (hitQueue.length && live && hitQueue[0][0] <= c.currentTime) { const [, name, v] = hitQueue.shift(); groove.hit(name, v); }
+      ears.fade(dt);
+      const on = state.running || myMusic.on;
+      const loud = !on ? 0 : myMusic.mode === 'tap' ? (period ? 0.85 : 0) : myMusic.on ? clamp(ears.loud * 1.5 - 0.15, 0, 1) : period ? 0.75 + combat.effort * 0.25 : 0;
+      const beat = groove.update(dt, now, period, at, loud);
+      const go = state.running && tracker.moving;
+      combat.quant = period / 1000;
+      combat.gait = groove.gait;
+      if (!beat) return;
+      fx.beat = groove.amp;
+      if (!go) return;
+      combat.pulse = true;
+      if (!period) return;                      // 還沒抓到 BPM 時只跳動，不出招
+      if (groove.n % 32 === 0) groove.nextMood();
+      if (groove.n % 8) return;
+      const rest = state.goalType === 'heart' && !['warm', 'rush'].includes(director.phase), k = groove.power();
+      if (!rest && groove.amp > 0.2 && combat.enemies.some(e => e.y > 0)) combat.special(MOVES[groove.move][0], k);
+    }
 
     const heart = new HeartLink(), reactor = new HeartReactor(), director = new HeartDirector();
     let beatPhase = 0;          // 0～1，照真實心率跳
@@ -3731,7 +3878,7 @@
     // =========================================================================
     // 3.2 直向捲軸場景：美式漫畫戰場、鋼甲小英雄主角、機械軍團、彈幕（原創造型，全部用向量畫）
     // =========================================================================
-    const fx = { phase: 0, kick: { '-1': 0, '1': 0 }, punch: { '-1': 0, '1': 0 }, muzzle: 0, beat: 0, rings: [], sparks: [], hits: [], stop: 0, levelFlash: 0, hurtFlash: 0, bombFlash: 0, ult: 0, bank: 0, scroll: 0, speed: 0, side: 1 };
+    const fx = { phase: 0, kick: { '-1': 0, '1': 0 }, punch: { '-1': 0, '1': 0 }, muzzle: 0, beat: 0, rings: [], sparks: [], hits: [], bolts: [], stop: 0, levelFlash: 0, hurtFlash: 0, bombFlash: 0, ult: 0, bank: 0, scroll: 0, speed: 0, side: 1 };
     const bodySteer = new BodySteer(), punches = new PunchDetector();
     punches.onPunch = (side) => {
       if (!state.running) return;
@@ -3813,6 +3960,14 @@
         state.shake = Math.max(state.shake, boss ? 15 : heavy ? 12 : 8);
         spawnParticles(x, y, data.locked ? '#7fc4d0' : '#7fe0d0', heavy ? 16 : 8);
         audio.playPalmHit(heavy, data.locked);
+      } else if (type === 'bolt') {
+        fx.bolts.push({ x: X(data.x), y: Y(data.y), t: 0, k: data.k, seed: ++smackNo });
+      } else if (type === 'special') {
+        state.shake = Math.max(state.shake, data.k * 3);
+        if (data.k < 2) return;
+        audio.playOrb(true);
+        state.score += 100;
+        spawnFloatingText(`🎶 踩準！${MOVES.find(m => m[0] === data.kind)[1]}強化 +100`, '#ffd45e', 50, 54);
       } else if (type === 'spark') {
         if (fx.sparks.length < 40) fx.sparks.push({ x: data.x, y: data.y, t: 0 });
       } else if (type === 'kill') {
@@ -4117,7 +4272,7 @@
       for (let y = off - H; y < field.h + 12; y += H) gCtx.drawImage(ground.tile, 0, y);
       for (const c of clouds) {
         const img = ground.clouds[c.n], span = field.h + img.height, y = (c.y * span + fx.scroll * field.S * c.k) % span - img.height;
-        gCtx.globalAlpha = 0.85; gCtx.drawImage(img, X(c.x) - img.width / 2, y); gCtx.globalAlpha = 1;
+        gCtx.globalAlpha = 0.85; const z = 1 + groove.bounce * 0.12; gCtx.drawImage(img, X(c.x) - img.width * z / 2, y - img.height * (z - 1) / 2, img.width * z, img.height * z); gCtx.globalAlpha = 1;
       }
       if (stage) for (let i = 0; i < 16; i++) { // 飄過的雪、火星、星塵
         const x = X((i * 37.3) % 100) + Math.sin(t * 0.9 + i) * field.S * 4, y = ((i * 0.173 * field.h) + fx.scroll * field.S * 1.5 + t * 20) % field.h, q = field.S * (0.35 + i % 3 * 0.15);
@@ -4144,7 +4299,7 @@
     // 戰場左右的畫格留白：白邊夾兩條黑線
     function drawFrame() {
       if (field.x < 1) return;
-      for (const x of [field.x, field.x + field.w]) { gCtx.fillStyle = NAVY; gCtx.fillRect(x - 9, 0, 18, field.h); gCtx.fillStyle = myMusic.on && fx.beat > 0.25 ? (myMusic.hype > 0 ? '#d9452f' : '#f5b82e') : '#fff8e7'; gCtx.fillRect(x - 5, 0, 10, field.h); }
+      for (const x of [field.x, field.x + field.w]) { gCtx.fillStyle = NAVY; gCtx.fillRect(x - 9, 0, 18, field.h); gCtx.fillStyle = fx.beat > 0.25 ? (myMusic.hype > 0 ? '#d9452f' : '#f5b82e') : '#fff8e7'; gCtx.fillRect(x - 5, 0, 10, field.h); }
     }
 
     // ---- 敵人：原創的機械入侵軍團 ----
@@ -4222,7 +4377,11 @@
       gCtx.save();
       gCtx.translate(X(e.x + (e.kx || 0)), Y(e.y + (e.ky || 0)));
       if (e.kx) gCtx.rotate(clamp(e.kx * 0.06 - (e.ky || 0) * 0.025, -0.4, 0.4));
-      oval(gCtx, r * 0.6, r * 1.8, r * 1.1, r * 0.4, 'rgba(20,20,60,0.4)');
+      const hop = groove.hop, land = groove.bounce, big = boss ? 0.45 : 1;
+      oval(gCtx, r * 0.6, r * 1.8, r * (1.1 - hop * 0.25), r * (0.4 - hop * 0.1), 'rgba(20,20,60,0.4)');
+      gCtx.translate(0, -hop * r * 0.42 * big);
+      gCtx.rotate(groove.side * groove.amp * 0.16 * big * Math.cos(Math.min(1, groove.phase) * Math.PI));
+      gCtx.scale(1 + land * 0.2 * big, 1 - land * 0.18 * big);
       if (boss) gCtx.rotate(Math.sin(t * 1.4) * 0.035);
       else for (const s of [-1, 1]) { const l = r * (0.7 + Math.random() * 0.4); for (const [k, c] of [[0.2, NAVY], [0.12, '#f5b82e']]) poly(gCtx, [[s * r * 0.3 - r * k, -r * 0.6], [s * r * 0.3 + r * k, -r * 0.6], [s * r * 0.3, -r * 0.8 - l * (k > 0.15 ? 1.25 : 1)]], c); }
       gCtx.drawImage(img, -img.width / 2, -img.height / 2);
@@ -4285,7 +4444,7 @@
     function drawItems() {
       const t = performance.now() * 0.004;
       for (const it of combat.items) {
-        const L = ITEM_LOOK[it.kind], x = X(it.x), y = Y(it.y), q = field.S * (it.kind === 'gem' ? 1.6 : 4);
+        const L = ITEM_LOOK[it.kind], x = X(it.x), y = Y(it.y), q = field.S * (it.kind === 'gem' ? 1.6 + groove.bounce * 0.9 : 4);
         if (it.kind === 'gem') { const k = q * (2 + Math.sin(t * 2 + it.x) * 0.25); star4(gCtx, x, y, k * 1.5, NAVY); star4(gCtx, x, y, k, L.color); continue; }
         // 六角能量艙
         const img = sprite(`i${it.kind}${q.toFixed(1)}`, () => {
@@ -4295,7 +4454,104 @@
           g.font = '1.5px Bangers, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = NAVY; g.fillText(L.text, 0, 0.1);
           return c;
         });
-        gCtx.drawImage(img, x - q * 2, y - q * 2 + Math.sin(t) * q * 0.15);
+        gCtx.drawImage(img, x - q * 2, y - q * 2 + Math.sin(t) * q * 0.15 - groove.hop * q * 0.6);
+      }
+    }
+
+    // 音符：節拍招式的子彈
+    function drawNote(x, y, r, col, rot) {
+      gCtx.save(); gCtx.translate(x, y); gCtx.rotate(rot); gCtx.lineCap = gCtx.lineJoin = 'round';
+      for (const [c, w, d] of [[NAVY, 0.62, 0.22], [col, 0.24, 0]]) {
+        gCtx.strokeStyle = c; gCtx.lineWidth = r * w; gCtx.beginPath(); gCtx.moveTo(r * 0.5, r * 0.4); gCtx.lineTo(r * 0.5, -r * 1.2); gCtx.quadraticCurveTo(r * 0.7, -r * 0.7, r * 1.15, -r * 0.5); gCtx.stroke();
+        oval(gCtx, 0, r * 0.5, r * (0.62 + d), r * (0.46 + d), c, -0.35);
+      }
+      oval(gCtx, -r * 0.18, r * 0.36, r * 0.18, r * 0.12, '#fff8e7', -0.35);
+      gCtx.restore();
+    }
+    // 換段落時，機砲彈頭跟著換造型：星星、菱形、圓環
+    function bulletTip(mood, x, y, r) {
+      if (mood === 1) { star4(gCtx, x, y, r * 1.6, NAVY); star4(gCtx, x, y, r * 1.1, '#fff8e7'); }
+      else if (mood === 2) for (const [k, c] of [[1.25, NAVY], [0.8, '#7fe0d0']]) poly(gCtx, [[x, y - r * k], [x + r * k * 0.75, y], [x, y + r * k], [x - r * k * 0.75, y]], c);
+      else { oval(gCtx, x, y, r * 1.1, r * 1.1, NAVY); oval(gCtx, x, y, r * 0.8, r * 0.8, '#ee8f7c'); oval(gCtx, x, y, r * 0.35, r * 0.35, '#fff8e7'); }
+    }
+
+    // 音波圈和落雷
+    function drawMoves() {
+      const S = field.S;
+      for (const w of combat.waves) {
+        const x = X(w.x), y = Y(w.y), out = Math.min(1, (w.max - w.r) / 25);
+        for (let i = 0; i < 1 + w.k; i++) {
+          const r = (w.r - i * 6) * S; if (r <= 0) continue;
+          for (const [c, k] of [[NAVY, 3.4], [['#f5b82e', '#7fe0d0', '#fff8e7'][i], 1.9]]) {      // 波浪形的圈，看得出是聲音
+            gCtx.strokeStyle = c; gCtx.lineWidth = S * k * out * (1 - i * 0.2); gCtx.lineJoin = 'round'; gCtx.beginPath();
+            for (let j = 0; j <= 96; j++) { const a = j / 96 * TAU, q = r + Math.sin(j / 96 * TAU * 16 + w.r * 0.2) * S * 1.3; gCtx[j ? 'lineTo' : 'moveTo'](x + Math.cos(a) * q, y + Math.sin(a) * q); }
+            gCtx.closePath(); gCtx.stroke();
+          }
+        }
+      }
+      for (const b of fx.bolts) {
+        const out = 1 - b.t, n = 7, pts = Array.from({ length: n + 1 }, (_, i) => [b.x + (i === n ? 0 : Math.sin(b.seed * 9 + i * 2.4 + Math.floor(b.t * 5)) * S * 4), b.y * i / n]);
+        gCtx.lineJoin = 'miter'; gCtx.lineCap = 'round';
+        for (const [c, k] of [[NAVY, 3.2], ['#f5b82e', 2], ['#fff8e7', 0.8]]) { gCtx.strokeStyle = c; gCtx.lineWidth = S * k * b.k ** 0.5 * out; gCtx.beginPath(); pts.forEach((p, i) => gCtx[i ? 'lineTo' : 'moveTo'](p[0], p[1])); gCtx.stroke(); }
+        gCtx.lineCap = 'butt';
+        burst(b.x, b.y, S * 7 * out, '#f5b82e', b.seed, 11); burst(b.x, b.y, S * 4 * out, '#fff8e7', b.seed + 3, 9, 0);
+      }
+    }
+
+    // 兩側的音箱：喇叭跟著大鼓鼓出來，小鼓亮燈，鈸噴星星
+    function drawSpeakers() {
+      if (groove.amp < 0.03) return;
+      const S = field.S, L = STAGE_LOOK[(combat.wave - 1) % STAGE_LOOK.length], span = field.h + S * 40, k = Math.min(1, groove.amp * 3), thump = Math.max(groove.kick, groove.pulse * 0.6) * groove.amp;
+      for (let i = 0; i < 4; i++) {
+        const side = i % 2 ? 1 : -1, x = X(50 + side * 41), y = (i * 0.25 * span + fx.scroll * S) % span - S * 20, w = S * 6.5 * k, h = S * 10 * k;
+        gCtx.save(); gCtx.translate(x, y); gCtx.scale(1 + thump * 0.1, 1 - thump * 0.06 + groove.hop * 0.05);
+        poly(gCtx, [[-w + S, -h + S], [w + S * 1.4, -h + S], [w + S * 1.4, h + S * 1.4], [-w + S, h + S * 1.4]], 'rgba(20,20,60,0.35)');
+        poly(gCtx, [[-w, -h], [w, -h], [w, h], [-w, h]], L.line); poly(gCtx, [[-w + S * 0.7, -h + S * 0.7], [w - S * 0.7, -h + S * 0.7], [w - S * 0.7, h - S * 0.7], [-w + S * 0.7, h - S * 0.7]], mix(L.line, L.wall, 0.35));
+        for (const [cy, r, v] of [[h * 0.36, w * 0.74, thump], [-h * 0.42, w * 0.42, groove.snare * groove.amp]]) {
+          oval(gCtx, 0, cy, r, r, L.line); oval(gCtx, 0, cy, r * 0.86, r * 0.86, mix(L.top[0], L.line, 0.25)); oval(gCtx, 0, cy, r * (0.4 + v * 0.34), r * (0.4 + v * 0.34), L.line); oval(gCtx, 0, cy, r * (0.26 + v * 0.34), r * (0.26 + v * 0.34), v > 0.35 ? '#f5b82e' : L.wall);
+        }
+        for (const s of [-1, 1]) oval(gCtx, s * w * 0.72, -h * 0.82, S * 0.7, S * 0.7, groove.snare > 0.35 ? '#d9452f' : L.line);
+        gCtx.restore();
+        if (groove.hat > 0.2) for (const s of [-1, 1]) star4(gCtx, x + s * w * 1.25, y - h * (0.6 + s * 0.2), S * 2.4 * groove.hat * groove.amp, '#fff8e7');
+        if (thump > 0.15) { gCtx.strokeStyle = '#fff8e7'; gCtx.lineWidth = S * 0.7 * thump; gCtx.beginPath(); gCtx.arc(x, y + h * 0.36, w * (1.9 - thump * 0.7), 0, TAU); gCtx.stroke(); }
+      }
+    }
+
+    // 畫格兩邊的音量條：六個頻段，低音在下面
+    function drawLevels() {
+      if (groove.amp < 0.03 || !myMusic.on && !state.running) return;
+      const S = field.S, h = field.h * 0.4 / 6, tap = myMusic.mode === 'tap';
+      for (let b = 0; b < 6; b++) {
+        const v = (tap ? groove.pulse * (1 - b * 0.12) : ears.levels[b]) * groove.amp, len = 9 + S * (0.6 + v * 7), y = field.h * 0.94 - (b + 1) * h, c = ['#d9452f', '#e8833a', '#f5b82e', '#f5b82e', '#7fd3c6', '#2a9d8f'][b];
+        for (const s of [0, 1]) { const x0 = s ? field.x + field.w - len : field.x; gCtx.fillStyle = NAVY; gCtx.fillRect(x0 - (s ? 3 : 0), y, len + 3, h * 0.72); gCtx.fillStyle = c; gCtx.fillRect(x0, y + 3, len, h * 0.72 - 6); }
+      }
+    }
+
+    // 8 拍倒數：每拍亮一格，滿了就放招
+    function drawPips() {
+      if (!state.running || groove.amp < 0.05 || state.goalType === 'heart' && !['warm', 'rush'].includes(director.phase)) return;
+      const S = field.S, g = S * 4.6, x0 = field.x + field.w / 2 - g * 3.5, y = field.h - S * 4, now = groove.pip;
+      gCtx.globalAlpha = Math.min(1, groove.amp * 2);
+      for (let i = 1; i <= 8; i++) {
+        const r = S * (i === 8 ? 1.9 : 1.35) * (i === now ? 1 + groove.pulse * 0.5 : 1), x = x0 + (i - 1) * g;
+        oval(gCtx, x, y, r + S * 0.45, r + S * 0.45, NAVY); oval(gCtx, x, y, r, r, i <= now ? (i === 8 ? '#d9452f' : '#f5b82e') : '#fff8e7');
+      }
+      gCtx.font = `900 ${S * 2.9}px "Noto Sans TC", "PingFang TC", sans-serif`; gCtx.textAlign = 'center'; gCtx.lineJoin = 'round';
+      const text = groove.period ? `${MOVES[groove.move][1]}${now === 8 ? '！' : ''}` : '跟著鼓聲，找拍子中';
+      gCtx.strokeStyle = NAVY; gCtx.lineWidth = S * 0.9; gCtx.strokeText(text, field.x + field.w / 2, y - S * 3.4); gCtx.fillStyle = '#fff8e7'; gCtx.fillText(text, field.x + field.w / 2, y - S * 3.4);
+      gCtx.textAlign = 'left'; gCtx.globalAlpha = 1;
+    }
+
+    // 段落光線：每 32 拍換一次（原色、夕陽、暮藍、珊瑚），只染背景，不染敵機和子彈
+    const MOODS = ['#ffffff', '#ffc98a', '#8fb0dc', '#f3a596'];
+    function drawMood() {
+      const col = mix(MOODS[groove.was], MOODS[groove.mood], groove.mix);
+      if (groove.mood || groove.mix < 1) { gCtx.globalCompositeOperation = 'multiply'; gCtx.globalAlpha = 0.75; gCtx.fillStyle = col; gCtx.fillRect(field.x, 0, field.w, field.h); gCtx.globalCompositeOperation = 'source-over'; gCtx.globalAlpha = 1; }
+      if (myMusic.hype > 0) {                   // 副歌：從主角往外轉的光束，一拍轉一格
+        const x = X(combat.p.x), y = Y(combat.p.y), R = Math.hypot(field.w, field.h), turn = (groove.n + Math.min(1, groove.phase * 3)) * TAU / 24;
+        gCtx.globalAlpha = 0.3 * Math.min(1, myMusic.hype);
+        for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + turn; poly(gCtx, [[x, y], [x + Math.cos(a) * R, y + Math.sin(a) * R], [x + Math.cos(a + 0.2) * R, y + Math.sin(a + 0.2) * R]], '#ffd45e'); }
+        gCtx.globalAlpha = 1;
       }
     }
 
@@ -4315,6 +4571,7 @@
           continue;
         }
         const x = X(b.x), y = Y(b.y), sp = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / sp, uy = b.vy / sp;
+        if (b.kind === 'note') { drawNote(x, y, S * 3, ['#f5b82e', '#7fe0d0', '#ee8f7c'][b.i % 3], b.i % 2 ? 0.2 : -0.2); continue; }
         const laser = b.kind === 'laser', missile = b.kind === 'missile', drone = b.kind === 'drone';
         if (missile) puff(x - ux * S * 3, y - uy * S * 3, S * 1.3, ['#fff8e7', '#e6d8bc'], 5, b.life * 9);
         const len = S * (laser ? 12 : missile || drone ? 2.2 : 2.6);
@@ -4324,6 +4581,7 @@
           gCtx.beginPath(); gCtx.moveTo(x - ux * len + dx, y - uy * len); gCtx.lineTo(x + dx, y);
           gCtx.strokeStyle = c; gCtx.lineWidth = w; gCtx.stroke();
         }
+        if (b.kind === 'pulse' && groove.mood && groove.amp > 0.1) bulletTip(groove.mood, x, y, S * (1.7 + groove.bounce * 0.7));
       }
       gCtx.lineCap = 'butt';
       for (const k of fx.sparks) { const x = X(k.x), y = Y(k.y), q = S * (3.4 - k.t * 2); burst(x, y, q * 0.8, '#fff8e7', k.x, 6, S * 0.35); }
@@ -4333,7 +4591,8 @@
     function drawEnemyBullets() {
       for (const b of combat.ebullets) {
         const x = X(b.x), y = Y(b.y), r = b.r * field.S;
-        oval(gCtx, x, y, r * 1.55, r * 1.55, NAVY); oval(gCtx, x, y, r * 1.3, r * 1.3, '#fff8e7'); ball(x, y, r, '#ff2e88', false); oval(gCtx, x - r * 0.3, y - r * 0.35, r * 0.26, r * 0.2, '#fff8e7');
+        const z = r * groove.bounce * 0.35;      // 只有外圈跟拍，判定大小不變
+        oval(gCtx, x, y, r * 1.55 + z, r * 1.55 + z, NAVY); oval(gCtx, x, y, r * 1.3 + z, r * 1.3 + z, '#fff8e7'); ball(x, y, r, '#ff2e88', false); oval(gCtx, x - r * 0.3, y - r * 0.35, r * 0.26, r * 0.2, '#fff8e7');
       }
     }
 
@@ -4476,13 +4735,13 @@
     function drawHero() {
       const lv = combat.level, u = field.S * (18 + lv * 1.25), A = ARMOR_LEVELS[lv - 1], q = u * 0.3;
       const power = state.overdrive ? 1 : combat.effort, t = performance.now() / 1000;
-      const X0 = X(combat.p.x), Y0 = Y(combat.p.y) + Math.sin(t * 3) * u * 0.015;
+      const X0 = X(combat.p.x), Y0 = Y(combat.p.y) + Math.sin(t * 3) * u * 0.015 - groove.hop * u * 0.07;
 
       // 地面影子
       oval(gCtx, X0 + u * 0.3, Y0 + u * 0.5, u * (lv >= 3 ? 0.5 : 0.32), u * 0.26, 'rgba(20,20,60,0.4)');
 
       // 用自己的音樂時，每一拍往外擴一圈
-      if (myMusic.on && fx.beat > 0.05) {
+      if (groove.amp > 0.1 && fx.beat > 0.05) {
         const R = u * (1.25 - fx.beat * 0.6);
         for (const [w, c] of [[0.09, NAVY], [0.05, myMusic.hype > 0 ? '#f5b82e' : '#fff8e7']]) {
           gCtx.globalAlpha = Math.min(1, fx.beat * 1.3); gCtx.strokeStyle = c; gCtx.lineWidth = u * w * (0.4 + fx.beat);
@@ -4493,7 +4752,8 @@
 
       gCtx.save();
       gCtx.translate(X0, Y0);
-      gCtx.rotate(fx.bank * 0.32 + Math.sin(t * 2.1) * 0.025);
+      gCtx.rotate(fx.bank * 0.32 + Math.sin(t * 2.1) * 0.025 + groove.side * groove.amp * 0.09 * Math.cos(Math.min(1, groove.phase) * Math.PI));
+      gCtx.scale(1 + groove.bounce * 0.09, 1 - groove.bounce * 0.08);
       // 受擊後短暫閃爍
       if (combat.safe > 0 && Math.floor(performance.now() / 70) % 2) gCtx.globalAlpha = 0.45;
 
@@ -4518,12 +4778,12 @@
         if (fx.punch[s] > 0.15) burst(x + s * q * 0.5, y - q * 1.95, u * 0.26 * fx.punch[s], '#7fe0d0', 3, 12, u * 0.02);
         if (s === fx.side && fx.muzzle > 0.15) burst(x + s * q * 0.5, y - q * 1.95, u * (0.07 + fx.muzzle * 0.08), '#ffd45e', combat.kills + s, 8, u * 0.016);
       }
-      stamp(heroHead(q, lv, A.main, A.trim, A.glow), 0, -q * (0.55 + (fx.kick[1] + fx.kick[-1]) * 0.06));
+      stamp(heroHead(q, lv, A.main, A.trim, A.glow), 0, -q * (0.55 + (fx.kick[1] + fx.kick[-1]) * 0.06 - groove.bounce * 0.16));
       gCtx.restore();
 
       // 隊友：兩架小鋼甲僚機
       if (lv >= 5) for (const s of [-1, 1]) {
-        const k = field.S * 2.4, x = X0 + s * field.S * 18, y = Y0 - field.S * 12 + Math.sin(t * 3 + s) * field.S * 0.7;
+        const k = field.S * 2.4, x = X0 + s * field.S * 18, y = Y0 - field.S * 12 + Math.sin(t * 3 + s) * field.S * 0.7 - (s === groove.side ? groove.hop * field.S * 3 : 0);
         flame(x, y + k * 0.75, k * 0.3, k * 1.5);
         stamp(heroHead(k, 1, s < 0 ? '#2a9d8f' : '#e8833a', '#fff8e7', '#fff27a'), x, y);
       }
@@ -4614,6 +4874,7 @@
       fx.sparks = fx.sparks.filter(k => (k.t += dt * 6) < 1);
       if (fx.stop <= 0) fx.hits = fx.hits.filter(k => (k.t += dt * 2.6) < 1);
       fx.rings = fx.rings.filter(k => (k.t += dt * 2) < 1);
+      fx.bolts = fx.bolts.filter(k => (k.t += dt * 3) < 1);
     }
 
     window.addEventListener('resize', resizeGame);
@@ -4688,6 +4949,7 @@
 
       combat.step(cadence, beatVerdict, backfill);
       myMusic.step(beatVerdict);
+      groove.step(beatVerdict);
 
       if (state.stepCount === 8) document.getElementById('demoHint').style.display = 'none';
 
@@ -4875,7 +5137,6 @@
             state.nextBeatTime = now + beatInterval;
           }
           state.beatCount++;
-          if (myMusic.on) fx.beat = 1;
           const dot = document.getElementById('beatDot');
           dot.classList.add('pulse');
           setTimeout(() => dot.classList.remove('pulse'), 110);
@@ -5060,12 +5321,19 @@
       }
     }
 
+    const calmMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;   // 系統設了「減少動態」就不頂鏡頭
     // 繪製直向捲軸戰場
     function renderGame() {
       const w = gameCanvas.width, h = gameCanvas.height;
       
       gCtx.save();
+      if (!calmMotion && groove.bounce > 0.02) {           // 大鼓每一下，鏡頭往前頂一點點
+        const z = 1 + groove.bounce * 0.012, cx = field.x + field.w / 2, cy = h * 0.6;
+        gCtx.translate(cx, cy); gCtx.scale(z, z); gCtx.translate(-cx, -cy);
+      }
       drawGround();
+      drawMood();
+      drawSpeakers();
       gCtx.save();
       gCtx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
       drawItems();
@@ -5074,6 +5342,7 @@
       drawBullets();
       drawBeam();
       drawHeartGlow();
+      drawMoves();
       drawUltimate();
       drawHero();
       drawRings();
@@ -5091,7 +5360,9 @@
         gCtx.fillRect(field.x, 0, field.w, h);
         gCtx.globalAlpha = 1;
       }
+      drawLevels();
       drawFrame();
+      drawPips();
       drawBossBar();
       const resting = state.goalType === 'heart' && (director.phase === 'cool' || director.phase === 'gap');
       if (state.running && !tracker.moving && state.elapsed > 0 && !resting) {
@@ -5112,6 +5383,7 @@
       const dt = Math.min(0.25, (now - lastTime) / 1000);
       lastTime = now;
       updateGame(dt, now);
+      updateGroove(dt, now);
       updateFx(dt);
       renderGame();
       requestAnimationFrame(loop);
@@ -5170,7 +5442,10 @@
       fx.rings = [];
       fx.sparks = [];
       fx.hits = [];
+      fx.bolts = [];
       fx.stop = 0;
+      groove.reset();
+      hitQueue.length = 0;
       fx.levelFlash = fx.hurtFlash = fx.bombFlash = fx.ult = 0;
       tracker.heightCm = state.heightCm;
       document.getElementById('dopamineWrap').classList.remove('overdrive-active');
