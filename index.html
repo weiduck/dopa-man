@@ -1508,6 +1508,17 @@
         this.blip('square', 220, 45, 0.16, 0.26);
       }
 
+      // 打中：金屬脆響＋低頻重擊，打到大的更沉；打在護盾上是悶的鏗一聲
+      playPalmHit(heavy = false, locked = false) {
+        if (!this.ready) return;
+        const t = this.now(), r = 0.94 + Math.random() * 0.12;
+        this.hit(this.kit.snare, { t, vol: heavy ? 0.6 : 0.42, rate: 1.25 * r });
+        this.hit(this.kit.kick, { t, vol: heavy ? 1 : 0.75, rate: heavy ? 0.7 : 0.95 });
+        this.blip('sine', heavy ? 170 : 230, 34, heavy ? 0.65 : 0.42, heavy ? 0.4 : 0.24, t);
+        for (const f of locked ? [880, 1330] : [1870, 2790]) this.blip('square', f * r, f * r * 0.94, 0.06, locked ? 0.3 : 0.13, t);
+        if (heavy) { this.hit(this.kit.boom, { t, vol: 0.6, rate: 0.75, dur: 0.55, lp: 4200, lp1: 180 }); this.duck(0.5, 0.35); }
+      }
+
       playBossDown() {
         if (!this.ready) return;
         const t = this.now() + 0.75;
@@ -2368,14 +2379,45 @@
         this.emit('fire', null);
       }
 
-      // 出拳：從那隻手打出貫穿的大砲彈，沿路掃掉敵彈。side：-1 左手、1 右手
+      // 出拳：從那隻手打出會追敵機的大砲彈，沿路掃掉敵彈。side：-1 左手、1 右手
+      // 小兵一拳擊破、繼續往下一架飛；打到砲艇或首領就當場炸開
       // pair：雙拳的第二發，不受冷卻限制
       palm(side, pair = false) {
         if (this.palmIn > 0 && !pair) return false;
         this.palmIn = 0.5;
-        this.bullets.push({ kind: 'palm', x: this.p.x + side * 6, y: this.p.y - 8, vx: 0, vy: -150, r: 6, dmg: 18 * this.firepower, seen: new Set() });
+        this.bullets.push({ kind: 'palm', x: this.p.x + side * 6, y: this.p.y - 8, vx: side * 45, vy: -225, r: 6, dmg: 24 * this.firepower, life: 1.4, hits: 0, target: null, seen: new Set() });
         this.emit('palm', side);
         return true;
+      }
+
+      // 掌心砲鎖定：前方左右 45 以內最順手的一架；另一發已經鎖的排後面
+      palmTarget(b) {
+        let best = null, low = 1e9;
+        for (const e of this.enemies) {
+          if (e.dead || b.seen.has(e) || e.y < -e.r * 0.6 || e.y > b.y - 2 || Math.abs(e.x - b.x) > 45) continue;
+          const taken = this.bullets.some(o => o !== b && o.kind === 'palm' && o.target === e);
+          const v = Math.abs(e.x - b.x) + (b.y - e.y) * 0.35 + (taken ? 60 : 0);
+          if (v < low) { low = v; best = e; }
+        }
+        return best;
+      }
+
+      // 掌心砲打中：擊退、打斷開火，打到大的就炸開波及旁邊
+      smack(b, e) {
+        const sp = Math.hypot(b.vx, b.vy) || 1, heavy = e.kind !== 'scout', locked = !!e.locked;
+        b.seen.add(e);
+        b.target = null;
+        b.hits++;
+        e.kvx = b.vx / sp * (e.kind === 'boss' ? 200 : 270);
+        e.kvy = b.vy / sp * (e.kind === 'boss' ? 200 : 270);
+        if (!locked && e.shootIn < 50) e.shootIn = Math.max(e.shootIn, 0.45);
+        e.smacked = true;
+        this.hit(e, heavy ? b.dmg : Math.max(b.dmg, e.hp + 1), 2);
+        e.smacked = false;
+        this.emit('smack', { x: e.x + (b.x - e.x) * 0.35, y: e.y + e.r * (e.dead ? 0.2 : 0.85), kind: e.kind, dead: e.dead, locked, first: b.hits === 1, dmg: b.dmg });
+        if (!heavy) return;
+        b.dead = true;
+        for (const o of this.enemies) if (o !== e && !o.dead && Math.hypot(o.x - b.x, o.y - b.y) < 16) this.hit(o, b.dmg * 0.6);
       }
 
       fireRound(dmg) {
@@ -2589,7 +2631,12 @@
       tick(dt, spm, moving, overdrive, steer) {
         const aim = moving ? Combat.effortOf(spm) : 0, p = this.p, H = this.H;
         this.effort += (aim - this.effort) * Math.min(1, dt * 3);
-        for (const e of this.enemies) e.flash = Math.max(0, e.flash - dt * 8);
+        for (const e of this.enemies) {
+          e.flash = Math.max(0, e.flash - dt * 8);
+          if (e.kvx === undefined) continue;          // 被掌心砲打退，再彈回來（只影響畫面位置）
+          e.kvx += (-(e.kx || 0) * 260 - e.kvx * 20) * dt; e.kvy += (-(e.ky || 0) * 260 - e.kvy * 20) * dt;
+          e.kx = (e.kx || 0) + e.kvx * dt; e.ky = (e.ky || 0) + e.kvy * dt;
+        }
         this.palmIn = Math.max(0, this.palmIn - dt);
 
         // 我方火力：停下來也會把射出去的打完
@@ -2679,6 +2726,14 @@
             const k = Math.min(1, dt * 6);
             b.vx += (tx - b.vx) * k; b.vy += (ty - b.vy) * k;
           }
+          if (b.kind === 'palm') {
+            b.life -= dt;
+            if (b.life <= 0) b.dead = true;
+            if (!b.target || b.target.dead || b.target.y > b.y + 3) b.target = this.palmTarget(b);
+            const t = b.target, d = t ? Math.hypot(t.x - b.x, t.y - b.y) || 1 : 1;
+            const tx = t ? (t.x - b.x) / d * 235 : 0, ty = t ? (t.y - b.y) / d * 235 : -235, k = Math.min(1, dt * 16);
+            b.vx += (tx - b.vx) * k; b.vy += (ty - b.vy) * k;
+          }
           b.x += b.vx * dt; b.y += b.vy * dt;
           if (b.y < -8 || b.x < -6 || b.x > 106) b.dead = true;
           if (b.kind === 'palm') this.ebullets = this.ebullets.filter(o => Math.hypot(o.x - b.x, o.y - b.y) > b.r + o.r + 2);
@@ -2687,6 +2742,7 @@
             if (e.dead || e.y < -e.r * 0.6 || (b.seen && b.seen.has(e))) continue;
             // 子彈飛得快，用長條範圍判定避免穿過去
             if (Math.abs(e.x - b.x) > e.r + b.r || Math.abs(e.y - b.y) > e.r + 2.5) continue;
+            if (b.kind === 'palm') { this.smack(b, e); continue; }
             this.hit(e, b.dmg);
             this.emit('spark', b);
             if (b.seen) { b.seen.add(e); continue; }
@@ -3281,14 +3337,14 @@
     // =========================================================================
     // 3.2 直向捲軸場景：美式漫畫戰場、鋼甲小英雄主角、機械軍團、彈幕（原創造型，全部用向量畫）
     // =========================================================================
-    const fx = { phase: 0, kick: { '-1': 0, '1': 0 }, punch: { '-1': 0, '1': 0 }, muzzle: 0, rings: [], sparks: [], levelFlash: 0, hurtFlash: 0, bombFlash: 0, ult: 0, bank: 0, scroll: 0, speed: 0, side: 1 };
+    const fx = { phase: 0, kick: { '-1': 0, '1': 0 }, punch: { '-1': 0, '1': 0 }, muzzle: 0, rings: [], sparks: [], hits: [], stop: 0, levelFlash: 0, hurtFlash: 0, bombFlash: 0, ult: 0, bank: 0, scroll: 0, speed: 0, side: 1 };
     const bodySteer = new BodySteer(), punches = new PunchDetector();
     punches.onPunch = (side) => {
       if (!state.running) return;
       if (state.goalType === 'heart' && director.ready) { finisher = side; fx.punch[side] = 1; return; }
       if (tracker.moving) combat.palm(side);      // 停下來時戰場暫停，邊跑邊打才算
     };
-    let lastPalm = 1;
+    let lastPalm = 1, smackNo = 0;
     const ultReady = () => !state.overdrive && state.dopamine >= 100;
     // 雙拳向上：能量滿了放大招，沒滿就是左右各一發掌心砲
     punches.onDouble = () => {
@@ -3352,14 +3408,23 @@
       } else if (type === 'palm') {
         lastPalm = data;
         fx.punch[data] = 1;
-        state.shake = Math.max(state.shake, 6);
+        state.shake = Math.max(state.shake, 2);      // 震動留給打中的那一下
         audio.playPalm();
+      } else if (type === 'smack') {
+        const boss = data.kind === 'boss', heavy = data.kind !== 'scout', x = X(data.x), y = Y(data.y);
+        // 打中的瞬間整個戰場停格；一發連續打穿時，只有第一架停久一點
+        fx.stop = Math.max(fx.stop, boss ? 0.11 : heavy ? 0.09 : data.first ? 0.06 : 0.025);
+        fx.hits.push({ x, y, t: 0, size: boss ? 1.5 : heavy ? 1.25 : 0.9, seed: ++smackNo, word: data.first, alive: !data.dead, locked: data.locked, dmg: heavy && !data.locked ? Math.max(1, Math.round(data.dmg)) : 0 });
+        if (fx.hits.length > 8) fx.hits.shift();
+        state.shake = Math.max(state.shake, boss ? 15 : heavy ? 12 : 8);
+        spawnParticles(x, y, data.locked ? '#7fc4d0' : '#7fe0d0', heavy ? 16 : 8);
+        audio.playPalmHit(heavy, data.locked);
       } else if (type === 'spark') {
         if (fx.sparks.length < 40) fx.sparks.push({ x: data.x, y: data.y, t: 0 });
       } else if (type === 'kill') {
         const boss = data.kind === 'boss', x = X(data.x), y = Y(data.y);
         spawnParticles(x, y, boss ? '#f5b82e' : '#f0a04b', boss ? 50 : 8);
-        fx.rings.push({ x, y, r: data.r * field.S * 0.6, t: 0, big: boss, seed: combat.kills });
+        fx.rings.push({ x, y, r: data.r * field.S * 0.6, t: 0, big: boss, mute: data.smacked, seed: combat.kills });
         audio.playExplosion(boss);
         const pts = { scout: 60, tank: 150, boss: 800 }[data.kind] * (state.overdrive ? 2 : 1);
         state.score += pts;
@@ -3761,7 +3826,8 @@
       const stage = (combat.wave - 1) % STAGE_LOOK.length, [c1, c2] = STAGE_LOOK[stage].foe, img = machine(e, c1, c2, stage);
       const a = Math.atan2(combat.p.y - e.y, combat.p.x - e.x), lx = Math.cos(a), ly = Math.sin(a);
       gCtx.save();
-      gCtx.translate(X(e.x), Y(e.y));
+      gCtx.translate(X(e.x + (e.kx || 0)), Y(e.y + (e.ky || 0)));
+      if (e.kx) gCtx.rotate(clamp(e.kx * 0.06 - (e.ky || 0) * 0.025, -0.4, 0.4));
       oval(gCtx, r * 0.6, r * 1.8, r * 1.1, r * 0.4, 'rgba(20,20,60,0.4)');
       if (boss) gCtx.rotate(Math.sin(t * 1.4) * 0.035);
       else for (const s of [-1, 1]) { const l = r * (0.7 + Math.random() * 0.4); for (const [k, c] of [[0.2, NAVY], [0.12, '#f5b82e']]) poly(gCtx, [[s * r * 0.3 - r * k, -r * 0.6], [s * r * 0.3 + r * k, -r * 0.6], [s * r * 0.3, -r * 0.8 - l * (k > 0.15 ? 1.25 : 1)]], c); }
@@ -3844,12 +3910,14 @@
       gCtx.lineCap = 'round';
       for (const b of combat.bullets) {
         if (b.kind === 'palm') {             // 掌心砲：湖水綠能量球拖著三道震波
-          const x = X(b.x), y = Y(b.y), r = b.r * S;
+          const r = b.r * S, x = 0, y = 0;
+          gCtx.save(); gCtx.translate(X(b.x), Y(b.y)); gCtx.rotate(Math.atan2(b.vx, -b.vy));
           for (let i = 3; i; i--) for (const [c, w] of [[NAVY, 1.5], ['#7fe0d0', 0.8]]) {
             gCtx.strokeStyle = c; gCtx.lineWidth = S * w;
             gCtx.beginPath(); gCtx.arc(x, y + r * i * 0.75, r * (1.05 - i * 0.2), Math.PI * 1.1, Math.PI * 1.9); gCtx.stroke();
           }
           burst(x, y, r * 1.25, '#2a9d8f', Math.floor(b.y / 6), 12); ball(x, y, r * 0.85, '#7fe0d0', false); oval(gCtx, x, y, r * 0.45, r * 0.45, '#fff8e7');
+          gCtx.restore();
           continue;
         }
         const x = X(b.x), y = Y(b.y), sp = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / sp, uy = b.vy / sp;
@@ -4066,6 +4134,31 @@
       }
     }
 
+    // 掌心砲命中：放射速度線、震波圈、爆裂星形、狀聲字，打到大的再加傷害數字
+    const SMACKS = ['POW!', 'WHAM!', 'SMASH!', 'THWACK!'];
+    function drawSmacks() {
+      for (const k of fx.hits) {
+        const S = field.S * k.size, e = 1 - Math.pow(1 - k.t, 3), out = k.t > 0.55 ? (1 - k.t) / 0.45 : 1;
+        gCtx.lineCap = 'round';
+        for (let i = 0; i < 12; i++) {
+          const a = i / 12 * TAU + k.seed, u = S * (9 + e * 14), v = u + S * (6 + i % 3 * 3) * out, c = Math.cos(a), d = Math.sin(a);
+          for (const [col, w] of [[NAVY, 1.7], ['#fff8e7', 0.8]]) { gCtx.strokeStyle = col; gCtx.lineWidth = S * w * out; gCtx.beginPath(); gCtx.moveTo(k.x + c * u, k.y + d * u); gCtx.lineTo(k.x + c * v, k.y + d * v); gCtx.stroke(); }
+        }
+        gCtx.lineCap = 'butt';
+        for (const [col, w] of [[NAVY, 2.6], [k.locked ? '#7fc4d0' : '#7fe0d0', 1.4]]) { gCtx.strokeStyle = col; gCtx.lineWidth = S * w * out; gCtx.beginPath(); gCtx.arc(k.x, k.y, S * (6 + e * 13), 0, TAU); gCtx.stroke(); }
+        const q = S * (k.alive ? 4.6 + e * 2 : 8.5 + e * 3) * out;      // 還沒打爆就縮小，才看得到敵機被打退
+        burst(k.x, k.y, q * 1.2, k.locked ? '#3a8fb7' : '#2a9d8f', k.seed, 13); burst(k.x, k.y, q * 0.88, '#7fe0d0', k.seed + 3, 11, 0); burst(k.x, k.y, q * 0.6, '#fff8e7', k.seed + 7, 9, 0);
+      }
+      for (const k of fx.hits) {
+        if (!k.word) continue;
+        const word = k.locked ? 'CLANG!' : SMACKS[k.seed % SMACKS.length], size = field.S * 10 * k.size * (1.25 - Math.min(1, k.t * 5) * 0.25) * (k.t > 0.8 ? (1 - k.t) / 0.2 : 1), w = size * (word.length * 0.25 + 0.15);
+        if (size < 1) continue;
+        const wx = clamp(k.x + field.S * 15, field.x + w, field.x + field.w - w), wy = Math.max(k.y + field.S * (k.alive ? 3 - k.t * 4 : -7 - k.t * 5), size * 0.8);
+        shout(word, wx, wy, size, '#ffd45e', k.seed % 2 ? 0.12 : -0.14);
+        if (k.dmg) shout(`-${k.dmg}`, clamp(k.x - field.S * 13, field.x + size, field.x + field.w - size), k.y + field.S * (5 + k.t * 4), size * 0.62, '#e8833a', 0);
+      }
+    }
+
     const WORDS = ['BOOM!', 'KA-POW!', 'BAM!', 'ZAP!', 'CRASH!'];
     // 爆炸：白煙、紅黃星形，加上狀聲字
     function drawRings() {
@@ -4074,7 +4167,7 @@
         puff(k.x, k.y, r * (k.big ? 1.5 : 1.3), ['#fff8e7', '#efdfc0'], k.big ? 12 : 8, k.seed);
         burst(k.x, k.y, r * 1.15, '#d9452f', k.seed, k.big ? 15 : 11); burst(k.x, k.y, r * 0.85, '#f5b82e', k.seed + 3, 11, 0); burst(k.x, k.y, r * 0.45, '#fff8e7', k.seed + 7, 9, 0);
       }
-      for (const k of fx.rings) if (k.big || k.seed % 3 === 0) {   // 狀聲字畫在所有爆炸上面
+      for (const k of fx.rings) if (k.big || (k.seed % 3 === 0 && !k.mute)) {   // 狀聲字畫在所有爆炸上面
         const size = field.S * (k.big ? 20 : 9.5) * (0.6 + Math.min(1, k.t * 6) * 0.4) * (k.t > 0.85 ? Math.max(0, 1 - k.t) / 0.15 : 1), word = k.big ? 'KA-BOOM!' : WORDS[k.seed / 3 % WORDS.length], q = size * (word.length * 0.25 + 0.15);
         shout(word, clamp(k.x, field.x + q, field.x + field.w - q), Math.max(k.y - field.S * 4 * k.t, size * 0.8), size, k.big ? '#f5b82e' : ['#f5b82e', '#e8833a', '#7fd3c6'][k.seed % 9 / 3], k.seed % 2 ? 0.12 : -0.14);
       }
@@ -4114,6 +4207,7 @@
       fx.muzzle *= Math.pow(0.0005, dt);
       for (const s of [-1, 1]) { fx.kick[s] *= Math.pow(0.004, dt); fx.punch[s] = Math.max(fx.punch[s] * Math.pow(0.02, dt), Math.min(1, fx.ult * 2)); }
       fx.sparks = fx.sparks.filter(k => (k.t += dt * 6) < 1);
+      if (fx.stop <= 0) fx.hits = fx.hits.filter(k => (k.t += dt * 2.6) < 1);
       fx.rings = fx.rings.filter(k => (k.t += dt * 2) < 1);
     }
 
@@ -4461,7 +4555,9 @@
 
       updateHeart(dt, now, moving);
       if (scripted) updateDirector(dt, now, moving);
-      combat.update(dt, spm, moving, state.overdrive, currentSteer(dt));
+      // 停格只停戰場；步數、計時、分數照走
+      combat.update(fx.stop > 0 ? dt * 0.04 : dt, spm, moving, state.overdrive, currentSteer(dt));
+      fx.stop = Math.max(0, fx.stop - dt);
 
       state.shake *= Math.pow(0.002, dt);
 
@@ -4572,6 +4668,7 @@
       drawUltimate();
       drawHero();
       drawRings();
+      drawSmacks();
       state.particles.forEach(p => {
         gCtx.globalAlpha = Math.max(0, p.life);
         oval(gCtx, p.x, p.y, p.size * 0.75, p.size * 1.5, p.color, p.x * 0.06 + p.size);
@@ -4663,6 +4760,8 @@
       keySteer.left = keySteer.right = false;
       fx.rings = [];
       fx.sparks = [];
+      fx.hits = [];
+      fx.stop = 0;
       fx.levelFlash = fx.hurtFlash = fx.bombFlash = fx.ult = 0;
       tracker.heightCm = state.heightCm;
       document.getElementById('dopamineWrap').classList.remove('overdrive-active');
