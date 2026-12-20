@@ -850,7 +850,7 @@
     }
 
     /* 左右兩欄儀表板，中間整條留給戰場 */
-    .hud-col { width: 280px; height: 100%; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
+    .hud-col { width: clamp(200px, calc((100vw - 56.25vh) / 2 - 34px), 280px); height: 100%; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
     .score-card { min-width: 0; padding: 12px 16px; }
     .center-hud { flex: none; width: 100%; max-width: none; }
     .timer-pill { width: 100%; justify-content: space-between; gap: 8px; padding: 8px 14px; }
@@ -861,7 +861,7 @@
     .biomech-panel, .camera-panel { margin-top: auto; }
     .biomech-panel, .camera-panel { width: 100%; padding: 12px; }
     .biomech-panel .metrics-grid { grid-template-columns: repeat(2, 1fr); }
-    .challenge-banner { position: absolute; top: 64px; left: 50%; transform: translate(-50%, -10px); white-space: nowrap; }
+    .challenge-banner { position: absolute; top: 64px; left: 50%; transform: translate(-50%, -10px); width: max-content; max-width: calc(var(--field, 46vw) - 28px); text-align: center; }
     .challenge-banner.show { transform: translate(-50%, 0); }
     @media (max-height: 740px) { .cam-wrapper { aspect-ratio: 16 / 9; } .biomech-panel .label-xs[style], #waveCanvas { display: none; } }
     @media (max-width: 979px) {
@@ -915,7 +915,7 @@
     .summary-item .val { color: #c23a26; }
     .goal-badge, .goal-badge.partial { background: #7fb069; color: var(--ink); border: 2.5px solid var(--ink); border-radius: 0; box-shadow: none; }
     .goal-badge.partial { background: #f0a04b; }
-    .float-msg { font-size: 30px; font-weight: 900; text-shadow: none; -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill; }
+    .float-msg { font-size: min(30px, calc(var(--field, 600px) * 0.056)); font-weight: 900; text-shadow: none; -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill; }
     .toast-msg, .demo-hint { background: #ffd45e; color: var(--ink); border: 3px solid var(--ink); border-radius: 0; box-shadow: 5px 5px 0 var(--ink); font-weight: 900; }
     .demo-hint { white-space: nowrap; }
     .hr-row { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; font-size: 13px; font-weight: 700; }
@@ -943,7 +943,7 @@
     #hrMark { position: absolute; top: -2px; bottom: -2px; width: 5px; margin-left: -2px; background: var(--ink); }
     #musicSource { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     /* 正在播放：歌名和表演者，放在戰場最上方中間，不擋主角和底部的倒數 */
-    .now-playing { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: min(44vw, 560px); padding: 1px 14px 1px 8px; background: #fffaf0; color: var(--ink); border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); pointer-events: none; }
+    .now-playing { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: calc(var(--field, 46vw) - 28px); padding: 1px 14px 1px 8px; background: #fffaf0; color: var(--ink); border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); pointer-events: none; }
     .now-playing.hidden { display: none; }
     @media (min-width: 980px) { .now-playing:not(.hidden) ~ .challenge-banner { top: 116px; } }   /* 讓位給歌名和首領血條 */
     @media (max-width: 979px) { .now-playing { max-width: calc(100vw - 376px); } }
@@ -955,10 +955,10 @@
     .now-playing span { font-size: 13px; line-height: 1.25; font-weight: 700; color: #2c6490; }
     .now-playing span:empty { display: none; }
     /* 歌詞：半透明浮在畫面正中央，不跳動，只淡入；不擋點擊 */
-    .lyric { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: max-content; max-width: min(46vw, 1000px); pointer-events: none; }
+    .lyric { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: max-content; max-width: calc(var(--field, 46vw) - 36px); pointer-events: none; }
     .lyric.hidden { display: none; }
-    .lyric p { margin: 0; opacity: 0.6; color: #fffaf0; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; font-size: clamp(28px, 3.8vw, 54px); line-height: 1.3; font-weight: 900; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
-    .lyric p.long { font-size: clamp(22px, 2.6vw, 38px); }
+    .lyric p { margin: 0; opacity: 0.6; color: #fffaf0; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; font-size: clamp(24px, calc(var(--field, 46vw) * 0.085), 54px); line-height: 1.3; font-weight: 900; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+    .lyric p.long { font-size: clamp(19px, calc(var(--field, 46vw) * 0.062), 38px); }
     .lyric p.in { animation: ly-in 0.35s ease-out; }
     @keyframes ly-in { from { opacity: 0; } }
     @media (max-width: 979px) { .lyric { max-width: calc(100vw - 376px); } }
@@ -2646,7 +2646,7 @@
     class Combat {
       constructor(emit) {
         this.emit = emit || (() => {});
-        this.H = 125;
+        this.H = 125;           // 戰場高（寬固定 100）
         this.reset();
       }
 
@@ -2697,6 +2697,10 @@
         return (1 + (this.level - 1) * 0.4) * (0.4 + this.effort * 1.25) * (this.overheat > 0 ? 0.5 : 1) * this.heat * this.hype * this.reso;
       }
 
+      // 戰場越長，直向飛得越快：敵機和子彈飛到面前的秒數固定，不因畫面比例變難或變簡單
+      get far() { return Math.max(1, this.H / 116); }
+      aimAt(x, y) { return Math.atan2((this.p.y - y) / this.far, this.p.x - x); }
+
       get boss() { return this.enemies.find(e => e.kind === 'boss' && !e.dead) || null; }
 
       levelProgress() {
@@ -2740,7 +2744,7 @@
         this.palmIn[side] = 0.25;
         const dx = Math.sin(aim), dy = -Math.cos(aim);
         const fire = this.fireNext; this.fireNext = false;
-        this.bullets.push({ kind: 'palm', fire, x: this.p.x + side * 6 + dx * 5, y: this.p.y - 8, dx, dy, vx: dx * 235, vy: dy * 235, big, r: big ? 9 : 4, dmg: (big ? 42 : 16) * (fire ? 1.5 : 1) * this.firepower, life: 1.5, hits: 0, bounced: false, target: null, seen: new Set() });
+        this.bullets.push({ kind: 'palm', fire, x: this.p.x + side * 6 + dx * 5, y: this.p.y - 8, dx, dy, vx: dx * 235 * this.far, vy: dy * 235 * this.far, big, r: big ? 9 : 4, dmg: (big ? 42 : 16) * (fire ? 1.5 : 1) * this.firepower, life: 1.5, hits: 0, bounced: false, target: null, seen: new Set() });
         this.emit('palm', { side, aim, big });
         return true;
       }
@@ -2780,7 +2784,7 @@
       fireRound(dmg) {
         const { x, y } = this.p, lv = this.level, v = 190;
         const add = (dx, ang, k, extra) => this.bullets.push({
-          kind: 'pulse', x: x + dx, y: y - 9, vx: Math.sin(ang) * v, vy: -Math.cos(ang) * v, r: 1.5, dmg: dmg * k, ...extra
+          kind: 'pulse', x: x + dx, y: y - 9, vx: Math.sin(ang) * v, vy: -Math.cos(ang) * v * this.far, r: 1.5, dmg: dmg * k, ...extra
         });
         if (this.weapon === 'laser') {
           add(0, 0, 1 + lv * 0.12, { kind: 'laser', r: 1.8 + lv * 0.25, seen: new Set() });
@@ -2810,8 +2814,8 @@
         const type = this.wave === 1 && this.squadsLeft === this.waveSquads() ? 'vee' : types[Math.floor(Math.random() * types.length)];
         const squad = { left: 0, lost: false };
         const shooter = () => (Math.random() < Math.min(0.75, 0.25 + this.wave * 0.1) ? 0.7 + Math.random() * 1.2 : 99);
-        const speed = 30 + Math.min(14, this.wave * 2);
-        const put = (x, y, extra) => { squad.left++; this.addEnemy('scout', x, y, { path: type, squad, speed, shootIn: shooter(), ...extra }); };
+        const speed = (30 + Math.min(14, this.wave * 2)) * this.far;
+        const put = (x, y, extra) => { squad.left++; this.addEnemy('scout', x, y * this.far, { path: type, squad, speed, shootIn: shooter(), ...extra }); };
         if (type === 'vee') {
           const cx = 28 + Math.random() * 44;
           for (let i = -2; i <= 2; i++) put(cx + i * 10, -6 - Math.abs(i) * 7);
@@ -2834,11 +2838,11 @@
       }
 
       enemyShot(x, y, ang, speed, r = 1.5) {
-        if (this.ebullets.length < 140) this.ebullets.push({ x, y, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed, r });
+        if (this.ebullets.length < 140) this.ebullets.push({ x, y, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed * this.far, r });
       }
 
       enemyFire(e) {
-        const p = this.p, aim = Math.atan2(p.y - e.y, p.x - e.x);
+        const aim = this.aimAt(e.x, e.y);
         const sp = 36 + Math.min(16, this.wave * 2);
         if (e.kind === 'scout') { this.enemyShot(e.x, e.y, aim, sp); e.shootIn = 99; return; }
         if (e.kind === 'tank') {
@@ -2861,7 +2865,7 @@
           const down = Math.PI / 2;
           for (let i = 0; i < 6; i++) {
             const s = i % 2 ? 1 : -1, k = i >> 1, c = i - 2.5, shot = (x, y, a, v, r = 1.6) => this.enemyShot(e.x + x, e.y + y, a, sp * v, r);
-            if (e.look === 0) shot(s * 23, 8, Math.atan2(p.y - e.y - 8, p.x - e.x - s * 23) + s * (0.17 + k * 0.2), 0.95);  // 蟹：兩鉗往外甩，中間有縫
+            if (e.look === 0) shot(s * 23, 8, this.aimAt(e.x + s * 23, e.y + 8) + s * (0.17 + k * 0.2), 0.95);  // 蟹：兩鉗往外甩，中間有縫
             else if (e.look === 1) shot(0, 22, down + Math.sin(i * 1.1 + e.volley) * 0.75, 0.75 + i * 0.09);               // 猛獁：長鼻掃射
             else if (e.look === 2) shot(0, 16, aim + s * (0.2 + k * 0.07), 0.8 + k * 0.12);                             // 龍：火舌從兩邊夾
             else if (e.look === 3) shot(0, 4, down + c * 0.36 + Math.sin(e.volley) * 0.3, i % 2 ? 1.05 : 0.8);          // 星環：兩層扇形
@@ -2939,10 +2943,10 @@
       // 節拍招式：每 8 拍一次，k = 2 是踩準拍子的強化版
       special(kind, k = 1) {
         const p = this.p, dmg = 14 * this.firepower * k;
-        if (kind === 'wave') this.waves.push({ x: p.x, y: p.y, r: 4, max: 45 + k * 30, dmg, k, seen: new Set() });
+        if (kind === 'wave') this.waves.push({ x: p.x, y: p.y, r: 4, max: (45 + k * 30) * this.far, dmg, k, seen: new Set() });
         else if (kind === 'notes') {
           const n = 3 + k * 2;
-          for (let i = 0; i < n; i++) { const a = (i - (n - 1) / 2) * 0.17; this.bullets.push({ kind: 'note', x: p.x, y: p.y - 9, vx: Math.sin(a) * 135, vy: -Math.cos(a) * 135, r: 2.6, dmg: dmg * 0.7, i }); }
+          for (let i = 0; i < n; i++) { const a = (i - (n - 1) / 2) * 0.17; this.bullets.push({ kind: 'note', x: p.x, y: p.y - 9, vx: Math.sin(a) * 135, vy: -Math.cos(a) * 135 * this.far, r: 2.6, dmg: dmg * 0.7, i }); }
         } else {
           const near = this.enemies.filter(e => !e.dead && e.y > 0 && e.y < p.y).sort((a, b) => b.y - a.y).slice(0, k * 2);
           for (const e of near) { this.emit('bolt', { x: e.x, y: e.y, k }); this.hit(e, dmg * 1.2, 2); }
@@ -2973,14 +2977,14 @@
         }
         this.meteors = this.meteors.filter(m => m.in > 0);
         if (!this.tide) return;
-        this.tide.y -= 95 * dt;
+        this.tide.y -= 95 * this.far * dt;
         this.ebullets = this.ebullets.filter(b => b.y < this.tide.y);
         if (this.tide.y < -10) this.tide = null;
       }
 
       moveWaves(dt) {
         for (const w of this.waves) {
-          w.r += 120 * dt;
+          w.r += 120 * this.far * dt;
           this.ebullets = this.ebullets.filter(b => Math.hypot(b.x - w.x, b.y - w.y) > w.r);
           for (const e of this.enemies) {
             if (e.dead || e.y < 0 || w.seen.has(e) || Math.hypot(e.x - w.x, e.y - w.y) > w.r + e.r) continue;
@@ -3033,7 +3037,7 @@
           if (t > -0.1 && t < look) threats.push({ x: b.x + b.vx * t, w: 6 + b.r, k: 5 * (1.1 - t) });
         }
         for (const e of this.enemies) {
-          if (e.kind === 'scout' && e.y > p.y - 45 && e.y < p.y + 6) threats.push({ x: e.x, w: e.r + 6, k: 4 });
+          if (e.kind === 'scout' && e.y > p.y - 45 * this.far && e.y < p.y + 6) threats.push({ x: e.x, w: e.r + 6, k: 4 });
         }
         let minCost = 1e9, pick = p.x;
         for (let x = 8; x <= 92; x += 4) {
@@ -3126,7 +3130,7 @@
           for (const it of this.items) {
             it.t += dt;
             it.vy = Math.min(24, it.vy + 45 * dt);
-            it.y += it.vy * dt;
+            it.y += it.vy * this.far * dt;
             const d = Math.hypot(it.x - p.x, it.y - p.y);
             if (it.t > 0.4 && d < 20 + this.effort * 18) {
               const k = Math.min(1, dt * 110 / Math.max(d, 1));
@@ -3150,7 +3154,7 @@
               const d = Math.hypot(e.x - b.x, e.y - b.y);
               if (!e.dead && e.y > -2 && d < bd) { bd = d; t = e; }
             }
-            const tx = t ? (t.x - b.x) / (bd || 1) * 130 : 0, ty = t ? (t.y - b.y) / (bd || 1) * 130 : -130;
+            const v = 130 * this.far, tx = t ? (t.x - b.x) / (bd || 1) * v : 0, ty = t ? (t.y - b.y) / (bd || 1) * v : -v;
             const k = Math.min(1, dt * 6);
             b.vx += (tx - b.vx) * k; b.vy += (ty - b.vy) * k;
           }
@@ -3159,7 +3163,7 @@
             if (b.life <= 0) b.dead = true;
             if (!b.target || b.target.dead || (b.target.x - b.x) * b.dx + (b.target.y - b.y) * b.dy < -3) b.target = this.palmTarget(b);
             const t = b.target, d = t ? Math.hypot(t.x - b.x, t.y - b.y) || 1 : 1;
-            const tx = (t ? (t.x - b.x) / d : b.dx) * 235, ty = (t ? (t.y - b.y) / d : b.dy) * 235, k = Math.min(1, dt * 16);
+            const tx = (t ? (t.x - b.x) / d : b.dx) * 235 * this.far, ty = (t ? (t.y - b.y) / d : b.dy) * 235 * this.far, k = Math.min(1, dt * 16 * this.far);
             b.vx += (tx - b.vx) * k; b.vy += (ty - b.vy) * k;
           }
           b.x += b.vx * dt; b.y += b.vy * dt;
@@ -3196,16 +3200,16 @@
           e.t += dt;
           if (e.kind === 'boss') {
             const home = H * 0.2 + 6;
-            if (e.y < home) e.y = Math.min(home, e.y + 26 * dt);
+            if (e.y < home) e.y = Math.min(home, e.y + 26 * this.far * dt);
             else { e.ft = (e.ft || 0) + dt; e.x = 50 + Math.sin(e.ft * 0.65) * 26; e.y = home + Math.sin(e.ft * 1.3) * 3; }
             if (e.y < home - 4 || e.stun) continue;
           } else if (e.path === 'tanks') {
             const home = H * 0.24;
             if (e.t < 8) { e.y += (home - e.y) * Math.min(1, dt * 1.4); e.x = e.x0 + Math.sin(e.t * 0.9 + e.seed) * 8; }
-            else e.y += 26 * dt;
+            else e.y += 26 * this.far * dt;
           } else {
             e.y += e.speed * dt * this.gait;
-            if (e.path === 'snake') e.x = e.x0 + Math.sin(e.y * 0.06) * 24;
+            if (e.path === 'snake') e.x = e.x0 + Math.sin(e.y / this.far * 0.06) * 24;
             else if (e.path === 'cross') e.x = e.x0 + e.side * clamp(e.y / (H * 0.8), 0, 1) * 84;
             else e.x = e.x0 + Math.sin(e.t * 1.6) * 5;
           }
@@ -4522,9 +4526,10 @@
       el.className = 'float-msg';
       el.textContent = text;
       el.style.color = color;
-      el.style.left = `${xPct + (Math.random() * 12 - 6)}%`;
       el.style.top = `${yPct + (Math.random() * 6 - 3)}%`;
       container.appendChild(el);
+      const half = Math.min(field.w / 2, el.offsetWidth * 0.58 + 4);          // 動畫會放大到 1.15 倍，整句留在戰場裡
+      el.style.left = `${clamp(X(xPct + Math.random() * 12 - 6), field.x + half, field.x + field.w - half)}px`;
       setTimeout(() => el.remove(), 920);
     }
 
@@ -4576,9 +4581,9 @@
     const field = { x: 0, w: 0, h: 0, S: 1 };
     function layoutField() {
       const w = gameCanvas.width, h = gameCanvas.height;
-      const side = w >= 980 ? 312 : 0;
       field.h = h;
-      field.w = Math.min(w - side * 2, h * (side ? 0.86 : 0.95));
+      field.w = Math.min(w, h * 9 / 16);      // 固定手機直式 9:16；畫面本來就比較窄（真的手機）就整個填滿
+      document.documentElement.style.setProperty('--field', `${Math.round(field.w)}px`);   // 歌詞、歌名不超出戰場
       field.x = (w - field.w) / 2;
       field.S = field.w / 100;
       combat.H = h / field.S;
