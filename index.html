@@ -2800,7 +2800,8 @@
       // ---- 敵機 ----
       addEnemy(kind, x, y, extra) {
         const grow = 1 + (this.wave - 1) * 0.5;
-        const hp = { scout: 12, tank: 60, boss: 880 }[kind] * grow;
+        // 首領要撐得住：一般跑法約半分鐘。跑得越快牠血越厚一點，但火力漲得更多，所以努力還是打得比較快
+        const hp = { scout: 12, tank: 60, boss: 3600 * (0.7 + this.effort * 0.6) }[kind] * grow;
         const e = {
           kind, x, y, x0: x, hp, maxHp: hp, flash: 0, dead: false, t: 0,
           r: { scout: 4.2, tank: 7, boss: 14 }[kind], seed: Math.random() * 10, shootIn: 1, ...extra
