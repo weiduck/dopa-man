@@ -958,7 +958,7 @@
   <div id="toastMsg" class="toast-msg"></div>
 
   <!-- 模擬模式提示 -->
-  <div id="demoHint" class="demo-hint">🎮 模擬模式：規律連按 [空白鍵] 跑步，← → 左右飛，F／J 出拳，一起按放大招</div>
+  <div id="demoHint" class="demo-hint">🎮 模擬模式：規律連按 [空白鍵] 跑步，← → 左右飛，F／J 往左右揮拳，G 往前打，F＋J 放大招</div>
 
   <!-- 遊戲 HUD 介面 -->
   <div class="hud-layer">
@@ -1199,7 +1199,7 @@
       </div>
 
       <div class="tips-box">
-        🕹️ <strong>操控：</strong><strong>人往左右移，主角就跟著飛</strong>（起跑的位置是中間，移約 30 公分到底）；<strong>邊跑邊朝鏡頭出拳，發射掌心砲</strong>，手肘抬到肩膀高；<strong>能量滿了，雙拳同時向上就放大招</strong>。鍵盤用 ← → 和 F／J（一起按是雙拳）。<br>
+        🕹️ <strong>操控：</strong><strong>人往左右移，主角就跟著飛</strong>（起跑的位置是中間，移約 30 公分到底）；<strong>邊跑邊揮拳，往哪邊揮，掌心砲就往哪邊打</strong>，可以左右連續揮，手舉到胸口以上；<strong>能量滿了，雙拳同時向上就放大招</strong>。鍵盤用 ← → 移動，F／J 往左右揮拳、G 往前打，F＋J 是雙拳。<br>
         ❤️ <strong>心率反應爐（可不接）：</strong>心率越高傷害越高；衝高後放慢，讓心率降 12 下，就能放熱血衝擊波。選「心率」目標，關卡就由心率帶著走：衝刺破護盾、放慢散熱、再起跑蓄力、一拳轟掉首領。Apple Watch 要先裝心率轉播 App。心率只在這個瀏覽器裡用。不舒服就停。<br>
         🎧 <strong>用 Apple Music：</strong>先在電腦或手機<strong>用喇叭放歌</strong>，按「聽現場音樂」，遊戲會跟著歌的拍子走。戴耳機就改用「跟著點拍子」。連踩 16 拍送重擊，歌變大聲時傷害 ×1.5。麥克風的聲音只用來算拍子，不錄、不上傳。<br>
         💡 <strong>最佳追蹤姿勢：</strong>站在 MacBook 前約 1～1.5 公尺處，讓頭部、雙肩與手肘完整入鏡。所有影像皆在瀏覽器本地即時運算，<strong>絕不上傳任何畫面</strong>。
@@ -2247,7 +2247,7 @@
         this.waveBase = this.waveBase === null ? yCm : this.waveBase + (yCm - this.waveBase) * 0.06;
         this.posY = (yCm - this.waveBase) * 0.6;
 
-        punches.add(lm, t, refW, H, this.moving);
+        punches.add(lm, t, refW, H, this.moving, W);
         this.trackArms(t, px, lSh, rSh, cmPerPx);
         this.detector.addSample(t, yCm, this.legsMoving(t, px, cmPerPx));
         bodySteer.add(lm, t, this.moving);
@@ -2458,6 +2458,18 @@
             }
           });
 
+          // 剛打出去的那一拳：箭頭指向發射方向
+          const sw = fx.swing, age = sw ? (performance.now() - sw.t) / 450 : 1;
+          const hand = age < 1 && (pt(sw.side < 0 ? 15 : 16) || pt(sw.side < 0 ? 11 : 12));
+          if (hand) {
+            const L = h * 0.3;
+            ctx.save(); ctx.translate(clamp(hand.x, w * 0.23, w * 0.77), clamp(hand.y, h * 0.3, h * 0.9)); ctx.rotate(sw.aim); ctx.globalAlpha = 1 - age * age;
+            ctx.beginPath();
+            for (const [ax, ay] of [[-0.12, 0], [-0.12, -0.6], [-0.32, -0.6], [0, -1], [0.32, -0.6], [0.12, -0.6], [0.12, 0]]) ctx.lineTo(ax * L, ay * L);
+            ctx.closePath(); ctx.fillStyle = '#7fe0d0'; ctx.strokeStyle = '#14143c'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
+            ctx.fill(); ctx.stroke(); ctx.restore();
+          }
+
           // 繪製上半身質心基準點（雙肩中點）與鼻子連線
           const lSh = pt(11), rSh = pt(12), nose = pt(0);
           if (lSh && rSh) {
@@ -2583,7 +2595,7 @@
         this.stepNo = 0;
         this.drops = 0;
         this.beam = false;
-        this.palmIn = 0;        // 掌心砲冷卻
+        this.palmIn = { '-1': 0, '1': 0 };   // 掌心砲冷卻，左右手分開算
         this.heat = 1;          // 心率反應爐的傷害倍率，沒接心率就是 1
         this.hype = 1;          // 玩家的歌進副歌時的傷害倍率
         this.waves = [];        // 節拍招式：往外擴的音波圈
@@ -2636,24 +2648,27 @@
         this.emit('fire', null);
       }
 
-      // 出拳：從那隻手打出會追敵機的大砲彈，沿路掃掉敵彈。side：-1 左手、1 右手
-      // 小兵一拳擊破、繼續往下一架飛；打到砲艇或首領就當場炸開
+      // 出拳：往揮拳的方向打出大砲彈，沿路掃掉敵彈。side：-1 左手、1 右手；aim：0 正前方、負左、正右（弧度）
+      // 小兵一拳擊破、繼續往下一架飛；打到砲艇或首領就當場炸開；碰到左右牆會反彈
       // pair：雙拳的第二發，不受冷卻限制
-      palm(side, pair = false) {
-        if (this.palmIn > 0 && !pair) return false;
-        this.palmIn = 0.5;
-        this.bullets.push({ kind: 'palm', x: this.p.x + side * 6, y: this.p.y - 8, vx: side * 45, vy: -225, r: 6, dmg: 24 * this.firepower, life: 1.4, hits: 0, target: null, seen: new Set() });
-        this.emit('palm', side);
+      palm(side, pair = false, aim = 0) {
+        if (this.palmIn[side] > 0 && !pair) return false;
+        this.palmIn[side] = 0.25;
+        const dx = Math.sin(aim), dy = -Math.cos(aim);
+        this.bullets.push({ kind: 'palm', x: this.p.x + side * 6 + dx * 5, y: this.p.y - 8, dx, dy, vx: dx * 235, vy: dy * 235, r: 6, dmg: 24 * this.firepower, life: 1.5, hits: 0, bounced: false, target: null, seen: new Set() });
+        this.emit('palm', { side, aim });
         return true;
       }
 
-      // 掌心砲鎖定：前方左右 45 以內最順手的一架；另一發已經鎖的排後面
+      // 掌心砲只微調：揮拳方向附近的敵機才鎖；反彈之後放寬，找前方最順手的一架
       palmTarget(b) {
         let best = null, low = 1e9;
         for (const e of this.enemies) {
-          if (e.dead || b.seen.has(e) || e.y < -e.r * 0.6 || e.y > b.y - 2 || Math.abs(e.x - b.x) > 45) continue;
+          if (e.dead || b.seen.has(e) || e.y < -e.r * 0.6) continue;
+          const ex = e.x - b.x, ey = e.y - b.y, ahead = ex * b.dx + ey * b.dy, off = Math.abs(ex * b.dy - ey * b.dx);
+          if (ahead < 2 || (b.bounced || !b.dx ? off > 45 || ey > -2 : off > Math.min(30, e.r + 6 + ahead * 0.5))) continue;
           const taken = this.bullets.some(o => o !== b && o.kind === 'palm' && o.target === e);
-          const v = Math.abs(e.x - b.x) + (b.y - e.y) * 0.35 + (taken ? 60 : 0);
+          const v = off + ahead * 0.35 + (taken ? 60 : 0);
           if (v < low) { low = v; best = e; }
         }
         return best;
@@ -2921,7 +2936,7 @@
           e.kvx += (-(e.kx || 0) * 260 - e.kvx * 20) * dt; e.kvy += (-(e.ky || 0) * 260 - e.kvy * 20) * dt;
           e.kx = (e.kx || 0) + e.kvx * dt; e.ky = (e.ky || 0) + e.kvy * dt;
         }
-        this.palmIn = Math.max(0, this.palmIn - dt);
+        for (const s of [-1, 1]) this.palmIn[s] = Math.max(0, this.palmIn[s] - dt);
 
         // 我方火力：停下來也會把射出去的打完
         for (const b of this.bursts) { b.in -= dt; if (b.in <= 0) this.fireRound(b.dmg); }
@@ -3014,12 +3029,16 @@
           if (b.kind === 'palm') {
             b.life -= dt;
             if (b.life <= 0) b.dead = true;
-            if (!b.target || b.target.dead || b.target.y > b.y + 3) b.target = this.palmTarget(b);
+            if (!b.target || b.target.dead || (b.target.x - b.x) * b.dx + (b.target.y - b.y) * b.dy < -3) b.target = this.palmTarget(b);
             const t = b.target, d = t ? Math.hypot(t.x - b.x, t.y - b.y) || 1 : 1;
-            const tx = t ? (t.x - b.x) / d * 235 : 0, ty = t ? (t.y - b.y) / d * 235 : -235, k = Math.min(1, dt * 16);
+            const tx = (t ? (t.x - b.x) / d : b.dx) * 235, ty = (t ? (t.y - b.y) / d : b.dy) * 235, k = Math.min(1, dt * 16);
             b.vx += (tx - b.vx) * k; b.vy += (ty - b.vy) * k;
           }
           b.x += b.vx * dt; b.y += b.vy * dt;
+          if (b.kind === 'palm' && ((b.x < 3 && b.vx < 0) || (b.x > 97 && b.vx > 0))) {   // 撞牆反彈
+            b.vx = -b.vx; b.dx = -Math.sign(b.x - 50) * Math.abs(b.dx); b.bounced = true; b.target = null;
+            this.emit('bounce', b);
+          }
           if (b.y < -8 || b.x < -6 || b.x > 106) b.dead = true;
           if (b.kind === 'palm') this.ebullets = this.ebullets.filter(o => Math.hypot(o.x - b.x, o.y - b.y) > b.r + o.r + 2);
           for (const e of this.enemies) {
@@ -3122,11 +3141,13 @@
     // 出拳：手肘在 0.4 秒內抬到接近肩膀高，手腕也在肩膀附近或更高。
     // 鏡頭擺得低時，擺臂看起來也會很高，所以先學這個人平常擺多高，明顯超過才算。編號 11～16 是使用者自己的左右手
     // 兩手在 0.18 秒內一起舉上去、而且同時停在高點，就是雙拳（大招）；左右快速連打時先出的手已經在收，不會誤認
+    // 揮拳方向：看手腕相對肩膀往哪邊揮。0 = 正前方，負 = 左，正 = 右（弧度，最多約 63 度）
+    // 往旁邊揮、手肘沒抬高也算：手腕要很快揮到比平常擺臂更外面的地方
     class PunchDetector {
       constructor() { this.onPunch = null; this.onDouble = null; this.reset(); }
       reset() {
         // top：跑步擺臂時手肘最高到哪；learn：開跑後已經觀察了幾秒
-        this.arm = [0, 1].map(() => ({ log: [], n: 0, armed: false, top: -0.6, learn: 0, hi: -9, lo: 9, at: -1e9, el: -9, peak: -9 }));
+        this.arm = [0, 1].map(() => ({ log: [], n: 0, armed: false, top: -0.6, learn: 0, hi: -9, lo: 9, at: -1e9, el: -9, peak: -9, x: 0, wide: 0.3, armedX: false, nx: 0, wait: null, back: -1e9 }));
         this.lastT = -1e9;
       }
       get busy() { return this.arm.some(a => a.n > 0); }
@@ -3144,38 +3165,73 @@
         a.lo = Math.min(a.lo, el);
       }
 
-      // unit = 肩寬（像素），H = 畫面高（像素）
-      add(lm, t, unit, H, moving) {
+      // 這一拳的方向：手伸到哪裡、從哪裡揮過來，各算一半
+      aim(a) {
+        const last = a.log[a.log.length - 1], log = a.log.filter(o => o.t >= last.t - 260 && o.t >= a.back);
+        const far = log.reduce((m, o) => (Math.abs(o.x - last.x) > Math.abs(m - last.x) ? o.x : m), last.x);
+        const v = last.x * 0.5 + (last.x - far) * 0.5;
+        return Math.abs(v) < 0.28 ? 0 : Math.sign(v) * Math.min(1.1, Math.atan2(Math.abs(v), 0.6 + Math.max(0, last.y)));   // 同時往上舉就是斜上
+      }
+
+      // 手還在往旁邊伸就再等一下（最多 0.12 秒），方向才準；往前打的馬上發射
+      settle(a, side, t) {
+        const w = a.wait, k = this.aim(a);
+        if (!w) return;
+        const grew = Math.abs(k) - Math.abs(w.aim) > 0.05;
+        if (Math.abs(k) > Math.abs(w.aim)) w.aim = k;
+        if (grew && t - w.t < 120) return;
+        a.wait = null;
+        if (this.onPunch) this.onPunch(side, t, w.aim);
+      }
+
+      // unit = 肩寬（像素），H、W = 畫面高、寬（像素）
+      add(lm, t, unit, H, moving, W = H * 4 / 3) {
         const dt = (t - this.lastT) / 1000, gap = dt > 0.4;
         this.lastT = t;
         [[11, 13, 15, -1], [12, 14, 16, 1]].forEach(([s, e, w, side], i) => {
           const a = this.arm[i];
-          if (gap) { a.log = []; a.n = 0; a.armed = false; a.hi = -9; a.lo = 9; }
+          if (gap) { a.log = []; a.n = a.nx = 0; a.armed = a.armedX = false; a.wait = null; a.hi = -9; a.lo = 9; }
           // 往上舉到超出畫面上緣時，辨識信心會變低，但位置仍在上方，照樣算舉高
-          const seen = (p, v) => lm[p].visibility >= v || lm[p].y < 0.03;
-          if (!seen(e, 0.5)) { a.n = 0; return; }
+          const seen = (p, v) => lm[p].visibility >= v || lm[p].y < 0.03 || lm[p].x < 0.02 || lm[p].x > 0.98;
+          if (!seen(e, 0.5)) { a.n = a.nx = 0; this.settle(a, side, t + 999); return; }
           const lift = (p) => (lm[s].y - lm[p].y) * H / unit, el = lift(e);
           a.el = el;
           a.peak = a.n ? Math.max(a.peak, el) : el;
-          a.log.push({ t, el });
+          // 手腕往旁邊伸多遠，正 = 使用者的右邊；往前打時手本來就會偏向身體中間，先扣掉
+          if (seen(w, 0.25)) a.x = (lm[s].x - lm[w].x) * W / unit + side * 0.15;
+          const x = a.x, out = Math.abs(x);
+          a.log.push({ t, el, x, y: lift(w) });
           while (a.log[0].t < t - 400) a.log.shift();
           if (a.learn < 2) {                      // 開跑頭 2 秒先認識擺臂，還不算出拳
-            if (moving) { a.learn += gap ? 0 : dt; a.top = Math.min(0, Math.max(a.top, el)); }
+            if (moving) { a.learn += gap ? 0 : dt; a.top = Math.min(0, Math.max(a.top, el)); a.wide = Math.max(a.wide, out); }
             return;
           }
           if (moving) this.swing(a, el);
           const line = clamp(a.top + 0.17, -0.24, 0.15);
-          if (el < line - 0.12) { a.armed = true; a.n = 0; return; }   // 收手了，才能打下一拳
+          const back = t - a.at > 200 && out < 0.6;                  // 收手了，才能打下一拳
+          if (back && !a.armedX && el < line && out < 0.45) { a.armedX = true; a.back = t; }
+          if (el < line - 0.12) { if (back) a.armed = true; a.n = 0; }
+          const reach = clamp(a.wide + 0.18, 0.48, 0.85), from = a.log.filter(o => o.t >= t - 300);
+          const fast = Math.max(...from.map(o => Math.abs(x - o.x))) >= 0.45;
+          a.nx = a.armedX && out > reach && lift(w) > -0.55 && (fast || a.nx) ? a.nx + 1 : 0;
+          if (!a.nx && !a.wait && moving && out > a.wide && el < line) a.wide += (out - a.wide) * Math.min(1, dt * 0.5);
           const rose = el - Math.min(...a.log.map(o => o.el)) >= 0.25;
           const up = el > line && seen(w, 0.25) && lift(w) > -0.25;
           a.n = up && (rose || a.n) ? a.n + 1 : 0;
-          if (a.armed && a.n >= 2) {
-            a.armed = false;
+          const high = a.armed && a.n >= 2;
+          if (high || a.nx >= 2) {
+            a.armed = a.armedX = false;
+            a.nx = 0;
             a.at = t;
             const o = this.arm[1 - i];
-            if (o.n > 0 && t - o.at <= 180 && o.el > o.peak - 0.12) { if (this.onDouble) this.onDouble(t); }
-            else if (this.onPunch) this.onPunch(side, t);
+            if (high && o.n > 0 && t - o.at <= 180 && o.el > o.peak - 0.12) {
+              this.settle(o, -side, t + 999);
+              if (this.onDouble) this.onDouble(t);
+              return;
+            }
+            a.wait = { t, aim: 0 };
           }
+          this.settle(a, side, t);
         });
       }
     }
@@ -3878,12 +3934,13 @@
     // =========================================================================
     // 3.2 直向捲軸場景：美式漫畫戰場、鋼甲小英雄主角、機械軍團、彈幕（原創造型，全部用向量畫）
     // =========================================================================
-    const fx = { phase: 0, kick: { '-1': 0, '1': 0 }, punch: { '-1': 0, '1': 0 }, muzzle: 0, beat: 0, rings: [], sparks: [], hits: [], bolts: [], stop: 0, levelFlash: 0, hurtFlash: 0, bombFlash: 0, ult: 0, bank: 0, scroll: 0, speed: 0, side: 1 };
+    const fx = { phase: 0, kick: { '-1': 0, '1': 0 }, punch: { '-1': 0, '1': 0 }, aim: { '-1': 0, '1': 0 }, swing: null, muzzle: 0, beat: 0, rings: [], sparks: [], hits: [], bolts: [], stop: 0, levelFlash: 0, hurtFlash: 0, bombFlash: 0, ult: 0, bank: 0, scroll: 0, speed: 0, side: 1 };
     const bodySteer = new BodySteer(), punches = new PunchDetector();
-    punches.onPunch = (side) => {
+    punches.onPunch = (side, t, aim = 0) => {
+      fx.swing = { side, aim, t: performance.now() };
       if (!state.running) return;
-      if (state.goalType === 'heart' && director.ready) { finisher = side; fx.punch[side] = 1; return; }
-      if (tracker.moving) combat.palm(side);      // 停下來時戰場暫停，邊跑邊打才算
+      if (state.goalType === 'heart' && director.ready) { finisher = side; fx.punch[side] = 1; fx.aim[side] = aim; return; }
+      if (tracker.moving) combat.palm(side, false, aim);      // 停下來時戰場暫停，邊跑邊打才算
     };
     let lastPalm = 1, smackNo = 0;
     const ultReady = () => !state.overdrive && state.dopamine >= 100;
@@ -3911,6 +3968,7 @@
       audio.playBomb();
       combat.ultimate();
       fx.ult = fx.punch[-1] = fx.punch[1] = 1;
+      fx.aim[-1] = fx.aim[1] = 0;
       fx.bombFlash = 0.7;
       state.shake = 18;
       state.score += 500;
@@ -3947,8 +4005,9 @@
         fx.kick[fx.side] = 1;
         fx.muzzle = 1;
       } else if (type === 'palm') {
-        lastPalm = data;
-        fx.punch[data] = 1;
+        lastPalm = data.side;
+        fx.punch[data.side] = 1;
+        fx.aim[data.side] = data.aim;
         state.shake = Math.max(state.shake, 2);      // 震動留給打中的那一下
         audio.playPalm();
       } else if (type === 'smack') {
@@ -3960,6 +4019,8 @@
         state.shake = Math.max(state.shake, boss ? 15 : heavy ? 12 : 8);
         spawnParticles(x, y, data.locked ? '#7fc4d0' : '#7fe0d0', heavy ? 16 : 8);
         audio.playPalmHit(heavy, data.locked);
+      } else if (type === 'bounce') {
+        fx.rings.push({ x: X(data.x), y: Y(data.y), r: field.S * 4, t: 0, big: false, mute: true, seed: ++smackNo });
       } else if (type === 'bolt') {
         fx.bolts.push({ x: X(data.x), y: Y(data.y), t: 0, k: data.k, seed: ++smackNo });
       } else if (type === 'special') {
@@ -4688,7 +4749,7 @@
       });
     }
 
-    // 手臂朝上出拳，原點在肩膀
+    // 手臂朝上出拳，原點在肩膀（畫的時候再轉向）
     function heroArm(q, lv, main, trim, s) {
       return heroPart(`arm${lv}${s}`, q, 2.4, (g) => {
         const fat = lv >= 6 ? 0.1 : lv >= 4 ? 0.05 : 0;
@@ -4774,8 +4835,10 @@
       stamp(heroBody(q, lv, A.main, A.trim, A.glow));
       for (const s of [-1, 1]) {   // 踏步時那一側出拳
         const y = q * (0.42 - Math.max(fx.kick[s] * 0.6, fx.punch[s] * 1.5)), x = s * q * 1.02;
-        stamp(heroArm(q, lv, A.main, A.trim, s), x, y);
-        if (fx.punch[s] > 0.15) burst(x + s * q * 0.5, y - q * 1.95, u * 0.26 * fx.punch[s], '#7fe0d0', 3, 12, u * 0.02);
+        gCtx.save(); gCtx.translate(x, y); gCtx.rotate(fx.aim[s] * Math.min(1, fx.punch[s] * 2.5));   // 手臂指向揮拳的方向
+        stamp(heroArm(q, lv, A.main, A.trim, s), 0, 0);
+        if (fx.punch[s] > 0.15) burst(s * q * 0.5, -q * 1.95, u * 0.26 * fx.punch[s], '#7fe0d0', 3, 12, u * 0.02);
+        gCtx.restore();
         if (s === fx.side && fx.muzzle > 0.15) burst(x + s * q * 0.5, y - q * 1.95, u * (0.07 + fx.muzzle * 0.08), '#ffd45e', combat.kills + s, 8, u * 0.016);
       }
       stamp(heroHead(q, lv, A.main, A.trim, A.glow), 0, -q * (0.55 + (fx.kick[1] + fx.kick[-1]) * 0.06 - groove.bounce * 0.16));
@@ -5438,6 +5501,7 @@
       punches.reset();
       finisher = 0;
       fx.punch[-1] = fx.punch[1] = 0;
+      fx.aim[-1] = fx.aim[1] = 0; fx.swing = null;
       keySteer.left = keySteer.right = false;
       fx.rings = [];
       fx.sparks = [];
@@ -5767,13 +5831,15 @@
         keySteer[k] = type === 'keydown';
       });
     }
-    // F 左拳、J 右拳，0.15 秒內一起按就是雙拳
+    // F 往左揮、J 往右揮、G 往正前方；F、J 在 0.15 秒內一起按就是雙拳
     let lastKey = { code: '', t: -1e9 };
     window.addEventListener('keydown', (e) => {
-      if ((e.code !== 'KeyF' && e.code !== 'KeyJ') || !state.running || e.repeat) return;
+      if (!state.running || e.repeat) return;
+      if (e.code === 'KeyG') return punches.onPunch(-lastPalm, performance.now(), 0);
+      if (e.code !== 'KeyF' && e.code !== 'KeyJ') return;
       const t = performance.now(), pair = lastKey.code !== e.code && t - lastKey.t < 150;
       lastKey = pair ? { code: '', t: -1e9 } : { code: e.code, t };
-      if (pair) punches.onDouble(t); else punches.onPunch(e.code === 'KeyF' ? -1 : 1, t);
+      if (pair) punches.onDouble(t); else punches.onPunch(e.code === 'KeyF' ? -1 : 1, t, e.code === 'KeyF' ? -0.7 : 0.7);
     });
     window.addEventListener('blur', () => { keySteer.left = keySteer.right = false; });
 
