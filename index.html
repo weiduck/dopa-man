@@ -927,6 +927,14 @@
     .hr-main { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; font-size: 13px; font-weight: 900; }
     .hr-main .timer-text { font-size: 28px; }
     .hr-main #hrZone { margin-left: auto; white-space: nowrap; padding: 1px 8px; border: 2.5px solid var(--ink); }
+    .bpm-sync-bar { display: block; padding: 6px 14px; }
+    .bpm-main, .bpm-sync { display: flex; align-items: center; gap: 8px; font-weight: 900; }
+    .bpm-main .beat-dot { flex: none; }
+    .bpm-main .timer-text { color: #c23a26; min-width: 42px; text-align: center; }
+    #musicSource { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bpm-sync { justify-content: space-between; margin-top: 3px; }
+    .bpm-sync .beat-judge { text-align: left; }
+    .bpm-sync.hidden { display: none; }
     .hr-heart { font-size: 20px; display: inline-block; }
     .hr-tip { margin-top: 5px; font-size: 12px; font-weight: 700; }
     .challenge-banner { background: #d9452f; color: #fffaf0; border: 4px solid var(--ink); border-radius: 0; box-shadow: 6px 6px 0 var(--ink); }
@@ -940,7 +948,7 @@
     input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 15px; height: 24px; border-radius: 0; background: #d9452f; border: 2.5px solid #1d2440; }
     input[type="range"]::-moz-range-thumb { width: 12px; height: 20px; border-radius: 0; background: #d9452f; border: 2.5px solid #1d2440; }
     @media (max-height: 800px) { .game-title { font-size: 46px; margin-bottom: 8px; line-height: 1.2; } .goal-selector-wrap, .body-params-row, .bpm-selector-wrap { margin-bottom: 10px; } .btn-primary { padding: 11px 20px; } .btn-secondary { padding: 10px 18px; } .tips-box { margin-top: 14px; } }
-    @media (max-width: 979px) { .score-value { font-size: 32px; } .timer-pill { flex-wrap: wrap; } }
+    @media (max-width: 979px) { .score-value { font-size: 32px; } .timer-pill, .bpm-main, .bpm-sync { flex-wrap: wrap; } .bpm-sync-bar { padding: 6px 8px; } #musicSource { margin-left: 0; max-width: 100%; } }
   </style>
 </head>
 <body>
@@ -1076,14 +1084,17 @@
           <div class="hr-tip" id="hrTip"></div>
         </div>
 
-        <!-- BPM 節拍同步指示列 -->
+        <!-- 目前音樂的 BPM，有固定節拍時下面多一行同步率 -->
         <div class="glass-panel bpm-sync-bar hidden" id="bpmSyncBar">
-          <div class="beat-pulse-wrap">
+          <div class="bpm-main">
             <div class="beat-dot" id="beatDot"></div>
-            <span id="bpmTargetLabel" style="color: var(--red);">🎵 160 BPM</span>
+            <span class="timer-text" id="musicBpm">--</span><span>BPM</span>
+            <span id="musicSource">🎵 遊戲配樂</span>
           </div>
-          <div class="beat-judge" id="beatJudgeText" style="color: #5a5a66;">跟隨鼓點踏步</div>
-          <div style="color: var(--blue);">同步率 <span id="beatSyncRate">--</span>%</div>
+          <div class="bpm-sync" id="bpmSyncRow">
+            <div class="beat-judge" id="beatJudgeText" style="color: #5a5a66;">跟隨鼓點踏步</div>
+            <div style="color: var(--blue);">同步率 <span id="beatSyncRate">--</span>%</div>
+          </div>
         </div>
 
       </div>
@@ -3593,6 +3604,7 @@
       get on() { return this.mode !== ''; }
       get bpm() { return this.mode === 'tap' ? this.tapBpm : this.finder.bpm; }
       get version() { return this.mode === 'tap' ? this.tapVer : this.finder.version; }
+      get paused() { return this.mode !== 'tap' && audio.ctx.state !== 'running'; }
       get target() { return this.bpm ? this.bpm * stepsPerBeat(this.bpm) : 0; }
       // 某一拍的時間，換成畫面時間（毫秒）
       get beatMs() {
@@ -3755,11 +3767,8 @@
       sync(dt, now, moving) {
         if (!this.on) return;
         if (state.goalType !== 'heart') {
-          const label = document.getElementById('bpmTargetLabel');
           state.targetBpm = this.target;
-          if (this.bpm && this.mode !== 'tap' && audio.ctx.state !== 'running') {   // 聲音被瀏覽器暫停，時鐘不動，先不對拍
-            label.textContent = '🎧 聲音暫停中，點一下畫面';
-          } else if (this.bpm) {
+          if (this.bpm && !this.paused) {            // 聲音被瀏覽器暫停時，時鐘不動，先不對拍
             const step = 60000 / this.target;
             let d = (this.beatMs - state.nextBeatTime) % step;
             if (d > step / 2) d -= step; if (d < -step / 2) d += step;
@@ -3769,9 +3778,7 @@
               state.lastBeatTime = state.nextBeatTime - step;
               beatJudge.reset();
             } else state.nextBeatTime += d * Math.min(1, dt * 3);
-            const quiet = this.mode === 'mic' && this.finder.weak >= 12;
-            label.textContent = quiet ? `🎧 聽不清楚，先照 ${Math.round(this.bpm)}` : `🎧 你的歌 ${Math.round(this.bpm)} BPM`;
-          } else label.textContent = this.mode === 'tap' ? '🎧 按 T 點拍子' : '🎧 找拍子中…';
+          }
         }
         if (this.finder.surge !== this.seenSurge) {
           this.seenSurge = this.finder.surge;
@@ -3801,6 +3808,26 @@
     }
     const myMusic = new MyMusic();
 
+    // 目前播放的音樂：BPM 和來源。用自己的歌就顯示抓到的 BPM，否則是遊戲配樂的
+    function nowPlaying() {
+      const m = myMusic, bpm = Math.round(m.on ? m.bpm : state.targetBpm || 60 / audio.beatSec);
+      if (!m.on) return { bpm, from: audio.enabled ? '🎵 遊戲配樂' : '🔇 已靜音' };
+      if (m.paused) return { bpm, from: '⏸ 點一下畫面' };
+      if (!bpm) return { bpm, from: m.mode === 'tap' ? '👆 按 T 點拍子' : '🎧 找拍子中…' };
+      if (m.mode === 'mic' && m.finder.weak >= 12) return { bpm, from: '🎤 聽不清楚' };
+      return { bpm, from: m.mode === 'tap' ? '👆 你點的拍子' : m.mode === 'mic' ? '🎤 現場音樂' : `🎧 ${m.song ? m.song.name : '你的歌'}` };
+    }
+    function showMusicBpm() {
+      const p = nowPlaying(), put = (id, v) => { const el = document.getElementById(id); if (el.textContent !== v) el.textContent = v; };
+      put('musicBpm', p.bpm ? String(p.bpm) : '--');
+      put('musicSource', p.from);
+    }
+    function pulseBeatDot() {
+      const dot = document.getElementById('beatDot');
+      dot.classList.add('pulse');
+      setTimeout(() => dot.classList.remove('pulse'), 110);
+    }
+
     // 每個畫面呼叫一次：找出現在的拍點，落拍時讓戰場出招、換景
     const hitQueue = [];
     function updateGroove(dt, now) {
@@ -3819,6 +3846,7 @@
       combat.gait = groove.gait;
       if (!beat) return;
       fx.beat = groove.amp;
+      if (!state.targetBpm) pulseBeatDot();     // 有固定節拍時由節拍時鐘閃燈
       if (!go) return;
       combat.pulse = true;
       if (!period) return;                      // 還沒抓到 BPM 時只跳動，不出招
@@ -5258,9 +5286,7 @@
             state.nextBeatTime = now + beatInterval;
           }
           state.beatCount++;
-          const dot = document.getElementById('beatDot');
-          dot.classList.add('pulse');
-          setTimeout(() => dot.classList.remove('pulse'), 110);
+          pulseBeatDot();
         }
       }
 
@@ -5269,6 +5295,8 @@
         bpm: state.targetBpm, nextBeatMs: state.nextBeatTime, cadence: tracker.cadence, moving,
         effort: combat.effort, level: combat.level, boss: audio.boss, overdrive: state.overdrive
       });
+
+      showMusicBpm();
 
       // 狂熱模式倒數
       if (state.overdrive) {
@@ -5587,14 +5615,14 @@
       }
 
       const bpmBar = document.getElementById('bpmSyncBar');
-      if (state.targetBpm > 0 || (myMusic.on && state.goalType !== 'heart')) {
-        bpmBar.classList.remove('hidden');
-        document.getElementById('bpmTargetLabel').textContent = `🎵 ${state.targetBpm} BPM`;
+      bpmBar.classList.remove('hidden');
+      showMusicBpm();
+      const synced = state.targetBpm > 0 || (myMusic.on && state.goalType !== 'heart');
+      document.getElementById('bpmSyncRow').classList.toggle('hidden', !synced);
+      if (synced) {
         document.getElementById('beatJudgeText').textContent = '跟隨鼓點踏步';
         document.getElementById('beatJudgeText').style.color = '#5a5a66';
         document.getElementById('beatSyncRate').textContent = '--';
-      } else {
-        bpmBar.classList.add('hidden');
       }
 
       updateHUD();
