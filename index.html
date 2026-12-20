@@ -1199,7 +1199,7 @@
       </div>
 
       <div class="tips-box">
-        🕹️ <strong>操控：</strong><strong>人往左右移，主角就跟著飛</strong>（起跑的位置是中間，移約 30 公分到底）；<strong>邊跑邊揮拳，往哪邊揮，掌心砲就往哪邊打</strong>，可以左右連續揮。<strong>拳頭過頭頂是大掌心砲，沒過頭頂是小的</strong>；<strong>能量滿了，雙拳同時向上就放大招</strong>。鍵盤用 ← → 移動，F／J／G 往左、往右、往前打小的，上面一排 R／U／Y 打大的，F＋J 是雙拳。<br>
+        🕹️ <strong>操控：</strong><strong>人往左右移，主角就跟著飛</strong>（起跑的位置是中間，移約 30 公分到底）；<strong>邊跑邊揮拳，往哪邊揮，掌心砲就往哪邊打</strong>，可以左右連續揮。<strong>有揮拳就發射小掌心砲，多低都行；拳頭過頭頂是大的</strong>；<strong>能量滿了，雙拳同時向上就放大招</strong>。鍵盤用 ← → 移動，F／J／G 往左、往右、往前打小的，上面一排 R／U／Y 打大的，F＋J 是雙拳。<br>
         ❤️ <strong>心率反應爐（可不接）：</strong>心率越高傷害越高；衝高後放慢，讓心率降 12 下，就能放熱血衝擊波。選「心率」目標，關卡就由心率帶著走：衝刺破護盾、放慢散熱、再起跑蓄力、一拳轟掉首領。Apple Watch 要先裝心率轉播 App。心率只在這個瀏覽器裡用。不舒服就停。<br>
         🎧 <strong>用 Apple Music：</strong>先在電腦或手機<strong>用喇叭放歌</strong>，按「聽現場音樂」，遊戲會跟著歌的拍子走。戴耳機就改用「跟著點拍子」。連踩 16 拍送重擊，歌變大聲時傷害 ×1.5。麥克風的聲音只用來算拍子，不錄、不上傳。<br>
         💡 <strong>最佳追蹤姿勢：</strong>站在 MacBook 前約 1～1.5 公尺處，讓頭部、雙肩與手肘完整入鏡。所有影像皆在瀏覽器本地即時運算，<strong>絕不上傳任何畫面</strong>。
@@ -3154,12 +3154,13 @@
     // 兩手在 0.18 秒內一起舉上去、而且同時停在高點，就是雙拳（大招）；左右快速連打時先出的手已經在收，不會誤認
     // 揮拳方向：看手腕相對肩膀往哪邊揮。0 = 正前方，負 = 左，正 = 右（弧度，最多約 63 度）
     // 往旁邊揮、手肘沒抬高也算：手腕要很快揮到比平常擺臂更外面的地方
+    // 沒過肩膀的低拳也算：手很快往前伸或往上勾，超過平常擺臂的範圍就是出拳
     // 威力看拳頭高度：過頭頂是大掌心砲，沒過頭頂是小的。拳頭還在往上就再等一下（最多 0.24 秒）
     class PunchDetector {
       constructor() { this.onPunch = null; this.onDouble = null; this.reset(); }
       reset() {
         // top：跑步擺臂時手肘最高到哪；learn：開跑後已經觀察了幾秒
-        this.arm = [0, 1].map(() => ({ log: [], n: 0, armed: false, top: -0.6, learn: 0, hi: -9, lo: 9, at: -1e9, el: -9, peak: -9, x: 0, wide: 0.3, armedX: false, nx: 0, wait: null, back: -1e9, fist: -9, was: -9, over: false }));
+        this.arm = [0, 1].map(() => ({ log: [], n: 0, armed: false, top: -0.6, learn: 0, hi: -9, lo: 9, at: -1e9, el: -9, peak: -9, x: 0, wide: 0.3, armedX: false, nx: 0, far: 0.2, ext: 0.3, tall: -1.2, sf: 0, se: 0, armedL: false, nl: 0, low: null, wait: null, back: -1e9, fist: -9, was: -9, over: false }));
         this.headY = null;                        // 頭頂在畫面上的高度（0 = 上緣）
         this.lastT = -1e9;
       }
@@ -3208,10 +3209,10 @@
         this.lastT = t;
         [[11, 13, 15, -1], [12, 14, 16, 1]].forEach(([s, e, w, side], i) => {
           const a = this.arm[i];
-          if (gap) { a.log = []; a.n = a.nx = 0; a.armed = a.armedX = false; a.wait = null; a.hi = -9; a.lo = 9; }
+          if (gap) { a.log = []; a.n = a.nx = a.nl = 0; a.armed = a.armedX = a.armedL = false; a.wait = a.low = null; a.hi = -9; a.lo = 9; }
           // 往上舉到超出畫面上緣時，辨識信心會變低，但位置仍在上方，照樣算舉高
           const seen = (p, v) => lm[p].visibility >= v || lm[p].y < 0.03 || lm[p].x < 0.02 || lm[p].x > 0.98;
-          if (!seen(e, 0.5)) { a.n = a.nx = 0; this.settle(a, side, t + 999); return; }
+          if (!seen(e, 0.5)) { a.n = a.nx = a.nl = 0; a.low = null; this.settle(a, side, t + 999); return; }
           const lift = (p) => (lm[s].y - lm[p].y) * H / unit, el = lift(e);
           a.el = el;
           // 拳頭在手腕再往前一點的地方
@@ -3225,10 +3226,20 @@
           // 手腕往旁邊伸多遠，正 = 使用者的右邊；往前打時手本來就會偏向身體中間，先扣掉
           if (seen(w, 0.25)) a.x = (lm[s].x - lm[w].x) * W / unit + side * 0.15;
           const x = a.x, out = Math.abs(x);
-          a.log.push({ t, el, x, y: lift(w) });
+          // 往鏡頭打的低拳在畫面上幾乎不動，只能靠立體座標看（公尺，先濾掉抖動）
+          // far：手離身體的水平距離；ext：手腕到肩膀的距離，手臂伸直就變長
+          const y = lift(w);
+          if (world) {
+            const f = Math.hypot(world[w].x - world[s].x, world[w].z - world[s].z);
+            const k = gap || !a.log.length ? 1 : 1 - Math.exp(-dt / 0.05);
+            a.sf += (f - a.sf) * k;
+            a.se += (Math.hypot(f, world[w].y - world[s].y) - a.se) * k;
+          }
+          const far = a.sf, ext = a.se;
+          a.log.push({ t, el, x, y, far, ext });
           while (a.log[0].t < t - 400) a.log.shift();
           if (a.learn < 2) {                      // 開跑頭 2 秒先認識擺臂，還不算出拳
-            if (moving) { a.learn += gap ? 0 : dt; a.top = Math.min(0, Math.max(a.top, el)); a.wide = Math.max(a.wide, out); }
+            if (moving) { a.learn += gap ? 0 : dt; a.top = Math.min(0, Math.max(a.top, el)); a.wide = Math.max(a.wide, out); a.far = Math.max(a.far, far); a.ext = Math.max(a.ext, ext); a.tall = Math.max(a.tall, y); }
             return;
           }
           if (moving) this.swing(a, el);
@@ -3238,15 +3249,36 @@
           if (el < line - 0.12) { if (back) a.armed = true; a.n = 0; }
           const reach = clamp(a.wide + 0.18, 0.48, 0.85), from = a.log.filter(o => o.t >= t - 300);
           const fast = Math.max(...from.map(o => Math.abs(x - o.x))) >= 0.45;
-          a.nx = a.armedX && out > reach && lift(w) > -0.55 && (fast || a.nx) ? a.nx + 1 : 0;
+          a.nx = a.armedX && out > reach && y > -1.05 && (fast || a.nx) ? a.nx + 1 : 0;
           if (!a.nx && !a.wait && moving && out > a.wide && el < line) a.wide += (out - a.wide) * Math.min(1, dt * 0.5);
           const rose = el - Math.min(...a.log.map(o => o.el)) >= 0.25;
           const up = el > line && seen(w, 0.25) && lift(w) > -0.25;
           a.n = up && (rose || a.n) ? a.n + 1 : 0;
           const high = a.armed && a.n >= 2;
-          if (high || a.nx >= 2) {
-            a.armed = a.armedX = false;
-            a.nx = 0;
+          // 低的拳（腰到胸口）：手很快地往前伸、或往上勾，明顯超過平常擺臂就算，不看高度
+          const grow = (k) => a[k === 'far' ? 'sf' : 'se'] - Math.min(...from.map(o => o[k]));
+          const jab = y > -1.05 && ((far > Math.max(0.3, a.far + 0.06) && grow('far') >= 0.11)
+            || (far > 0.24 && ext > Math.max(0.36, a.ext + 0.05) && grow('ext') >= 0.06 && grow('far') >= 0.06));
+          const hook = y > Math.max(-0.5, a.tall + 0.17) && y - Math.min(...from.map(o => o.y)) >= 0.4;
+          if (t - a.at > 200 && out < 0.6 && far < a.far + 0.05 && y < a.tall + 0.1) a.armedL = true;
+          a.nl = a.armedL && (jab || hook) ? a.nl + 1 : 0;
+          if (!a.nl && !a.low && moving && el < line) {
+            const k = Math.min(1, dt * 0.5);
+            a.far += Math.max(0, far - a.far) * k;
+            a.ext += Math.max(0, ext - a.ext) * k;
+            a.tall += Math.max(0, y - a.tall) * k;
+          }
+          // 先等手伸到底再發射（最多 0.2 秒）：還在往上的可能是高的拳或雙拳，交給上面的判定
+          let low = false;
+          if (a.nl >= 2 && !a.low) a.low = { t, far, y };
+          else if (a.low) {
+            low = t - a.low.t >= 200 || (far < a.low.far + 0.02 && y < a.low.y + 0.06);
+            a.low.far = Math.max(a.low.far, far); a.low.y = Math.max(a.low.y, y);
+          }
+          if (high || a.nx >= 2 || low) {
+            a.armed = a.armedX = a.armedL = false;
+            a.nx = a.nl = 0;
+            a.low = null;
             a.at = t;
             const o = this.arm[1 - i];
             if (high && o.n > 0 && t - o.at <= 180 && o.el > o.peak - 0.12) {
