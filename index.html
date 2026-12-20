@@ -1155,7 +1155,7 @@
       </div>
 
       <div class="tips-box">
-        🕹️ <strong>操控：</strong>站在原位時自動閃彈、對準敵機；往左或右移半步，就換你帶著他飛。鍵盤用 ← →。<br>
+        🕹️ <strong>操控：</strong><strong>舉左手往左飛，舉右手往右飛</strong>（手舉到臉的高度，腳繼續跑）；放下就自動閃彈、對準敵機。往左右移半步也可以，鍵盤用 ← →。<br>
         💡 <strong>最佳追蹤姿勢：</strong>站在 MacBook 前約 1～1.5 公尺處，讓頭部、雙肩與手肘完整入鏡。所有影像皆在瀏覽器本地即時運算，<strong>絕不上傳任何畫面</strong>。
       </div>
     </div>
@@ -1952,6 +1952,7 @@
 
       // 擺臂：比較 1.6 秒內左右手相對肩膀的活動範圍
       trackArms(t, px, lSh, rSh, cmPerPx) {
+        if (bodySteer.busy) return;   // 舉手操控時不列入擺臂對稱度
         const l = px(15), r = px(16), both = l.v > 0.5 && r.v > 0.5;
         this.arms.push({
           t, both,
@@ -2174,6 +2175,15 @@
           ctx.fillStyle = '#d3e38f';
           ctx.font = 'bold 10px sans-serif';
           ctx.fillText('POSE LOCKED', 8, 14);
+          if (bodySteer.dir) {        // 舉手有沒有被看到，直接寫在畫面上
+            const left = bodySteer.dir < 0;
+            ctx.save();
+            ctx.font = '900 18px "Noto Sans TC", sans-serif';
+            ctx.textAlign = left ? 'left' : 'right';
+            ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = '#1d2440'; ctx.fillStyle = '#f5b82e';
+            for (const f of ['strokeText', 'fillText']) ctx[f](left ? '◀ 往左' : '往右 ▶', left ? 8 : w - 8, h - 12);
+            ctx.restore();
+          }
           return;
         }
 
@@ -2626,14 +2636,34 @@
     }
 
     // =========================================================================
-    // 2d. 身體操控：雙肩中點相對平常站的位置，往左右移就換手動飛
+    // 2d. 身體操控：舉左手往左、舉右手往右；或整個人往左右移半步
     // =========================================================================
     class BodySteer {
       constructor() { this.reset(); }
-      reset() { this.base = null; this.n = 0; this.width = 0; this.off = 0; }
+      reset() { this.base = null; this.n = 0; this.width = 0; this.off = 0; this.up = [false, false]; this.hold = [0, 0]; this.rest = 0; }
 
-      update(lm, dt, moving) {
-        if (!lm) { this.off *= Math.pow(0.02, dt); return this.out(); }
+      get busy() { return this.up[0] || this.up[1] || this.rest > 0; }
+      get dir() { return (this.up[1] ? 1 : 0) - (this.up[0] ? 1 : 0); }   // -1 往左、1 往右，兩手都舉是 0
+
+      // 手腕高過肩膀約半個肩寬（差不多到臉）並維持一下才算舉手，跑步擺臂不會誤觸。
+      // 編號 13～16 是使用者自己的左右手，跟畫面有沒有鏡像無關
+      hands(lm, dt, aspect) {
+        [[11, 13, 15], [12, 14, 16]].forEach(([s, e, w], i) => {
+          const lift = (p) => (lm[s].y - lm[p].y) / (this.width * aspect);
+          const on = this.up[i], wrist = lm[w].visibility > 0.5 && lift(w) > (on ? 0.25 : 0.5);
+          // 手舉出畫面上緣時看不到手腕，改看手肘有沒有高過肩膀
+          const elbow = lm[w].y < 0.05 && lm[e].visibility > 0.5 && lift(e) > (on ? 0 : 0.12);
+          this.hold[i] = (wrist || elbow) === on ? 0 : this.hold[i] + dt;
+          if (this.hold[i] > 0.12) { this.up[i] = !on; this.hold[i] = 0; }
+        });
+      }
+
+      update(lm, dt, moving, aspect = 4 / 3) {
+        if (!lm) { this.up = [false, false]; this.hold = [0, 0]; this.off *= Math.pow(0.02, dt); return this.out(); }
+        if (this.width) this.hands(lm, dt, aspect);
+        // 舉手時肩膀會歪，先不看站位，放下後再等半秒
+        this.rest = this.up[0] || this.up[1] ? 0.5 : Math.max(0, this.rest - dt);
+        if (this.busy) { this.off = 0; return this.out(); }
         const mid = (lm[11].x + lm[12].x) / 2, wide = Math.abs(lm[11].x - lm[12].x);
         if (wide < 0.02) return this.out();
         this.width = this.width ? this.width + (wide - this.width) * Math.min(1, dt) : wide;
@@ -3449,11 +3479,13 @@
     }
 
     function currentSteer(dt) {
+      const fly = (d) => ({ x: combat.p.x + d * 30, w: d ? 1 : 0 });
       if (state.isDemo || keySteer.left || keySteer.right) {
         const d = (keySteer.right ? 1 : 0) - (keySteer.left ? 1 : 0);
-        return { x: combat.p.x + d * 30, w: d ? 1 : 0 };
+        return fly(d);
       }
-      return bodySteer.update(tracker.latestLandmarks, dt, tracker.moving);
+      const v = tracker.video, body = bodySteer.update(tracker.latestLandmarks, dt, tracker.moving, v.videoHeight ? v.videoWidth / v.videoHeight : undefined);
+      return bodySteer.dir ? fly(bodySteer.dir) : body;
     }
 
     function updateFx(dt) {
