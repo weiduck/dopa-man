@@ -958,7 +958,7 @@
   <div id="toastMsg" class="toast-msg"></div>
 
   <!-- 模擬模式提示 -->
-  <div id="demoHint" class="demo-hint">🎮 模擬模式：規律連按 [空白鍵] 跑步，← → 左右飛，F／J 往左右揮拳，G 往前打，F＋J 放大招</div>
+  <div id="demoHint" class="demo-hint">🎮 模擬模式：規律連按 [空白鍵] 跑步，← → 左右飛，F／J／G 打小掌心砲，R／U／Y 打大的，F＋J 放大招</div>
 
   <!-- 遊戲 HUD 介面 -->
   <div class="hud-layer">
@@ -1199,7 +1199,7 @@
       </div>
 
       <div class="tips-box">
-        🕹️ <strong>操控：</strong><strong>人往左右移，主角就跟著飛</strong>（起跑的位置是中間，移約 30 公分到底）；<strong>邊跑邊揮拳，往哪邊揮，掌心砲就往哪邊打</strong>，可以左右連續揮，手舉到胸口以上；<strong>能量滿了，雙拳同時向上就放大招</strong>。鍵盤用 ← → 移動，F／J 往左右揮拳、G 往前打，F＋J 是雙拳。<br>
+        🕹️ <strong>操控：</strong><strong>人往左右移，主角就跟著飛</strong>（起跑的位置是中間，移約 30 公分到底）；<strong>邊跑邊揮拳，往哪邊揮，掌心砲就往哪邊打</strong>，可以左右連續揮。<strong>拳頭過頭頂是大掌心砲，沒過頭頂是小的</strong>；<strong>能量滿了，雙拳同時向上就放大招</strong>。鍵盤用 ← → 移動，F／J／G 往左、往右、往前打小的，上面一排 R／U／Y 打大的，F＋J 是雙拳。<br>
         ❤️ <strong>心率反應爐（可不接）：</strong>心率越高傷害越高；衝高後放慢，讓心率降 12 下，就能放熱血衝擊波。選「心率」目標，關卡就由心率帶著走：衝刺破護盾、放慢散熱、再起跑蓄力、一拳轟掉首領。Apple Watch 要先裝心率轉播 App。心率只在這個瀏覽器裡用。不舒服就停。<br>
         🎧 <strong>用 Apple Music：</strong>先在電腦或手機<strong>用喇叭放歌</strong>，按「聽現場音樂」，遊戲會跟著歌的拍子走。戴耳機就改用「跟著點拍子」。連踩 16 拍送重擊，歌變大聲時傷害 ×1.5。麥克風的聲音只用來算拍子，不錄、不上傳。<br>
         💡 <strong>最佳追蹤姿勢：</strong>站在 MacBook 前約 1～1.5 公尺處，讓頭部、雙肩與手肘完整入鏡。所有影像皆在瀏覽器本地即時運算，<strong>絕不上傳任何畫面</strong>。
@@ -1521,8 +1521,10 @@
         this.blip('sawtooth', 2600, 60, 0.2, 0.6);
       }
 
-      playPalm() {
+      playPalm(big = false) {
         if (!this.ready) return;
+        if (!big) { this.blip('sawtooth', 1900, 260, 0.13, 0.16); return; }
+        this.blip('sine', 130, 36, 0.4, 0.4);
         this.blip('sawtooth', 1500, 90, 0.2, 0.32);
         this.blip('square', 220, 45, 0.16, 0.26);
       }
@@ -2247,7 +2249,7 @@
         this.waveBase = this.waveBase === null ? yCm : this.waveBase + (yCm - this.waveBase) * 0.06;
         this.posY = (yCm - this.waveBase) * 0.6;
 
-        punches.add(lm, t, refW, H, this.moving, W);
+        punches.add(lm, t, refW, H, this.moving, W, results.poseWorldLandmarks);
         this.trackArms(t, px, lSh, rSh, cmPerPx);
         this.detector.addSample(t, yCm, this.legsMoving(t, px, cmPerPx));
         bodySteer.add(lm, t, this.moving);
@@ -2458,15 +2460,23 @@
             }
           });
 
+          // 頭頂線：拳頭過這條線就是大掌心砲
+          if (punches.headY !== null) {
+            const mid = (1 - (lm[11].x + lm[12].x) / 2) * w, y = Math.max(4, punches.headY * h), on = punches.arm.some(a => a.over);
+            ctx.save(); ctx.setLineDash([9, 6]); ctx.lineCap = 'round';
+            for (const [cl, lw] of [['#14143c', 6], [on ? '#ffd45e' : '#fff8e7', 3]]) { ctx.strokeStyle = cl; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(mid - w * 0.24, y); ctx.lineTo(mid + w * 0.24, y); ctx.stroke(); }
+            ctx.restore();
+          }
+
           // 剛打出去的那一拳：箭頭指向發射方向
           const sw = fx.swing, age = sw ? (performance.now() - sw.t) / 450 : 1;
           const hand = age < 1 && (pt(sw.side < 0 ? 15 : 16) || pt(sw.side < 0 ? 11 : 12));
           if (hand) {
-            const L = h * 0.3;
-            ctx.save(); ctx.translate(clamp(hand.x, w * 0.23, w * 0.77), clamp(hand.y, h * 0.3, h * 0.9)); ctx.rotate(sw.aim); ctx.globalAlpha = 1 - age * age;
+            const L = h * (sw.big ? 0.36 : 0.22);
+            ctx.save(); ctx.translate(clamp(hand.x, w * 0.23, w * 0.77), clamp(hand.y, L + 6, h * 0.9)); ctx.rotate(sw.aim); ctx.globalAlpha = 1 - age * age;
             ctx.beginPath();
             for (const [ax, ay] of [[-0.12, 0], [-0.12, -0.6], [-0.32, -0.6], [0, -1], [0.32, -0.6], [0.12, -0.6], [0.12, 0]]) ctx.lineTo(ax * L, ay * L);
-            ctx.closePath(); ctx.fillStyle = '#7fe0d0'; ctx.strokeStyle = '#14143c'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
+            ctx.closePath(); ctx.fillStyle = PALM[+sw.big][1]; ctx.strokeStyle = '#14143c'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
             ctx.fill(); ctx.stroke(); ctx.restore();
           }
 
@@ -2649,14 +2659,15 @@
       }
 
       // 出拳：往揮拳的方向打出大砲彈，沿路掃掉敵彈。side：-1 左手、1 右手；aim：0 正前方、負左、正右（弧度）
-      // 小兵一拳擊破、繼續往下一架飛；打到砲艇或首領就當場炸開；碰到左右牆會反彈
+      // 小兵一拳擊破；大的打到砲艇或首領會當場炸開、波及旁邊；碰到左右牆會反彈
       // pair：雙拳的第二發，不受冷卻限制
-      palm(side, pair = false, aim = 0) {
+      // big：拳頭過頭頂。大的又大又痛，一路貫穿小兵；小的打中一架就沒了
+      palm(side, pair = false, aim = 0, big = false) {
         if (this.palmIn[side] > 0 && !pair) return false;
         this.palmIn[side] = 0.25;
         const dx = Math.sin(aim), dy = -Math.cos(aim);
-        this.bullets.push({ kind: 'palm', x: this.p.x + side * 6 + dx * 5, y: this.p.y - 8, dx, dy, vx: dx * 235, vy: dy * 235, r: 6, dmg: 24 * this.firepower, life: 1.5, hits: 0, bounced: false, target: null, seen: new Set() });
-        this.emit('palm', { side, aim });
+        this.bullets.push({ kind: 'palm', x: this.p.x + side * 6 + dx * 5, y: this.p.y - 8, dx, dy, vx: dx * 235, vy: dy * 235, big, r: big ? 9 : 4, dmg: (big ? 42 : 16) * this.firepower, life: 1.5, hits: 0, bounced: false, target: null, seen: new Set() });
+        this.emit('palm', { side, aim, big });
         return true;
       }
 
@@ -2680,16 +2691,16 @@
         b.seen.add(e);
         b.target = null;
         b.hits++;
-        e.kvx = b.vx / sp * (e.kind === 'boss' ? 200 : 270);
-        e.kvy = b.vy / sp * (e.kind === 'boss' ? 200 : 270);
+        e.kvx = b.vx / sp * (e.kind === 'boss' ? 200 : 270) * (b.big ? 1.15 : 0.6);
+        e.kvy = b.vy / sp * (e.kind === 'boss' ? 200 : 270) * (b.big ? 1.15 : 0.6);
         if (!locked && e.shootIn < 50) e.shootIn = Math.max(e.shootIn, 0.45);
         e.smacked = true;
         this.hit(e, heavy ? b.dmg : Math.max(b.dmg, e.hp + 1), 2);
         e.smacked = false;
-        this.emit('smack', { x: e.x + (b.x - e.x) * 0.35, y: e.y + e.r * (e.dead ? 0.2 : 0.85), kind: e.kind, dead: e.dead, locked, first: b.hits === 1, dmg: b.dmg });
-        if (!heavy) return;
-        b.dead = true;
-        for (const o of this.enemies) if (o !== e && !o.dead && Math.hypot(o.x - b.x, o.y - b.y) < 16) this.hit(o, b.dmg * 0.6);
+        this.emit('smack', { x: e.x + (b.x - e.x) * 0.35, y: e.y + e.r * (e.dead ? 0.2 : 0.85), kind: e.kind, dead: e.dead, locked, first: b.hits === 1, dmg: b.dmg, big: b.big });
+        if (heavy || !b.big) b.dead = true;
+        if (!heavy || !b.big) return;
+        for (const o of this.enemies) if (o !== e && !o.dead && Math.hypot(o.x - b.x, o.y - b.y) < 22) this.hit(o, b.dmg * 0.6);
       }
 
       fireRound(dmg) {
@@ -3143,11 +3154,13 @@
     // 兩手在 0.18 秒內一起舉上去、而且同時停在高點，就是雙拳（大招）；左右快速連打時先出的手已經在收，不會誤認
     // 揮拳方向：看手腕相對肩膀往哪邊揮。0 = 正前方，負 = 左，正 = 右（弧度，最多約 63 度）
     // 往旁邊揮、手肘沒抬高也算：手腕要很快揮到比平常擺臂更外面的地方
+    // 威力看拳頭高度：過頭頂是大掌心砲，沒過頭頂是小的。拳頭還在往上就再等一下（最多 0.24 秒）
     class PunchDetector {
       constructor() { this.onPunch = null; this.onDouble = null; this.reset(); }
       reset() {
         // top：跑步擺臂時手肘最高到哪；learn：開跑後已經觀察了幾秒
-        this.arm = [0, 1].map(() => ({ log: [], n: 0, armed: false, top: -0.6, learn: 0, hi: -9, lo: 9, at: -1e9, el: -9, peak: -9, x: 0, wide: 0.3, armedX: false, nx: 0, wait: null, back: -1e9 }));
+        this.arm = [0, 1].map(() => ({ log: [], n: 0, armed: false, top: -0.6, learn: 0, hi: -9, lo: 9, at: -1e9, el: -9, peak: -9, x: 0, wide: 0.3, armedX: false, nx: 0, wait: null, back: -1e9, fist: -9, was: -9, over: false }));
+        this.headY = null;                        // 頭頂在畫面上的高度（0 = 上緣）
         this.lastT = -1e9;
       }
       get busy() { return this.arm.some(a => a.n > 0); }
@@ -3177,15 +3190,20 @@
       settle(a, side, t) {
         const w = a.wait, k = this.aim(a);
         if (!w) return;
-        const grew = Math.abs(k) - Math.abs(w.aim) > 0.05;
+        const grew = Math.abs(k) - Math.abs(w.aim) > 0.05, rising = a.fist - w.fist > 0.05;
         if (Math.abs(k) > Math.abs(w.aim)) w.aim = k;
-        if (grew && t - w.t < 120) return;
+        w.fist = Math.max(w.fist, a.fist);
+        if (a.over) w.big = true;
+        if ((grew && t - w.t < 120) || (rising && !w.big && t - w.t < 240)) return;
         a.wait = null;
-        if (this.onPunch) this.onPunch(side, t, w.aim);
+        if (this.onPunch) this.onPunch(side, t, w.aim, w.big);
       }
 
       // unit = 肩寬（像素），H、W = 畫面高、寬（像素）
-      add(lm, t, unit, H, moving, W = H * 4 / 3) {
+      // world = 立體座標（公尺，往下為正）：鏡頭低時往前打的手看起來也很高，要用它確認真的舉過頭
+      add(lm, t, unit, H, moving, W = H * 4 / 3, world = null) {
+        if (lm[0].visibility >= 0.5) this.headY = lm[0].y - 0.35 * unit / H;      // 鼻子往上約 14 公分是頭頂
+        else this.headY = (lm[11].y + lm[12].y) / 2 - 0.87 * unit / H;
         const dt = (t - this.lastT) / 1000, gap = dt > 0.4;
         this.lastT = t;
         [[11, 13, 15, -1], [12, 14, 16, 1]].forEach(([s, e, w, side], i) => {
@@ -3196,6 +3214,13 @@
           if (!seen(e, 0.5)) { a.n = a.nx = 0; this.settle(a, side, t + 999); return; }
           const lift = (p) => (lm[s].y - lm[p].y) * H / unit, el = lift(e);
           a.el = el;
+          // 拳頭在手腕再往前一點的地方
+          const fistOf = (q) => q[w].y + (q[w].y - q[e].y) * 0.3;
+          a.was = a.fist;
+          if (seen(w, 0.25)) {
+            a.fist = (lm[s].y - fistOf(lm)) * H / unit;
+            a.over = fistOf(lm) < this.headY && (!world || fistOf(world) < world[0].y);
+          } else a.over = false;
           a.peak = a.n ? Math.max(a.peak, el) : el;
           // 手腕往旁邊伸多遠，正 = 使用者的右邊；往前打時手本來就會偏向身體中間，先扣掉
           if (seen(w, 0.25)) a.x = (lm[s].x - lm[w].x) * W / unit + side * 0.15;
@@ -3225,11 +3250,10 @@
             a.at = t;
             const o = this.arm[1 - i];
             if (high && o.n > 0 && t - o.at <= 180 && o.el > o.peak - 0.12) {
-              this.settle(o, -side, t + 999);
-              if (this.onDouble) this.onDouble(t);
-              return;
+              // 大招沒放出來，就當作左右各一拳，各自看有沒有過頭頂
+              if (this.onDouble && this.onDouble(t) !== false) { o.wait = null; return; }
             }
-            a.wait = { t, aim: 0 };
+            a.wait = { t, aim: 0, fist: a.was, big: false };
           }
           this.settle(a, side, t);
         });
@@ -3738,7 +3762,7 @@
         this.best = Math.max(this.best, ++this.streak);
         if (this.streak % 16) return;
         const rest = combat.enemies.length === 0;
-        if (!rest) { combat.palm(-1, true); combat.palm(1, true); }
+        if (!rest) { combat.palm(-1, true, 0, true); combat.palm(1, true, 0, true); }
         state.score += 200;
         spawnFloatingText(`🥁 連踩 ${this.streak} 拍！節拍重擊`, '#bfe9de', 50, 46);
       }
@@ -3934,26 +3958,25 @@
     // =========================================================================
     // 3.2 直向捲軸場景：美式漫畫戰場、鋼甲小英雄主角、機械軍團、彈幕（原創造型，全部用向量畫）
     // =========================================================================
-    const fx = { phase: 0, kick: { '-1': 0, '1': 0 }, punch: { '-1': 0, '1': 0 }, aim: { '-1': 0, '1': 0 }, swing: null, muzzle: 0, beat: 0, rings: [], sparks: [], hits: [], bolts: [], stop: 0, levelFlash: 0, hurtFlash: 0, bombFlash: 0, ult: 0, bank: 0, scroll: 0, speed: 0, side: 1 };
+    const fx = { phase: 0, kick: { '-1': 0, '1': 0 }, punch: { '-1': 0, '1': 0 }, aim: { '-1': 0, '1': 0 }, big: { '-1': false, '1': false }, swing: null, muzzle: 0, beat: 0, rings: [], sparks: [], hits: [], bolts: [], stop: 0, levelFlash: 0, hurtFlash: 0, bombFlash: 0, ult: 0, bank: 0, scroll: 0, speed: 0, side: 1 };
     const bodySteer = new BodySteer(), punches = new PunchDetector();
-    punches.onPunch = (side, t, aim = 0) => {
-      fx.swing = { side, aim, t: performance.now() };
+    punches.onPunch = (side, t, aim = 0, big = false) => {
+      fx.swing = { side, aim, big, t: performance.now() };
       if (!state.running) return;
       if (state.goalType === 'heart' && director.ready) { finisher = side; fx.punch[side] = 1; fx.aim[side] = aim; return; }
-      if (tracker.moving) combat.palm(side, false, aim);      // 停下來時戰場暫停，邊跑邊打才算
+      if (tracker.moving) combat.palm(side, false, aim, big);      // 停下來時戰場暫停，邊跑邊打才算
     };
     let lastPalm = 1, smackNo = 0;
     const ultReady = () => !state.overdrive && state.dopamine >= 100;
-    // 雙拳向上：能量滿了放大招，沒滿就是左右各一發掌心砲
+    // 雙拳向上：能量滿了放大招，沒滿就回 false，左右手各打一發掌心砲
     punches.onDouble = () => {
       if (!state.running) return;
       if (state.goalType === 'heart' && director.ready) { finisher = 1; fx.punch[-1] = fx.punch[1] = 1; return; }
       if (!tracker.moving) return;
       const rest = state.goalType === 'heart' && (director.phase === 'cool' || director.phase === 'gap');   // 沒有敵人，留著
       if (ultReady() && !rest) return unleash(true);
-      fx.punch[-1] = fx.punch[1] = 1;
-      combat.palm(-lastPalm, true);
       if (!ultReady() && !state.overdrive) spawnFloatingText(`大招 ${Math.round(state.dopamine)}%`, '#bfe9de', 50, 50);
+      return false;
     };
 
     // byFists：雙拳打出來的才有全螢幕衝擊；等 15 秒沒看到雙拳，就只自動放光束
@@ -4008,17 +4031,19 @@
         lastPalm = data.side;
         fx.punch[data.side] = 1;
         fx.aim[data.side] = data.aim;
-        state.shake = Math.max(state.shake, 2);      // 震動留給打中的那一下
-        audio.playPalm();
+        fx.big[data.side] = data.big;
+        state.shake = Math.max(state.shake, data.big ? 5 : 1);      // 震動留給打中的那一下
+        audio.playPalm(data.big);
       } else if (type === 'smack') {
         const boss = data.kind === 'boss', heavy = data.kind !== 'scout', x = X(data.x), y = Y(data.y);
         // 打中的瞬間整個戰場停格；一發連續打穿時，只有第一架停久一點
-        fx.stop = Math.max(fx.stop, boss ? 0.11 : heavy ? 0.09 : data.first ? 0.06 : 0.025);
-        fx.hits.push({ x, y, t: 0, size: boss ? 1.5 : heavy ? 1.25 : 0.9, seed: ++smackNo, word: data.first, alive: !data.dead, locked: data.locked, dmg: heavy && !data.locked ? Math.max(1, Math.round(data.dmg)) : 0 });
+        const pow = data.big ? 1.15 : 0.6;
+        fx.stop = Math.max(fx.stop, (boss ? 0.11 : heavy ? 0.09 : data.first ? 0.06 : 0.025) * pow);
+        fx.hits.push({ x, y, t: 0, size: (boss ? 1.5 : heavy ? 1.25 : 0.9) * (data.big ? 1.15 : 0.65), big: data.big, seed: ++smackNo, word: data.first && (data.big || heavy), alive: !data.dead, locked: data.locked, dmg: heavy && !data.locked ? Math.max(1, Math.round(data.dmg)) : 0 });
         if (fx.hits.length > 8) fx.hits.shift();
-        state.shake = Math.max(state.shake, boss ? 15 : heavy ? 12 : 8);
+        state.shake = Math.max(state.shake, (boss ? 15 : heavy ? 12 : 8) * pow);
         spawnParticles(x, y, data.locked ? '#7fc4d0' : '#7fe0d0', heavy ? 16 : 8);
-        audio.playPalmHit(heavy, data.locked);
+        audio.playPalmHit(heavy && data.big, data.locked);
       } else if (type === 'bounce') {
         fx.rings.push({ x: X(data.x), y: Y(data.y), r: field.S * 4, t: 0, big: false, mute: true, seed: ++smackNo });
       } else if (type === 'bolt') {
@@ -4616,18 +4641,19 @@
       }
     }
 
+    const PALM = [['#2a9d8f', '#7fe0d0'], ['#e8833a', '#ffd45e']];      // 掌心砲 [外圈, 中心]：小、大
     function drawBullets() {
       const S = field.S;
       gCtx.lineCap = 'round';
       for (const b of combat.bullets) {
-        if (b.kind === 'palm') {             // 掌心砲：湖水綠能量球拖著三道震波
-          const r = b.r * S, x = 0, y = 0;
+        if (b.kind === 'palm') {             // 掌心砲：小的是湖水綠，大的是橘黃、多兩道震波
+          const r = b.r * S, x = 0, y = 0, [edge, core] = PALM[+b.big];
           gCtx.save(); gCtx.translate(X(b.x), Y(b.y)); gCtx.rotate(Math.atan2(b.vx, -b.vy));
-          for (let i = 3; i; i--) for (const [c, w] of [[NAVY, 1.5], ['#7fe0d0', 0.8]]) {
+          for (let i = b.big ? 5 : 2; i; i--) for (const [c, w] of [[NAVY, 1.5], [core, 0.8]]) {
             gCtx.strokeStyle = c; gCtx.lineWidth = S * w;
-            gCtx.beginPath(); gCtx.arc(x, y + r * i * 0.75, r * (1.05 - i * 0.2), Math.PI * 1.1, Math.PI * 1.9); gCtx.stroke();
+            gCtx.beginPath(); gCtx.arc(x, y + r * i * 0.75, r * (1.05 - i * (b.big ? 0.14 : 0.2)), Math.PI * 1.1, Math.PI * 1.9); gCtx.stroke();
           }
-          burst(x, y, r * 1.25, '#2a9d8f', Math.floor(b.y / 6), 12); ball(x, y, r * 0.85, '#7fe0d0', false); oval(gCtx, x, y, r * 0.45, r * 0.45, '#fff8e7');
+          burst(x, y, r * 1.25, edge, Math.floor(b.y / 6), 12); ball(x, y, r * 0.85, core, false); oval(gCtx, x, y, r * 0.45, r * 0.45, '#fff8e7');
           gCtx.restore();
           continue;
         }
@@ -4837,7 +4863,7 @@
         const y = q * (0.42 - Math.max(fx.kick[s] * 0.6, fx.punch[s] * 1.5)), x = s * q * 1.02;
         gCtx.save(); gCtx.translate(x, y); gCtx.rotate(fx.aim[s] * Math.min(1, fx.punch[s] * 2.5));   // 手臂指向揮拳的方向
         stamp(heroArm(q, lv, A.main, A.trim, s), 0, 0);
-        if (fx.punch[s] > 0.15) burst(s * q * 0.5, -q * 1.95, u * 0.26 * fx.punch[s], '#7fe0d0', 3, 12, u * 0.02);
+        if (fx.punch[s] > 0.15) burst(s * q * 0.5, -q * 1.95, u * (fx.big[s] ? 0.36 : 0.16) * fx.punch[s], PALM[+fx.big[s]][1], 3, 12, u * 0.02);
         gCtx.restore();
         if (s === fx.side && fx.muzzle > 0.15) burst(x + s * q * 0.5, y - q * 1.95, u * (0.07 + fx.muzzle * 0.08), '#ffd45e', combat.kills + s, 8, u * 0.016);
       }
@@ -4872,9 +4898,9 @@
           for (const [col, w] of [[NAVY, 1.7], ['#fff8e7', 0.8]]) { gCtx.strokeStyle = col; gCtx.lineWidth = S * w * out; gCtx.beginPath(); gCtx.moveTo(k.x + c * u, k.y + d * u); gCtx.lineTo(k.x + c * v, k.y + d * v); gCtx.stroke(); }
         }
         gCtx.lineCap = 'butt';
-        for (const [col, w] of [[NAVY, 2.6], [k.locked ? '#7fc4d0' : '#7fe0d0', 1.4]]) { gCtx.strokeStyle = col; gCtx.lineWidth = S * w * out; gCtx.beginPath(); gCtx.arc(k.x, k.y, S * (6 + e * 13), 0, TAU); gCtx.stroke(); }
+        for (const [col, w] of [[NAVY, 2.6], [k.locked ? '#7fc4d0' : PALM[+!!k.big][1], 1.4]]) { gCtx.strokeStyle = col; gCtx.lineWidth = S * w * out; gCtx.beginPath(); gCtx.arc(k.x, k.y, S * (6 + e * 13), 0, TAU); gCtx.stroke(); }
         const q = S * (k.alive ? 4.6 + e * 2 : 8.5 + e * 3) * out;      // 還沒打爆就縮小，才看得到敵機被打退
-        burst(k.x, k.y, q * 1.2, k.locked ? '#3a8fb7' : '#2a9d8f', k.seed, 13); burst(k.x, k.y, q * 0.88, '#7fe0d0', k.seed + 3, 11, 0); burst(k.x, k.y, q * 0.6, '#fff8e7', k.seed + 7, 9, 0);
+        burst(k.x, k.y, q * 1.2, k.locked ? '#3a8fb7' : PALM[+!!k.big][0], k.seed, 13); burst(k.x, k.y, q * 0.88, PALM[+!!k.big][1], k.seed + 3, 11, 0); burst(k.x, k.y, q * 0.6, '#fff8e7', k.seed + 7, 9, 0);
       }
       for (const k of fx.hits) {
         if (!k.word) continue;
@@ -5501,7 +5527,7 @@
       punches.reset();
       finisher = 0;
       fx.punch[-1] = fx.punch[1] = 0;
-      fx.aim[-1] = fx.aim[1] = 0; fx.swing = null;
+      fx.aim[-1] = fx.aim[1] = 0; fx.big[-1] = fx.big[1] = false; fx.swing = null;
       keySteer.left = keySteer.right = false;
       fx.rings = [];
       fx.sparks = [];
@@ -5831,15 +5857,17 @@
         keySteer[k] = type === 'keydown';
       });
     }
-    // F 往左揮、J 往右揮、G 往正前方；F、J 在 0.15 秒內一起按就是雙拳
-    let lastKey = { code: '', t: -1e9 };
+    // F 往左揮、J 往右揮、G 往正前方；上面一排 R、U、Y 是過頭頂的大掌心砲。左右鍵在 0.15 秒內一起按就是雙拳
+    const PUNCH_KEYS = { KeyF: [-1, 0], KeyJ: [1, 0], KeyG: [0, 0], KeyR: [-1, 1], KeyU: [1, 1], KeyY: [0, 1] };
+    let lastKey = { dir: 0, t: -1e9 };
     window.addEventListener('keydown', (e) => {
-      if (!state.running || e.repeat) return;
-      if (e.code === 'KeyG') return punches.onPunch(-lastPalm, performance.now(), 0);
-      if (e.code !== 'KeyF' && e.code !== 'KeyJ') return;
-      const t = performance.now(), pair = lastKey.code !== e.code && t - lastKey.t < 150;
-      lastKey = pair ? { code: '', t: -1e9 } : { code: e.code, t };
-      if (pair) punches.onDouble(t); else punches.onPunch(e.code === 'KeyF' ? -1 : 1, t, e.code === 'KeyF' ? -0.7 : 0.7);
+      const k = PUNCH_KEYS[e.code];
+      if (!k || !state.running || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = performance.now(), [dir, big] = k;
+      if (!dir) return punches.onPunch(-lastPalm, t, 0, !!big);
+      const pair = lastKey.dir === -dir && t - lastKey.t < 150;
+      lastKey = pair ? { dir: 0, t: -1e9 } : { dir, t };
+      if (!pair || punches.onDouble(t) === false) punches.onPunch(dir, t, pair ? 0 : dir * 0.7, !!big);
     });
     window.addEventListener('blur', () => { keySteer.left = keySteer.right = false; });
 
