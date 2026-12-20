@@ -1184,6 +1184,15 @@
         </div>
       </div>
 
+      <div class="hr-row">
+        <span>🎧 或用自己的音樂：</span>
+        <button class="bpm-btn" id="mmMic">🎤 聽現場音樂</button>
+        <button class="bpm-btn" id="mmFile">📁 選音檔</button>
+        <button class="bpm-btn" id="mmTap">👆 跟著點拍子</button>
+        <input type="file" id="mmInput" accept="audio/*" multiple style="display:none" />
+        <span id="mmStatus"></span>
+      </div>
+
       <div class="cta-group">
         <button class="btn-primary" id="startCamBtn">📷 開啟 MacBook 鏡頭開始衝刺</button>
         <button class="btn-secondary" id="startDemoBtn">⌨️ 先用鍵盤模擬體驗（空白鍵跑步）</button>
@@ -1192,6 +1201,7 @@
       <div class="tips-box">
         🕹️ <strong>操控：</strong><strong>人往左右移，主角就跟著飛</strong>（起跑的位置是中間，移約 30 公分到底）；<strong>邊跑邊朝鏡頭出拳，發射掌心砲</strong>，手肘抬到肩膀高；<strong>能量滿了，雙拳同時向上就放大招</strong>。鍵盤用 ← → 和 F／J（一起按是雙拳）。<br>
         ❤️ <strong>心率反應爐（可不接）：</strong>心率越高傷害越高；衝高後放慢，讓心率降 12 下，就能放熱血衝擊波。選「心率」目標，關卡就由心率帶著走：衝刺破護盾、放慢散熱、再起跑蓄力、一拳轟掉首領。Apple Watch 要先裝心率轉播 App。心率只在這個瀏覽器裡用。不舒服就停。<br>
+        🎧 <strong>用 Apple Music：</strong>先在電腦或手機<strong>用喇叭放歌</strong>，按「聽現場音樂」，遊戲會跟著歌的拍子走。戴耳機就改用「跟著點拍子」。連踩 16 拍送重擊，歌變大聲時傷害 ×1.5。麥克風的聲音只用來算拍子，不錄、不上傳。<br>
         💡 <strong>最佳追蹤姿勢：</strong>站在 MacBook 前約 1～1.5 公尺處，讓頭部、雙肩與手肘完整入鏡。所有影像皆在瀏覽器本地即時運算，<strong>絕不上傳任何畫面</strong>。
       </div>
     </div>
@@ -1266,6 +1276,7 @@
         this.ctx = null;
         this.enabled = true;
         this.boss = false;
+        this.guest = '';             // 用玩家自己的音樂時，內建配樂不演：'mic' | 'file' | 'tap'
         this.noteIdx = 0;
         this.lastBoom = 0;
         this.resetMusic();
@@ -1282,6 +1293,14 @@
       setEnabled(on) {
         this.enabled = on;
         if (this.ctx) this.master.gain.setTargetAtTime(on ? 0.9 : 0, this.ctx.currentTime, 0.02);
+      }
+
+      // 玩家自己放歌時，音效退到後面；用麥克風聽的時候更小聲，才不會蓋掉拍子
+      setGuest(mode) {
+        this.guest = mode;
+        if (!this.ctx) return;
+        this.sfx.gain.setTargetAtTime({ mic: 0.4, tap: 0.6, file: 0.7 }[mode] || 0.95, this.ctx.currentTime, 0.05);
+        if (mode) this.stopMusic();
       }
 
       // ---- 樂器與混音 ----
@@ -1414,7 +1433,7 @@
 
       // ---- 音效 ----
       playStep(overdrive = false) {
-        if (!this.ready) return;
+        if (!this.ready || this.guest) return;     // 玩家的歌自己有鼓點
         this.hit(this.kit.kick, { vol: overdrive ? 0.55 : 0.36, rate: overdrive ? 0.8 : 0.95 });
         this.hit(this.kit.snare, { vol: overdrive ? 0.16 : 0.09, rate: 1.7 });
       }
@@ -1581,6 +1600,7 @@
           this.open = s.moving;
           this.tone.frequency.setTargetAtTime(s.moving ? 20000 : 480, c.currentTime, s.moving ? 0.12 : 0.25);
         }
+        if (this.guest) { this.nextT = 0; return; }
         while (this.nextT < now + 0.2 + lat) {
           const at = this.nextT + this.clock - lat;
           if (at > c.currentTime - 0.03) this.playSixteenth(Math.max(at, c.currentTime), q);
@@ -1707,6 +1727,158 @@
         ]
       }
     };
+
+    // =========================================================================
+    // 1b. 聽拍子：從聲音抓出歌曲的 BPM 和每一拍的位置（純數學，聲音只在瀏覽器裡算）
+    // =========================================================================
+    // 把聲音拆成 6 個頻段，每 10 毫秒算一次能量
+    class BandMeter {
+      constructor(sr) {
+        this.hop = Math.round(sr / 100);
+        this.k = [130, 350, 900, 2500, 6500].map(f => 1 - Math.exp(-2 * Math.PI * f / sr));
+        this.lp = new Float64Array(10); this.e = new Float64Array(6); this.n = 0;
+      }
+      feed(x, emit) {
+        const { k, lp, e } = this;
+        for (let i = 0; i < x.length; i++) {
+          let rest = x[i];
+          for (let b = 0; b < 5; b++) {
+            lp[b * 2] += (rest - lp[b * 2]) * k[b]; lp[b * 2 + 1] += (lp[b * 2] - lp[b * 2 + 1]) * k[b];
+            const low = lp[b * 2 + 1]; e[b] += low * low; rest -= low;
+          }
+          e[5] += rest * rest;
+          if (++this.n === this.hop) { emit(Array.from(e, v => v / this.hop), i); e.fill(0); this.n = 0; }
+        }
+      }
+    }
+
+    class BeatFinder {
+      constructor() { this.reset(); }
+
+      reset() {
+        this.flux = []; this.loud = []; this.avg = null; this.prev = [];
+        this.t = 0;                  // 最後一格的時間（秒）
+        this.sinceEst = 0;
+        this.bpm = 0; this.beatT = 0; this.conf = 0;
+        this.cand = []; this.away = []; this.off = 0;
+        this.version = 0;            // 換拍子就加一
+        this.weak = 0; this.calm = 99; this.surge = 0;
+      }
+
+      // 一格 10 毫秒的頻段能量，t 是這一格的時間（秒）
+      add(e, t, cadence = 0) {
+        this.t = t;
+        if (!this.avg) this.avg = e.map(v => v + 1e-9);
+        let f = 0, total = 0;
+        const L = e.map((v, b) => {
+          this.avg[b] += (v - this.avg[b]) * 0.003;
+          total += v;
+          return Math.log(v + this.avg[b] * 0.05 + 1e-10);
+        });
+        this.prev.push(L); if (this.prev.length > 3) this.prev.shift();
+        for (let b = 0; b < 6; b++) f += Math.min(2.5, Math.max(0, L[b] - this.prev[0][b])) * (b === 0 ? 1.6 : 1);
+        this.flux.push(f); if (this.flux.length > 1000) this.flux.shift();
+        this.loud.push(total); if (this.loud.length > 1200) this.loud.shift();
+        if (++this.sinceEst >= 50 && this.flux.length >= 500) { this.sinceEst = 0; this.follow(this.estimate(), cadence); }
+      }
+
+      // 目前這 10 秒的拍子：{ bpm, conf, beatT }
+      estimate() {
+        const n = this.flux.length, x = new Float64Array(n), W = 40;
+        let sum = 0;
+        for (let i = 0; i < Math.min(W, n); i++) sum += this.flux[i];
+        for (let i = 0; i < n; i++) {           // 扣掉附近的平均，只留突起
+          const a = Math.max(0, i - W), b = Math.min(n, i + W);
+          if (i + W < n) sum += this.flux[i + W];
+          if (i - W - 1 >= 0) sum -= this.flux[i - W - 1];
+          x[i] = Math.max(0, this.flux[i] - sum / (b - a));
+        }
+        let m = 0; for (const v of x) m += v / n;
+        for (let i = 0; i < n; i++) x[i] -= m;
+        const ac = new Float64Array(490);
+        for (let l = 0; l < 490 && l < n - 60; l++) { let s = 0; for (let i = l; i < n; i++) s += x[i] * x[i - l]; ac[l] = s / (n - l); }
+        if (ac[0] <= 1e-9) return { bpm: 0, conf: 0, beatT: 0 };
+        const at = (l) => { const i = Math.round(l); return i + 1 < 490 ? Math.max(ac[i - 1], ac[i], ac[i + 1]) : 0; };
+        let best = 0, top = -1;
+        for (let bpm = 62; bpm <= 200; bpm *= 1.006) {
+          const l = 6000 / bpm;
+          const s = (at(l) + at(l * 2) + at(l * 3) * 0.5 + at(l * 4)) / 3.5 * Math.exp(-0.5 * (Math.log2(bpm / 128) / 0.75) ** 2);
+          if (s > top) { top = s; best = bpm; }
+        }
+        const l = 6000 / best, conf = (at(l) + at(l * 2) + at(l * 4)) / 3 / ac[0];
+        // 用一整排等距的拍子去對，微調 BPM 並找出拍點
+        const fit = (bpm) => {
+          const p = 6000 / bpm; let hi = -1e9, ph = 0;
+          for (let o = 0; o < p; o++) {
+            let s = 0, c = 0;
+            for (let i = n - 2 - o; i > 0; i -= p) { const j = Math.floor(i), r = i - j; s += x[j] * (1 - r) + x[j + 1] * r; c++; }
+            if (s / c > hi) { hi = s / c; ph = o; }
+          }
+          return [hi, ph];
+        };
+        let r = [-1e9, 0], bpm = best;
+        for (let d = -0.03; d <= 0.03; d += 0.0015) { const f = fit(best * (1 + d)); if (f[0] > r[0]) { r = f; bpm = best * (1 + d); } }
+        return { bpm, conf, beatT: this.t - (1 + r[1]) * 0.01 };
+      }
+
+      // 鎖定之後慢慢跟；換歌要連續好幾次都聽到新的拍子才換
+      follow(e, cadence) {
+        this.conf += (e.conf - this.conf) * 0.4;
+        const good = e.conf > 0.13;
+        this.weak = good ? 0 : this.weak + 1;
+        this.watchLoudness();
+        if (!good) return;
+        const agree = (list) => list.length && list.every(v => Math.abs(v.bpm / e.bpm - 1) < 0.02);
+        if (!this.bpm) {
+          this.cand = agree(this.cand) ? [...this.cand, e] : [e];
+          if (this.cand.length >= 4) this.lock(e);
+          return;
+        }
+        const k = [1, 2, 0.5].find(m => Math.abs(e.bpm * m / this.bpm - 1) < 0.03);
+        if (k) {
+          this.away = [];
+          this.bpm += (e.bpm * k - this.bpm) * 0.15;
+          const p = 60 / this.bpm;
+          let d = ((e.beatT - this.beatT) % p + p) % p; if (d > p / 2) d -= p;
+          this.beatT += Math.round((e.beatT - this.beatT) / p) * p;
+          if (Math.abs(d) < p * 0.2) { this.beatT += d * 0.25; this.off = 0; }
+          else if (k === 1 && ++this.off >= 8) { this.beatT += d; this.off = 0; this.version++; }
+          return;
+        }
+        // 和步頻一樣（或一半、兩倍）的，多半是你自己的腳步聲
+        if (cadence && [1, 2, 0.5].some(m => Math.abs(e.bpm * m / cadence - 1) < 0.04)) return;
+        this.away = agree(this.away) ? [...this.away, e] : [e];
+        if (this.away.length >= 8) this.lock(e);
+      }
+
+      lock(e) { this.bpm = e.bpm; this.beatT = e.beatT; this.cand = []; this.away = []; this.off = 0; this.version++; }
+
+      // 最近 1.5 秒比前 8 秒大聲很多，就當作副歌或 drop 來了
+      watchLoudness() {
+        this.calm += 0.5;
+        const n = this.loud.length; if (n < 950) return;
+        const mean = (a, b) => { let s = 0; for (let i = a; i < b; i++) s += this.loud[i]; return s / (b - a) + 1e-12; };
+        if (this.calm > 25 && 10 * Math.log10(mean(n - 150, n) / mean(n - 950, n - 150)) > 3.5) { this.calm = 0; this.surge++; }
+      }
+    }
+
+    // 點拍子：取最近幾下的間隔
+    class TapTempo {
+      constructor() { this.taps = []; }
+      tap(t) {                       // 毫秒；回傳 BPM，還不夠就是 0
+        if (this.taps.length && t - this.taps[this.taps.length - 1] > 2000) this.taps = [];
+        this.taps.push(t); if (this.taps.length > 16) this.taps.shift();
+        const n = this.taps.length; if (n < 5) return 0;
+        // 最小平方法，比只看頭尾準
+        const mx = (n - 1) / 2, my = this.taps.reduce((a, b) => a + b, 0) / n;
+        let a = 0, b = 0; this.taps.forEach((v, i) => { a += (i - mx) * (v - my); b += (i - mx) ** 2; });
+        const bpm = 60000 / (a / b);
+        return bpm >= 50 && bpm <= 220 ? bpm : 0;
+      }
+    }
+
+    // 歌的 BPM 換成好跑的步頻：慢歌一拍踏兩步，太快的歌兩拍踏一步
+    function stepsPerBeat(bpm) { return bpm < 95 ? 2 : bpm > 195 ? 0.5 : 1; }
 
     const audio = new DopamineAudio();
 
@@ -2333,6 +2505,7 @@
         this.beam = false;
         this.palmIn = 0;        // 掌心砲冷卻
         this.heat = 1;          // 心率反應爐的傷害倍率，沒接心率就是 1
+        this.hype = 1;          // 玩家的歌進副歌時的傷害倍率
         this.script = null;     // 心率回合：{ pace } 由導演決定出兵速度和首領何時登場
       }
 
@@ -2342,7 +2515,7 @@
       static effortOf(spm) { return clamp((spm - 90) / 90, 0, 1); }
 
       get firepower() {
-        return (1 + (this.level - 1) * 0.4) * (0.4 + this.effort * 1.25) * (this.overheat > 0 ? 0.5 : 1) * this.heat;
+        return (1 + (this.level - 1) * 0.4) * (0.4 + this.effort * 1.25) * (this.overheat > 0 ? 0.5 : 1) * this.heat * this.hype;
       }
 
       get boss() { return this.enemies.find(e => e.kind === 'boss' && !e.dead) || null; }
@@ -3175,6 +3348,227 @@
       }
     }
 
+    // =========================================================================
+    // 3a-2. 用自己的音樂：麥克風聽現場、選音檔，或自己點拍子
+    //       聲音只用來算拍子，不錄、不存、不上傳
+    // =========================================================================
+    class MyMusic {
+      constructor() {
+        this.mode = '';              // '' | 'mic' | 'file' | 'tap'
+        this.finder = new BeatFinder();
+        this.taps = new TapTempo();
+        this.tapBpm = 0; this.tapT = 0; this.tapVer = 0;
+        this.files = []; this.idx = 0; this.song = null; this.src = null;
+        this.stream = null; this.meter = null; this.job = 0;
+        this.busy = '';
+        this.seenVer = -1; this.seenSurge = 0; this.streak = 0; this.hype = 0; this.best = 0;
+        this.onChange = () => {};
+      }
+
+      get on() { return this.mode !== ''; }
+      get bpm() { return this.mode === 'tap' ? this.tapBpm : this.finder.bpm; }
+      get version() { return this.mode === 'tap' ? this.tapVer : this.finder.version; }
+      get target() { return this.bpm ? this.bpm * stepsPerBeat(this.bpm) : 0; }
+      // 某一拍的時間，換成畫面時間（毫秒）
+      get beatMs() {
+        if (this.mode === 'tap') return this.tapT;
+        const c = audio.ctx, lag = this.mode === 'file' ? c.outputLatency || 0 : 0;
+        return performance.now() + (this.finder.beatT + lag - c.currentTime) * 1000;
+      }
+
+      // 在音訊執行緒裡算能量，畫面卡住也不會漏
+      async ready() {
+        audio.init();
+        if (this.meter) return;
+        const c = audio.ctx, code = `const BandMeter = ${BandMeter.toString()};
+          registerProcessor('band-meter', class extends AudioWorkletProcessor {
+            constructor() { super(); this.m = new BandMeter(sampleRate); }
+            process(inputs) {
+              const ch = inputs[0]; if (!ch.length) return true;
+              let x = ch[0];
+              if (ch.length > 1) { x = new Float32Array(ch[0]); for (let i = 0; i < x.length; i++) x[i] = (x[i] + ch[1][i]) / 2; }
+              this.m.feed(x, (e, i) => this.port.postMessage([e, currentTime + i / sampleRate]));
+              return true;
+            }
+          });`;
+        const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+        try { await c.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
+        const node = new AudioWorkletNode(c, 'band-meter', { numberOfInputs: 1, numberOfOutputs: 1 });
+        node.port.onmessage = ({ data }) => {
+          const had = this.finder.bpm;
+          if (this.mode === 'mic' || (this.mode === 'file' && this.src)) this.finder.add(data[0], data[1], this.mode === 'mic' && tracker.moving ? tracker.cadence : 0);
+          if (!had !== !this.finder.bpm) this.onChange();
+        };
+        const mute = c.createGain(); mute.gain.value = 0;
+        node.connect(mute); mute.connect(c.destination);
+        this.meter = node;
+      }
+
+      off() {
+        this.job++;
+        this.stopSong();
+        this.micNode?.disconnect(); this.micNode = null;
+        this.stream?.getTracks().forEach(t => { t.onended = null; t.stop(); }); this.stream = null;
+        this.mode = ''; this.busy = ''; this.song = null; this.files = [];
+        this.taps = new TapTempo(); this.tapBpm = 0;
+        this.finder.reset();
+        audio.setGuest('');
+        this.onChange();
+      }
+
+      enter(mode) { this.mode = mode; audio.setGuest(mode); this.onChange(); }
+
+      async listen() {
+        this.off();
+        const job = this.job;
+        this.busy = '等待麥克風權限…'; this.onChange();
+        // 關掉降噪和回音消除，不然音樂會被當成雜音濾掉
+        const want = (id) => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, ...(id && { deviceId: { exact: id } }) } });
+        let stream = null;
+        try {
+          await this.ready();
+          stream = await want();
+          // 藍牙耳機的麥克風一開，音樂音質會變差，所以優先用電腦內建的
+          const builtin = /macbook|built-?in|內建|内建/i;
+          if (!builtin.test(stream.getAudioTracks()[0].label)) {
+            const dev = (await navigator.mediaDevices.enumerateDevices()).find(d => d.kind === 'audioinput' && builtin.test(d.label));
+            if (dev) { stream.getTracks().forEach(t => t.stop()); stream = await want(dev.deviceId); }
+          }
+        } catch (err) {
+          stream?.getTracks().forEach(t => t.stop());
+          if (job === this.job) this.off();
+          throw err;
+        }
+        if (job !== this.job) { stream.getTracks().forEach(t => t.stop()); return; }
+        this.busy = '';
+        this.stream = stream;
+        stream.getAudioTracks()[0].onended = () => { this.off(); showToast('麥克風中斷了，改回內建配樂'); };
+        this.micNode = audio.ctx.createMediaStreamSource(stream);
+        this.micNode.connect(this.meter);
+        this.enter('mic');
+      }
+
+      async pick(files) {
+        this.off();
+        const job = this.job;
+        this.busy = '分析歌曲中…'; this.onChange();
+        try {
+          await this.ready();
+          const song = await this.load(files[0]);
+          if (job !== this.job) return;
+          this.files = files; this.idx = 0; this.song = song; this.busy = '';
+          this.enter('file');
+        } catch (err) { if (job === this.job) this.off(); throw err; }
+      }
+
+      // 解開音檔，先聽中間 30 秒算出 BPM
+      async load(file) {
+        const buf = await audio.ctx.decodeAudioData(await file.arrayBuffer()), sr = buf.sampleRate;
+        const from = Math.floor(Math.min(20, Math.max(0, buf.duration - 30) / 2) * sr), to = Math.min(buf.length, from + 30 * sr);
+        const a = buf.getChannelData(0), b = buf.getChannelData(buf.numberOfChannels > 1 ? 1 : 0), x = new Float32Array(4096);
+        const m = new BandMeter(sr), f = new BeatFinder();
+        let n = 0;
+        for (let i = from; i < to; i += 4096) {
+          const len = Math.min(4096, to - i);
+          for (let j = 0; j < len; j++) x[j] = (a[i + j] + b[i + j]) / 2;
+          m.feed(x.subarray(0, len), (e) => f.add(e, from / sr + ++n * m.hop / sr));
+          if (i / 4096 % 40 < 1) await new Promise(r => setTimeout(r));   // 不要卡住畫面
+        }
+        return { name: file.name.replace(/\.[^.]+$/, ''), buf, bpm: f.bpm, beatT: f.beatT };
+      }
+
+      playSong() {
+        if (this.mode !== 'file' || !this.song) return;
+        this.stopSong();
+        const c = audio.ctx, s = c.createBufferSource(), g = c.createGain(), t0 = c.currentTime + 0.05, song = this.song;
+        s.buffer = song.buf; g.gain.value = 0.8;
+        s.connect(g); g.connect(audio.dip); s.connect(this.meter);
+        s.onended = () => { if (this.src === s) this.nextSong(); };
+        this.finder.reset();
+        if (song.bpm) this.finder.lock({ bpm: song.bpm, beatT: t0 + song.beatT });
+        this.seenVer = -1; this.seenSurge = 0;
+        s.start(t0);
+        this.src = s;
+      }
+
+      async nextSong() {
+        this.src = null;
+        const job = this.job;
+        for (let i = 0; i < this.files.length; i++) {
+          this.idx = (this.idx + 1) % this.files.length;
+          try {
+            const song = this.files.length > 1 ? await this.load(this.files[this.idx]) : this.song;
+            if (job !== this.job) return;
+            this.song = song; this.onChange();
+            if (state.running) this.playSong();
+            return;
+          } catch (err) { console.warn('跳過打不開的歌：', err); if (job !== this.job) return; }
+        }
+      }
+
+      stopSong() {
+        const s = this.src; this.src = null;
+        if (s) { s.onended = null; s.stop(); s.disconnect(); }
+      }
+
+      tap(t) {
+        if (this.mode !== 'tap') { this.off(); audio.init(); this.enter('tap'); }
+        const bpm = this.taps.tap(t);
+        if (bpm) { this.tapBpm = bpm; this.tapT = t; this.tapVer++; }
+        this.onChange();
+      }
+
+      begin() { this.seenVer = -1; this.seenSurge = this.finder.surge; this.streak = this.hype = this.best = 0; this.playSong(); }
+
+      // 每個畫面呼叫：把遊戲的節拍對到歌上
+      sync(dt, now, moving) {
+        if (!this.on) return;
+        if (state.goalType !== 'heart') {
+          const label = document.getElementById('bpmTargetLabel');
+          state.targetBpm = this.target;
+          if (this.bpm && this.mode !== 'tap' && audio.ctx.state !== 'running') {   // 聲音被瀏覽器暫停，時鐘不動，先不對拍
+            label.textContent = '🎧 聲音暫停中，點一下畫面';
+          } else if (this.bpm) {
+            const step = 60000 / this.target;
+            let d = (this.beatMs - state.nextBeatTime) % step;
+            if (d > step / 2) d -= step; if (d < -step / 2) d += step;
+            if (this.seenVer !== this.version) {       // 換歌或重抓拍子：直接對齊，重新認識你的節奏
+              this.seenVer = this.version;
+              state.nextBeatTime = now + ((this.beatMs - now) % step + step) % step;
+              state.lastBeatTime = state.nextBeatTime - step;
+              beatJudge.reset();
+            } else state.nextBeatTime += d * Math.min(1, dt * 3);
+            const quiet = this.mode === 'mic' && this.finder.weak >= 12;
+            label.textContent = quiet ? `🎧 聽不清楚，先照 ${Math.round(this.bpm)}` : `🎧 你的歌 ${Math.round(this.bpm)} BPM`;
+          } else label.textContent = this.mode === 'tap' ? '🎧 按 T 點拍子' : '🎧 找拍子中…';
+        }
+        if (this.finder.surge !== this.seenSurge) {
+          this.seenSurge = this.finder.surge;
+          if (moving && state.elapsed > 12) {
+            this.hype = 8;
+            state.score += 300;
+            fx.bombFlash = Math.max(fx.bombFlash, 0.35);
+            spawnFloatingText('🔥 音樂爆發！傷害 ×1.5', '#ffd45e', 50, 30);
+          }
+        }
+        if (moving) this.hype = Math.max(0, this.hype - dt);
+        combat.hype = this.hype > 0 ? 1.5 : 1;
+      }
+
+      // 連續踩準 16 拍，送一次雙發重擊
+      step(verdict) {
+        if (!this.on || !verdict || verdict === 'learning') return;
+        if (verdict === 'off') { this.streak = 0; return; }
+        this.best = Math.max(this.best, ++this.streak);
+        if (this.streak % 16) return;
+        const rest = combat.enemies.length === 0;
+        if (!rest) { combat.palm(-1, true); combat.palm(1, true); }
+        state.score += 200;
+        spawnFloatingText(`🥁 連踩 ${this.streak} 拍！節拍重擊`, '#bfe9de', 50, 46);
+      }
+    }
+    const myMusic = new MyMusic();
+
     const heart = new HeartLink(), reactor = new HeartReactor(), director = new HeartDirector();
     let beatPhase = 0;          // 0～1，照真實心率跳
 
@@ -3337,7 +3731,7 @@
     // =========================================================================
     // 3.2 直向捲軸場景：美式漫畫戰場、鋼甲小英雄主角、機械軍團、彈幕（原創造型，全部用向量畫）
     // =========================================================================
-    const fx = { phase: 0, kick: { '-1': 0, '1': 0 }, punch: { '-1': 0, '1': 0 }, muzzle: 0, rings: [], sparks: [], hits: [], stop: 0, levelFlash: 0, hurtFlash: 0, bombFlash: 0, ult: 0, bank: 0, scroll: 0, speed: 0, side: 1 };
+    const fx = { phase: 0, kick: { '-1': 0, '1': 0 }, punch: { '-1': 0, '1': 0 }, muzzle: 0, beat: 0, rings: [], sparks: [], hits: [], stop: 0, levelFlash: 0, hurtFlash: 0, bombFlash: 0, ult: 0, bank: 0, scroll: 0, speed: 0, side: 1 };
     const bodySteer = new BodySteer(), punches = new PunchDetector();
     punches.onPunch = (side) => {
       if (!state.running) return;
@@ -3750,7 +4144,7 @@
     // 戰場左右的畫格留白：白邊夾兩條黑線
     function drawFrame() {
       if (field.x < 1) return;
-      for (const x of [field.x, field.x + field.w]) { gCtx.fillStyle = NAVY; gCtx.fillRect(x - 9, 0, 18, field.h); gCtx.fillStyle = '#fff8e7'; gCtx.fillRect(x - 5, 0, 10, field.h); }
+      for (const x of [field.x, field.x + field.w]) { gCtx.fillStyle = NAVY; gCtx.fillRect(x - 9, 0, 18, field.h); gCtx.fillStyle = myMusic.on && fx.beat > 0.25 ? (myMusic.hype > 0 ? '#d9452f' : '#f5b82e') : '#fff8e7'; gCtx.fillRect(x - 5, 0, 10, field.h); }
     }
 
     // ---- 敵人：原創的機械入侵軍團 ----
@@ -4087,6 +4481,16 @@
       // 地面影子
       oval(gCtx, X0 + u * 0.3, Y0 + u * 0.5, u * (lv >= 3 ? 0.5 : 0.32), u * 0.26, 'rgba(20,20,60,0.4)');
 
+      // 用自己的音樂時，每一拍往外擴一圈
+      if (myMusic.on && fx.beat > 0.05) {
+        const R = u * (1.25 - fx.beat * 0.6);
+        for (const [w, c] of [[0.09, NAVY], [0.05, myMusic.hype > 0 ? '#f5b82e' : '#fff8e7']]) {
+          gCtx.globalAlpha = Math.min(1, fx.beat * 1.3); gCtx.strokeStyle = c; gCtx.lineWidth = u * w * (0.4 + fx.beat);
+          gCtx.beginPath(); gCtx.arc(X0, Y0, R, 0, TAU); gCtx.stroke();
+        }
+        gCtx.globalAlpha = 1;
+      }
+
       gCtx.save();
       gCtx.translate(X0, Y0);
       gCtx.rotate(fx.bank * 0.32 + Math.sin(t * 2.1) * 0.025);
@@ -4205,6 +4609,7 @@
       fx.bombFlash *= Math.pow(0.03, dt);
       fx.ult = Math.max(0, fx.ult - dt / 0.9);
       fx.muzzle *= Math.pow(0.0005, dt);
+      fx.beat *= Math.pow(0.01, dt);
       for (const s of [-1, 1]) { fx.kick[s] *= Math.pow(0.004, dt); fx.punch[s] = Math.max(fx.punch[s] * Math.pow(0.02, dt), Math.min(1, fx.ult * 2)); }
       fx.sparks = fx.sparks.filter(k => (k.t += dt * 6) < 1);
       if (fx.stop <= 0) fx.hits = fx.hits.filter(k => (k.t += dt * 2.6) < 1);
@@ -4282,6 +4687,7 @@
       }
 
       combat.step(cadence, beatVerdict, backfill);
+      myMusic.step(beatVerdict);
 
       if (state.stepCount === 8) document.getElementById('demoHint').style.display = 'none';
 
@@ -4455,6 +4861,8 @@
         }
       }
 
+      myMusic.sync(dt, now, moving);
+
       // BPM 節拍時鐘與視覺脈衝觸發
       if (state.targetBpm > 0) {
         const beatInterval = 60000 / state.targetBpm;
@@ -4467,6 +4875,7 @@
             state.nextBeatTime = now + beatInterval;
           }
           state.beatCount++;
+          if (myMusic.on) fx.beat = 1;
           const dot = document.getElementById('beatDot');
           dot.classList.add('pulse');
           setTimeout(() => dot.classList.remove('pulse'), 110);
@@ -4529,7 +4938,7 @@
       const banner = document.getElementById('challengeBanner');
       if (!scripted && !state.challengeActive && state.elapsed >= state.nextChallengeAt) {
         state.challengeActive = true;
-        state.challengeTargetSpm = state.targetBpm > 0 ? state.targetBpm - 10 : 130;
+        state.challengeTargetSpm = state.targetBpm > 0 ? Math.round(state.targetBpm - 10) : 130;
         state.challengeProgress = 0;
         banner.textContent = `🚨 敵軍突襲：步頻衝過 ${state.challengeTargetSpm} 撐 5 秒，丟全螢幕炸彈！`;
         banner.classList.add('show');
@@ -4781,7 +5190,7 @@
       }
 
       const bpmBar = document.getElementById('bpmSyncBar');
-      if (state.targetBpm > 0) {
+      if (state.targetBpm > 0 || (myMusic.on && state.goalType !== 'heart')) {
         bpmBar.classList.remove('hidden');
         document.getElementById('bpmTargetLabel').textContent = `🎵 ${state.targetBpm} BPM`;
         document.getElementById('beatJudgeText').textContent = '跟隨鼓點踏步';
@@ -4812,7 +5221,7 @@
         state.goalTarget = isNaN(rawVal) ? cfg.defaultVal : Math.max(cfg.min, Math.min(cfg.max, rawVal));
       }
       // 心率回合要自己忽快忽慢，固定節拍會打架，所以改自由配速
-      state.targetBpm = state.goalType === 'heart' ? 0 : pickedBpm;
+      state.targetBpm = state.goalType === 'heart' ? 0 : myMusic.on ? myMusic.target : pickedBpm;
       if (state.goalType === 'heart') {
         state.goalTarget = Math.round(state.goalTarget);
         if (!heart.on) showToast('還沒接心率，這場改用時間推進回合', 5000);
@@ -4830,11 +5239,12 @@
       }
 
       resetSessionState();
+      myMusic.begin();
       state.running = true;
       document.getElementById('startModal').classList.add('hidden');
       document.getElementById('summaryModal').classList.add('hidden');
       spawnFloatingText(
-        state.targetBpm > 0 ? `🎵 跟上 ${state.targetBpm} BPM 節拍！` : '🚀 開始原地跑步！',
+        state.targetBpm > 0 ? (myMusic.on ? `🎧 跟著你的歌，每分鐘 ${Math.round(state.targetBpm)} 步！` : `🎵 跟上 ${state.targetBpm} BPM 節拍！`) : '🚀 開始原地跑步！',
         '#bfe9de', 50, 40
       );
     }
@@ -4842,6 +5252,7 @@
     function finishSession() {
       state.running = false;
       tracker.stopCamera();
+      myMusic.stopSong();
       audio.stopMusic();
       audio.playVictory();
       document.getElementById('demoHint').style.display = 'none';
@@ -4970,7 +5381,47 @@
         document.querySelectorAll('.bpm-btn[data-bpm]').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         pickedBpm = Number(btn.dataset.bpm);
+        if (myMusic.on || myMusic.busy) myMusic.off();
       });
+    });
+
+    // 用自己的音樂
+    myMusic.onChange = () => {
+      const $ = (id) => document.getElementById(id), m = myMusic.mode, b = Math.round(myMusic.bpm);
+      $('mmMic').classList.toggle('active', m === 'mic');
+      $('mmFile').classList.toggle('active', m === 'file');
+      $('mmTap').classList.toggle('active', m === 'tap');
+      document.querySelectorAll('.bpm-btn[data-bpm]').forEach(el => el.classList.toggle('active', !m && Number(el.dataset.bpm) === pickedBpm));
+      const got = b ? `${b} BPM → 每分鐘 ${Math.round(myMusic.target)} 步` : '';
+      $('mmStatus').textContent = myMusic.busy || {
+        '': '',
+        mic: got ? `✅ ${got}` : '👂 正在聽，先別跑，約 7～10 秒',
+        file: myMusic.song && `《${myMusic.song.name}》${myMusic.song.bpm ? ` ${Math.round(myMusic.song.bpm)} BPM` : ' 開始後再抓拍子'}${myMusic.files.length > 1 ? `（共 ${myMusic.files.length} 首）` : ''}`,
+        tap: got ? `✅ ${got}` : `再點 ${Math.max(1, 5 - myMusic.taps.taps.length)} 下`
+      }[m];
+    };
+    document.getElementById('mmMic').addEventListener('click', async () => {
+      if (myMusic.mode === 'mic') { myMusic.off(); return; }
+      try { await myMusic.listen(); } catch (err) {
+        console.warn('麥克風失敗：', err);
+        showToast(err.name === 'NotAllowedError' ? '沒有麥克風權限。到瀏覽器網址列旁邊打開，或改用點拍子' : '麥克風打不開，改用點拍子也可以', 6000);
+      }
+    });
+    document.getElementById('mmFile').addEventListener('click', () => {
+      if (myMusic.mode === 'file') myMusic.off(); else document.getElementById('mmInput').click();
+    });
+    document.getElementById('mmInput').addEventListener('change', async (e) => {
+      const files = [...e.target.files]; e.target.value = '';
+      if (!files.length) return;
+      try { await myMusic.pick(files); } catch (err) {
+        console.warn('音檔打不開：', err);
+        showToast('這個檔案打不開。Apple Music 下載的歌有保護，請改用「聽現場音樂」', 7000);
+      }
+    });
+    window.addEventListener('pointerdown', () => { if (myMusic.on && audio.ctx.state === 'suspended') audio.ctx.resume(); });
+    document.getElementById('mmTap').addEventListener('click', (e) => myMusic.tap(e.timeStamp));
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'KeyT' && !e.repeat && !e.metaKey && !e.ctrlKey && myMusic.mode === 'tap') myMusic.tap(e.timeStamp);
     });
 
     // 心率裝置
@@ -5006,6 +5457,8 @@
         finishSession();
       } else {
         state.running = false;
+        myMusic.stopSong();
+        audio.stopMusic();
         tracker.stopCamera();
         document.getElementById('demoHint').style.display = 'none';
         document.getElementById('startModal').classList.remove('hidden');
