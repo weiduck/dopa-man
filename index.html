@@ -1247,6 +1247,7 @@
         <button class="bpm-btn" id="mmTap">👆 跟著點拍子</button>
         <button class="bpm-btn" id="mmDj">🎛️ Apple Music 自動選歌（Mac）</button>
         <button class="bpm-btn" id="mmLyric">📝 顯示歌詞</button>
+        <button class="bpm-btn" id="mmScene">🎨 場景跟著歌詞變</button>
         <input type="file" id="mmInput" accept="audio/*" multiple style="display:none" />
         <span id="mmStatus"></span>
       </div>
@@ -2678,6 +2679,9 @@
         this.hype = 1;          // 玩家的歌進副歌時的傷害倍率
         this.reso = 1;          // 步頻對上音樂的傷害倍率
         this.waves = [];        // 節拍招式：往外擴的音波圈
+        this.meteors = [];      // 歌詞唱到「星」掉下來的流星
+        this.tide = null;       // 歌詞唱到「海」從下往上捲的浪
+        this.fireNext = false;  // 歌詞唱到「火」，下一發掌心砲變火焰彈
         this.quant = 0;         // 一拍幾秒；有拍子時敵機在拍點上開火
         this.pulse = false;     // 這個畫面剛好落拍
         this.gait = 1;          // 敵機跟拍前進的速度倍率
@@ -2735,7 +2739,8 @@
         if (this.palmIn[side] > 0 && !pair) return false;
         this.palmIn[side] = 0.25;
         const dx = Math.sin(aim), dy = -Math.cos(aim);
-        this.bullets.push({ kind: 'palm', x: this.p.x + side * 6 + dx * 5, y: this.p.y - 8, dx, dy, vx: dx * 235, vy: dy * 235, big, r: big ? 9 : 4, dmg: (big ? 42 : 16) * this.firepower, life: 1.5, hits: 0, bounced: false, target: null, seen: new Set() });
+        const fire = this.fireNext; this.fireNext = false;
+        this.bullets.push({ kind: 'palm', fire, x: this.p.x + side * 6 + dx * 5, y: this.p.y - 8, dx, dy, vx: dx * 235, vy: dy * 235, big, r: big ? 9 : 4, dmg: (big ? 42 : 16) * (fire ? 1.5 : 1) * this.firepower, life: 1.5, hits: 0, bounced: false, target: null, seen: new Set() });
         this.emit('palm', { side, aim, big });
         return true;
       }
@@ -2895,6 +2900,8 @@
           this.addXp(next ? Math.max(5, (next.xp - cur.xp) * 0.08) : 5);
         } else if (it.kind === 'shield') {
           if (this.overheat <= 0) this.shield = Math.min(100, this.shield + 35);
+        } else if (it.kind === 'heart') {
+          if (this.overheat <= 0) this.shield = Math.min(100, this.shield + 15);
         } else if (it.kind === 'weapon') this.weapon = this.weapon === 'laser' ? 'vulcan' : 'laser';
         this.emit('item', it);
       }
@@ -2929,6 +2936,34 @@
           for (const e of near) { this.emit('bolt', { x: e.x, y: e.y, k }); this.hit(e, dmg * 1.2, 2); }
         }
         this.emit('special', { kind, k });
+      }
+
+      // 歌詞唱到某個字：小獎勵，不改步頻規則和敵人強度
+      cue(kind) {
+        if (kind === 'rain') { if (this.overheat <= 0) this.shield = Math.min(100, this.shield + 10); }
+        else if (kind === 'heart') this.drop('heart', 20 + Math.random() * 60, this.H * 0.25);
+        else if (kind === 'flower') for (const x of [28, 50, 72]) this.drop('gem', x + Math.random() * 8 - 4, this.H * 0.2);
+        else if (kind === 'fire') this.fireNext = true;
+        else if (kind === 'sea') this.tide = { y: this.H + 8 };
+        else if (kind === 'bolt') this.special('bolt');
+        else if (kind === 'star') {
+          const near = this.enemies.filter(e => !e.dead && e.y > 0).sort((a, b) => b.y - a.y).slice(0, 3);
+          for (let i = 0; i < 3; i++) this.meteors.push({ e: near[i] || null, x: near[i] ? near[i].x : 18 + i * 32, y: near[i] ? near[i].y : this.H * 0.5, in: 0.45 + i * 0.12 });
+        }
+      }
+      moveCues(dt) {
+        for (const m of this.meteors) {
+          if (m.e && !m.e.dead) { m.x = m.e.x; m.y = m.e.y; }
+          m.in -= dt;
+          if (m.in > 0) continue;
+          this.emit('meteor', m);
+          if (m.e && !m.e.dead) this.hit(m.e, 16 * this.firepower, 2);
+        }
+        this.meteors = this.meteors.filter(m => m.in > 0);
+        if (!this.tide) return;
+        this.tide.y -= 95 * dt;
+        this.ebullets = this.ebullets.filter(b => b.y < this.tide.y);
+        if (this.tide.y < -10) this.tide = null;
       }
 
       moveWaves(dt) {
@@ -3023,6 +3058,7 @@
         this.bursts = this.bursts.filter(b => b.in > 0);
         this.moveBullets(dt);
         this.moveWaves(dt);
+        this.moveCues(dt);
 
         this.beam = overdrive && moving;
         if (moving) {
@@ -4145,23 +4181,27 @@
     // 歌詞：小程式找來、存在這台 Mac。這裡只照播放位置挑出當下那一句
     const LYRIC_KEY = 'dopa-man-lyrics';
     class Lyrics {
-      constructor() { this.id = ''; this.lines = []; this.shift = 0; this.show = true; try { this.show = localStorage.getItem(LYRIC_KEY) !== 'off'; } catch { /* 預設顯示 */ } }
+      constructor() { this.id = ''; this.lines = []; this.shift = 0; this.row = null; this.show = true; try { this.show = localStorage.getItem(LYRIC_KEY) !== 'off'; } catch { /* 預設顯示 */ } }
       toggle() { this.show = !this.show; try { localStorage.setItem(LYRIC_KEY, this.show ? 'on' : 'off'); } catch { /* 只記這次 */ } }
       async load(id) {
-        this.id = id; this.lines = []; this.shift = 0;
+        this.id = id; this.lines = []; this.shift = 0; this.row = null;
         if (!id) return;
+        const song = dj.songs.find(s => s.id === id) || { name: '' };
+        let told = null;
         try {
           const d = await dj.call('/lyrics', { id });
-          if (this.id === id) { this.lines = d.lines; this.shift = d.shift; }
+          if (this.id === id) { this.lines = d.lines; this.shift = d.shift; told = d.scene; }
         } catch (err) { console.warn('沒有歌詞：', err); }      // 舊版小程式或沒網路：不顯示，照玩
+        if (this.id === id) scene.set(song, this.lines, told, dj.stepOf(id));
       }
       // 早 0.25 秒出來，跑步時才來得及看；同一句超過 12 秒就收掉
-      at(pos) {
+      at(pos) { const l = this.find(pos); return l ? l[1] : ''; }
+      find(pos) {
         const t = pos - this.shift + 0.25;
         let a = 0, b = this.lines.length;
         while (a < b) { const m = (a + b) >> 1; if (this.lines[m][0] <= t) a = m + 1; else b = m; }
         const l = this.lines[a - 1];
-        return l && t - l[0] < 12 ? l[1] : '';
+        return l && t - l[0] < 12 ? l : null;
       }
       nudge(sec) {
         if (!this.lines.length) return;
@@ -4171,14 +4211,72 @@
       }
     }
     const lyrics = new Lyrics();
+
+    // 歌詞決定場景：整首歌一個主題，唱到某個字就出效果。小程式有給主題就照它，沒有就數關鍵字
+    const CUES = [      // 依序比對，一句只取第一個。[效果, 要找的字, 先拿掉的詞]
+      ['bolt', /電|雷|lightning|thunder|electric/i, /電[話影視腦梯台臺]/g],
+      ['rain', /雨|淚|涙|哭|\brain|\btears?\b|\bcry/i],
+      ['fire', /火|燒|燃|炎|刀|劍|\bfire|\bburn|\bweapon|\bshoot|\bguns?\b/i],
+      ['sea', /海|浪|潮|汪洋|\bsea\b|\bocean|\bwaves?\b|\bswim|\bdive\b/i, /浪漫|流浪|浪費|浪子/g],
+      ['flower', /花|櫻|桜|春|\bflower|\bblossom/i, /花[費錢光]|眼花|青春/g],
+      ['star', /星|月|夜|\bstars?\b|\bmoon|\bnight\b|\btonight/i, /星期|[一二三四五六七八九十個年歲]月/g],
+      ['heart', /愛|戀|心|恋|\blov(e|ing)\b|\bheart/i, /中心|小心|擔心|心碎|[傷痛灰]心|心[情痛酸機]|可愛|愛恨/g]
+    ];
+    const cueOf = (text, skip = []) => CUES.find(([k, re, no]) => !skip.includes(k) && re.test(no ? text.replace(no, '') : text))?.[0] || '';
+    const SCENES = [    // 對應 STAGE_LOOK 第 5 張起
+      { id: 'sea', name: '夜海', icon: '🌊', from: { sea: 2, star: 1 } },
+      { id: 'bloom', name: '花季', icon: '🌸', from: { flower: 2, heart: 0.5 } },
+      { id: 'rain', name: '雨城', icon: '🌧️', from: { rain: 2 } },
+      { id: 'fire', name: '烈火', icon: '🔥', from: { fire: 2, bolt: 1 } }
+    ];
+    // 沒人指定主題的歌：歌名算三句，數哪個主題的字最多；都沒有就看快慢
+    function guessScene(name, lines, step) {
+      const n = {};
+      for (const t of [name, name, name, ...lines]) { const k = /雪|冬|冷|\bsnow/i.test(t) ? 'rain' : cueOf(t); if (k) n[k] = (n[k] || 0) + 1; }
+      const pts = SCENES.map(c => Object.entries(c.from).reduce((a, [k, w]) => a + (n[k] || 0) * w, 0)), top = Math.max(...pts);
+      return SCENES[top > 0 ? pts.indexOf(top) : step >= 150 ? 3 : step && step < 130 ? 2 : 0].id;
+    }
+    const SCENE_KEY = 'dopa-man-scene';
+    class SongScene {
+      constructor() { this.on = true; this.pick = -1; this.skip = []; this.words = []; this.last = {}; this.any = -1e9; try { this.on = localStorage.getItem(SCENE_KEY) !== 'off'; } catch { /* 預設開 */ } }
+      toggle() { this.on = !this.on; try { localStorage.setItem(SCENE_KEY, this.on ? 'on' : 'off'); } catch { /* 只記這次 */ } this.dress(); }
+      set(song, lines, told, step) {
+        const id = SCENES.some(c => c.id === told?.scene) ? told.scene : guessScene(song.name, lines.map(l => l[1]), step), was = this.stage;
+        this.pick = SCENES.findIndex(c => c.id === id);
+        this.skip = told?.skip || []; this.words = Object.entries(told?.words || {});
+        this.last = {};
+        this.dress();
+        if (this.stage === was || !state.running) return;
+        fx.bombFlash = 0.8;
+        spawnFloatingText(`${SCENES[this.pick].icon} ${SCENES[this.pick].name}`, '#ffd45e', 50, 32);
+      }
+      // 現在該畫第幾張場景：用 DJ 放歌時看歌，否則照關卡
+      get stage() { return this.on && this.pick >= 0 && dj.on ? STAGE_NAMES.length + this.pick : (combat.wave - 1) % STAGE_NAMES.length; }
+      get name() { const s = this.stage - STAGE_NAMES.length; return s < 0 ? STAGE_NAMES[this.stage] : SCENES[s].name; }
+      dress() { PALM = PALMS[Math.max(0, this.stage - STAGE_NAMES.length + 1)]; }
+      // 唱到新的一句：同一種效果隔 8 秒，不同的隔 2 秒
+      sing(text, now) {
+        if (!this.on || !state.running || !tracker.moving) return '';
+        const low = text.toLowerCase(), k = this.words.find(([w]) => low.includes(w.toLowerCase()))?.[1] || cueOf(text, this.skip);
+        if (!k || now - this.any < 2000 || now - (this.last[k] ?? -1e9) < 8000) return '';
+        this.any = this.last[k] = now;
+        combat.cue(k);
+        fx.cues[k] = 1;
+        return k;
+      }
+    }
+    const scene = new SongScene();
+
     function showLyric() {
-      const id = lyrics.show && dj.on && dj.now?.state === 'playing' && dj.songs.some(s => s.id === dj.now.id) ? dj.now.id : '';
+      const id = (lyrics.show || scene.on) && dj.on && dj.now?.state === 'playing' && dj.songs.some(s => s.id === dj.now.id) ? dj.now.id : '';
       if (id && id !== lyrics.id) lyrics.load(id);
+      const row = id && id === lyrics.id && !dj.switching ? lyrics.find(dj.position) : null;
+      if (row !== lyrics.row) { lyrics.row = row; if (row && row[1]) scene.sing(row[1], performance.now()); }
       const box = document.getElementById('lyric'), p = document.getElementById('lyLine');
       const off = !id || !state.running || !lyrics.lines.length;
-      box.classList.toggle('hidden', off);
+      box.classList.toggle('hidden', off || !lyrics.show);
       document.getElementById('lyShift').classList.toggle('hidden', off);
-      const line = id && !dj.switching ? lyrics.at(dj.position) : '';
+      const line = row && lyrics.show ? row[1] : '';
       if (p.textContent === line) return;
       p.textContent = line;
       p.classList.toggle('long', [...line].reduce((n, c) => n + (c > '\u2e80' ? 2 : 1), 0) > 36);
@@ -4421,7 +4519,7 @@
     // =========================================================================
     // 3.2 直向捲軸場景：美式漫畫戰場、鋼甲小英雄主角、機械軍團、彈幕（原創造型，全部用向量畫）
     // =========================================================================
-    const fx = { phase: 0, kick: { '-1': 0, '1': 0 }, punch: { '-1': 0, '1': 0 }, aim: { '-1': 0, '1': 0 }, big: { '-1': false, '1': false }, swing: null, muzzle: 0, beat: 0, rings: [], sparks: [], hits: [], bolts: [], stop: 0, levelFlash: 0, hurtFlash: 0, bombFlash: 0, ult: 0, bank: 0, scroll: 0, speed: 0, side: 1 };
+    const fx = { phase: 0, kick: { '-1': 0, '1': 0 }, punch: { '-1': 0, '1': 0 }, aim: { '-1': 0, '1': 0 }, big: { '-1': false, '1': false }, swing: null, muzzle: 0, beat: 0, rings: [], sparks: [], hits: [], bolts: [], cues: {}, stop: 0, levelFlash: 0, hurtFlash: 0, bombFlash: 0, ult: 0, bank: 0, scroll: 0, speed: 0, side: 1 };
     const bodySteer = new BodySteer(), punches = new PunchDetector();
     punches.onPunch = (side, t, aim = 0, big = false) => {
       fx.swing = { side, aim, big, t: performance.now() };
@@ -4481,7 +4579,8 @@
       gem: { color: '#2a9d8f', text: '' },
       power: { color: '#f5b82e', text: 'P' },
       shield: { color: '#7fc4d0', text: 'S' },
-      weapon: { color: '#ee9c86', text: 'W' }
+      weapon: { color: '#ee9c86', text: 'W' },
+      heart: { color: '#d9452f', text: '' }
     };
 
     const combat = new Combat((type, data) => {
@@ -4511,6 +4610,8 @@
         fx.rings.push({ x: X(data.x), y: Y(data.y), r: field.S * 4, t: 0, big: false, mute: true, seed: ++smackNo });
       } else if (type === 'bolt') {
         fx.bolts.push({ x: X(data.x), y: Y(data.y), t: 0, k: data.k, seed: ++smackNo });
+      } else if (type === 'meteor') {
+        fx.rings.push({ x: X(data.x), y: Y(data.y), r: field.S * 5, t: 0, big: false, mute: true, seed: ++smackNo });
       } else if (type === 'special') {
         state.shake = Math.max(state.shake, data.k * 3);
         if (data.k < 2) return;
@@ -4531,7 +4632,7 @@
           audio.boss = false;
           audio.playBossDown();
           spawnFloatingText(`💥 擊破「${data.name}」 +${pts}`, '#ffd45e', 50, 36);
-          const stage = STAGE_NAMES[(combat.wave - 1) % STAGE_NAMES.length];
+          const stage = scene.name;
           setTimeout(() => state.running && spawnFloatingText(`第 ${combat.wave} 關　${stage}`, '#bfe9de', 50, 30), 1300);
         }
       } else if (type === 'item') {
@@ -4540,6 +4641,7 @@
         audio.playOrb(data.kind !== 'gem');
         spawnParticles(X(data.x), Y(data.y), L.color, 7);
         if (data.kind === 'weapon') spawnFloatingText(`換裝：${WEAPON_NAMES[combat.weapon]}`, L.color, 50, 62);
+        if (data.kind === 'heart') spawnFloatingText('❤️ 護盾 +15', '#ee8f7c', 50, 62);
         if (data.kind === 'shield') spawnFloatingText('🛡️ 護盾 +35', L.color, 50, 62);
       } else if (type === 'level') {
         fx.levelFlash = 1;
@@ -4660,7 +4762,12 @@
       { base: '#86b9d4', road: '#b9dfe2', top: ['#f6e3b4', '#8fb573', '#6f9c62'], wall: '#f3ead2', lit: '#d9452f', line: '#4a7391', smoke: '#fffaf0', foe: ['#d9452f', '#f5b82e'] },
       { base: '#a8d3cb', road: '#cbe6de', top: ['#f3f6e8', '#e1eee4', '#fbfbf1'], wall: '#86bab3', lit: '#ee8a4c', line: '#558f8c', smoke: '#fbfbf1', foe: ['#2f5580', '#f5b82e'] },
       { base: '#dda07c', road: '#f5b82e', top: ['#cc7f5d', '#c07152', '#d98f6b'], wall: '#a15b45', lit: '#f5b82e', line: '#7d4334', smoke: '#f7dcc0', foe: ['#1f8a80', '#f5b82e'] },
-      { base: '#263a62', road: '#3a5580', top: ['#6b90a6', '#5c8097', '#7ea3b4'], wall: '#3b5877', lit: '#f5b82e', line: '#141e3a', smoke: '#a9c3c9', foe: ['#e0654a', '#f5b82e'] }
+      { base: '#263a62', road: '#3a5580', top: ['#6b90a6', '#5c8097', '#7ea3b4'], wall: '#3b5877', lit: '#f5b82e', line: '#141e3a', smoke: '#a9c3c9', foe: ['#e0654a', '#f5b82e'] },
+      // 以下是跟著歌詞換的主題，順序和 SCENES 一樣：夜海、花季、雨城、烈火
+      { base: '#2b5580', road: '#8fa9b8', top: ['#b8b496', '#4f8074', '#3c655f'], wall: '#3f6a90', lit: '#d9452f', line: '#16294a', smoke: '#7f9cbd', foe: ['#c3a6f5', '#ffd45e'] },
+      { base: '#b5d48f', road: '#f1dfae', top: ['#f2b3c4', '#f8cdd6', '#e893ab'], wall: '#d98aa2', lit: '#f7a8bd', line: '#5f7f52', smoke: '#fffaf0', foe: ['#f5b82e', '#fff8e7'] },
+      { base: '#74879f', road: '#8d9db2', top: ['#a9b6c4', '#8b9aae', '#bcc5cc'], wall: '#56677f', lit: '#ffd45e', line: '#34425a', smoke: '#c3ccd6', foe: ['#d9452f', '#ffd45e'] },
+      { base: '#63303a', road: '#e8632c', top: ['#7c4550', '#6e3b47', '#8d5058'], wall: '#4e2733', lit: '#ffb03a', line: '#2a1522', smoke: '#a8737a', foe: ['#f08a2c', '#fff27a'] }
     ];
     const ground = { key: '', tile: null, clouds: [], vignette: null };
     const TAU = Math.PI * 2, DUSK = '#1d2440';
@@ -4692,12 +4799,22 @@
       } else if (stage === 1) {                 // 冰原：浮冰、水波
         each(58, 1, (x, y, v) => { const R = b * (0.35 + v * 0.7), p = (d) => Array.from({ length: 8 }, (_, i) => { const q = R * (0.72 + 0.28 * Math.sin(i * 2.3 + v * 20)); return [x + Math.cos(i / 8 * TAU) * q * 1.25, y + Math.sin(i / 8 * TAU) * q + d]; }); poly(g, p(b * 0.1), '#6fb0ab'); line(p(b * 0.1)); poly(g, p(0), L.road); line(p(0)); });
         each(50, 5, (x, y, v) => { g.strokeStyle = 'rgba(255,255,255,0.75)'; g.lineWidth = b * 0.035; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + b * 0.12, y - b * 0.1, x + b * 0.24, y); g.stroke(); });
-      } else if (stage === 2) {                 // 熔岩裂縫
-        each(34, 1, (x, y, v) => halo(x, y, b * (0.5 + v * 0.8), '#a15b45', 0.8));
+      } else if (stage === 2 || stage === 7) {  // 熔岩裂縫
+        each(34, 1, (x, y, v) => halo(x, y, b * (0.5 + v * 0.8), L.wall, 0.8));
         each(20, 5, (x, y, v, i) => {
           const pts = Array.from({ length: 7 }, (_, k) => [x + (k - 3) * b * 0.28, y + (rnd(i, k, 8) - 0.5) * b * 0.7]);
           for (const [w, c] of [[0.24, L.line], [0.17, L.road], [0.07, '#ffd45e']]) { g.strokeStyle = c; g.lineWidth = b * w; g.lineJoin = g.lineCap = 'round'; g.beginPath(); pts.forEach((p, k) => g[k ? 'lineTo' : 'moveTo'](p[0], p[1])); g.stroke(); }
         });
+      } else if (stage === 4) {                 // 夜海：暗浪
+        each(18, 1, (x, y, v) => halo(x, y, b * (0.9 + v), '#1f426b', 0.85));
+        each(80, 5, (x, y, v) => { g.strokeStyle = v < 0.4 ? '#7fb0cf' : '#1f426b'; g.lineWidth = b * 0.03; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + b * 0.1, y - b * 0.1, x + b * 0.2, y); g.stroke(); });
+      } else if (stage === 5) {                 // 花季：草地上一叢一叢的小花
+        each(20, 1, (x, y, v) => halo(x, y, b * (0.8 + v), '#94bd73', 0.8));
+        each(150, 5, (x, y, v, i) => { const q = b * (0.05 + v * 0.035), c = ['#fffaf0', '#f28fa9', '#ffd45e', '#b79cf0'][i % 4]; for (let k = 0; k < 5; k++) oval(g, x + Math.cos(k / 5 * TAU) * q, y + Math.sin(k / 5 * TAU) * q, q * 0.72, q * 0.72, c); oval(g, x, y, q * 0.55, q * 0.55, c === '#ffd45e' ? '#e8833a' : '#f5b82e'); });
+      } else if (stage === 6) {                 // 雨城：濕的馬路、標線、水窪
+        g.fillStyle = L.road; for (const k of [1, 3, 5]) g.fillRect(field.x + (k - 0.16) * b, 0, b * 0.32, H);
+        g.fillStyle = '#e3e2cf'; for (const k of [1, 3, 5]) for (let r = 0; r < N; r++) g.fillRect(field.x + (k - 0.025) * b, (r + 0.3) * b, b * 0.05, b * 0.4);
+        each(26, 5, (x, y, v) => { const q = b * (0.18 + v * 0.22); oval(g, x, y, q * 1.5, q * 0.7, L.line); oval(g, x, y, q * 1.4, q * 0.6, '#9fc0d6'); g.strokeStyle = '#e6f3ef'; g.lineWidth = b * 0.025; g.beginPath(); g.ellipse(x, y, q * 0.7, q * 0.28, 0, 0, TAU); g.stroke(); });
       } else {                                  // 星海：網點星雲、星星、行星
         each(15, 1, (x, y, v, i) => halo(x, y, b * (1.1 + v * 1.4), ['#2a7f86', '#a8534f', '#3f639a'][i % 3]));
         each(130, 5, (x, y, v) => oval(g, x, y, 1 + v * 1.8, 1 + v * 1.8, v < 0.3 ? '#ffd45e' : '#fff8e7'));
@@ -4749,7 +4866,7 @@
           const hull = [[x - s * 0.65, y], [x + s * 0.7, y], [x + s * 0.42, y + s * 0.34], [x - s * 0.45, y + s * 0.34]]; poly(g, hull, '#c98a5e'); line(hull);
           for (const [p, c] of [[[[x + s * 0.04, y - s * 1.25], [x + s * 0.04, y - s * 0.1], [x + s * 0.68, y - s * 0.1]], '#fffaf0'], [[[x - s * 0.06, y - s * 1.05], [x - s * 0.06, y - s * 0.1], [x - s * 0.52, y - s * 0.1]], '#f3cf86']]) { poly(g, p, c); line(p); }
         };
-        for (const o of list) if (o.kind === 'isle') { poly(g, coast(o, 1.42), '#9dcfdb'); poly(g, coast(o, 1.24), L.road); }
+        for (const o of list) if (o.kind === 'isle') { poly(g, coast(o, 1.42), stage ? '#4f86ad' : '#9dcfdb'); poly(g, coast(o, 1.24), L.road); }
         for (const o of list) {
           const { x, y, R, v } = o;
           if (o.kind === 'boat') boat(x, y, b * (o.lane ? 0.32 : 0.46));
@@ -4763,10 +4880,10 @@
         }
       };
       const build = (i, r) => {
-        const lane = i >= 0 && i < 6, v = rnd(i, r, 3), q = rnd(i, r, 4), x = field.x + i * b, y = r * b, skip = [0, 0.62, 0.52, 0.72][stage];
+        const lane = i >= 0 && i < 6, v = rnd(i, r, 3), q = rnd(i, r, 4), x = field.x + i * b, y = r * b, skip = [0, 0.62, 0.52, 0.72, 0, 0, 0.5, 0.6][stage];
         if (v < skip + (lane ? 0.12 : -0.14)) return;
         const m = b * (0.13 + q * 0.06), w = b - m * 2, d = w * (0.8 + q * 0.2), h = b * (lane ? 0.16 + q * 0.2 : 0.45 + q * 0.85), X1 = x + m, Y1 = y + m, col = L.top[Math.floor(q * 3)], ty = Y1 - h, cx = X1 + w / 2, cy = ty + d / 2;
-        if (stage === 2) {                      // 玄武岩柱：六角形一根一根
+        if (stage === 2 || stage === 7) {       // 玄武岩柱：六角形一根一根
           for (const [a, c, k] of [[0.3, 0.25, 1], [0.72, 0.4, 0.75], [0.42, 0.78, 0.5]]) {
             const R = w * 0.31, hx = X1 + w * a, hy = Y1 + d * c, hh = h * k, hex = (dy) => Array.from({ length: 6 }, (_, j) => [hx + Math.cos(j / 6 * TAU) * R, hy + Math.sin(j / 6 * TAU) * R * 0.8 + dy]);
             const p = hex(0), t = hex(-hh);
@@ -4793,10 +4910,26 @@
           } else for (let k = 0; k < 2; k++) { const a = X1 + w * (0.16 + k * 0.38), c = ty + d * (0.2 + rnd(i, r, 50 + k) * 0.35), s = b * 0.13, p = [[a, c], [a + s * 1.3, c], [a + s * 1.3, c + s], [a, c + s]]; poly(g, p, mix(col, L.wall, 0.4)); line(p, 0.022); }
         } else { const ay = ty - b * 0.1; g.fillStyle = L.line; g.fillRect(cx - b * 0.016, ay - b * 0.3, b * 0.032, b * 0.34); oval(g, cx, ay - b * 0.3, b * 0.07, b * 0.07, L.line); oval(g, cx, ay - b * 0.3, b * 0.045, b * 0.045, '#d9452f'); }
       };
-      if (!stage) islands();
+      // 花季：圓圓的花樹，大棵在兩側
+      const trees = () => each(34, 30, (x, y, v, i) => {
+        const at = (x - field.x) / field.w, lane = at > 0.12 && at < 0.88, R = b * (lane ? 0.24 + v * 0.1 : 0.5 + v * 0.3), c = L.top[i % 3];
+        oval(g, x + R * 0.4, y + R * 0.95, R * 1.1, R * 0.45, 'rgba(50,80,50,0.35)');
+        g.strokeStyle = L.line; g.lineWidth = R * 0.26; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y + R * 1.05); g.lineTo(x, y); g.stroke();
+        const P = [[-0.55, 0.1, 0.62], [0.55, 0.12, 0.6], [0, -0.5, 0.68], [0, 0.18, 0.66]];
+        for (const [a, d, q] of P) oval(g, x + a * R, y + d * R, q * R + b * 0.03, q * R + b * 0.03, '#a8506c');
+        for (const [a, d, q] of P) oval(g, x + a * R, y + d * R, q * R, q * R, c);
+        dots(g, x - R * 0.3, y - R * 0.1, x + R, y + R * 0.75, gap, '#d9708f', (a, d) => clamp(((a - x) + (d - y)) / R * 0.6, 0, 0.8) * (Math.hypot(a - x, d - y) < R * 0.8 ? 1 : 0));
+        for (let k = 0; k < 4; k++) oval(g, x + Math.cos(k * 2.1 + v * 9) * R * 0.5, y - R * 0.15 + Math.sin(k * 2.1 + v * 9) * R * 0.45, b * 0.035, b * 0.035, '#fffaf0');
+      });
+      if (stage === 0 || stage === 4) islands();
+      else if (stage === 5) trees();
       else for (let r = -2; r <= N + 2; r++) for (let i = -Math.ceil(field.x / b); i * b + field.x < W; i++) build(i, r);
       // 中間蓋一層同色薄墨，子彈和敵人才跳得出來
-      g.globalAlpha = 0.42; g.fillStyle = L.base; g.fillRect(field.x, 0, field.w, H); g.globalAlpha = 1;
+      g.globalAlpha = stage === 5 ? 0.2 : 0.42; g.fillStyle = L.base; g.fillRect(field.x, 0, field.w, H); g.globalAlpha = 1;
+      if (stage === 4) {                        // 夜色蓋上去，再點一海的燈火
+        g.globalCompositeOperation = 'multiply'; g.fillStyle = '#8fa3cf'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over';
+        each(120, 40, (x, y, v, i) => { const c = ['#ffd45e', '#7fe0d0', '#fff8e7', '#f5b82e'][i % 4], q = b * (0.025 + v * 0.03); g.globalAlpha = 0.35; for (let k = 1; k < 4; k++) oval(g, x, y + k * q * 2.6, q * (2.2 - k * 0.4), q * 0.6, c); g.globalAlpha = 1; oval(g, x, y, q, q, c); });
+      }
       ground.tile = tile;
 
       // 漫畫雲：墨線外框、平塗、底部網點
@@ -4814,8 +4947,34 @@
 
     const clouds = Array.from({ length: 4 }, (_, i) => ({ x: [-2, 100, 10, 92][i], y: i / 4, n: i % 3, k: 1.35 + (i * 0.37 % 0.6) }));
 
+    function petals(n, t) {
+      for (let i = 0; i < n; i++) oval(gCtx, X((i * 37.3) % 100) + Math.sin(t * 1.1 + i) * field.S * 6, (i * 0.173 * field.h + fx.scroll * field.S * 1.3 + t * 45) % (field.h + 20) - 10, field.S * (1 + i % 3 * 0.25), field.S * 0.55, ['#f28fa9', '#fffaf0', '#f7a8bd'][i % 3], t * 1.5 + i);
+    }
+    function rain(n, t) {
+      gCtx.strokeStyle = '#e6f3ef'; gCtx.lineWidth = Math.max(1, field.S * 0.28); gCtx.lineCap = 'round'; gCtx.globalAlpha = 0.6; gCtx.beginPath();
+      for (let i = 0; i < n; i++) { const l = field.S * (5 + i % 3 * 2), y = (i * 0.3819 * field.h + t * field.h * 1.1) % (field.h + l * 2) - l, x = X((i * 61.8) % 104) - y * 0.06; gCtx.moveTo(x, y); gCtx.lineTo(x - l * 0.06, y + l); }
+      gCtx.stroke(); gCtx.globalAlpha = 1; gCtx.lineCap = 'butt';
+    }
+    // 歌詞唱到的字：雨、花瓣、海浪、流星，畫在敵人後面，不擋敵彈
+    function drawCues() {
+      const t = performance.now() * 0.001, S = field.S, c = fx.cues;
+      if (c.rain > 0) rain(Math.round(90 * Math.min(1, c.rain * 3)), t * 1.15);
+      if (c.flower > 0) petals(Math.round(46 * Math.min(1, c.flower * 3)), t * 1.6);
+      if (combat.tide) for (const [d, col] of [[0, NAVY], [1.4, '#fff8e7'], [5, '#7fd3e6'], [13, '#3a8fb7']]) {
+        const y = (k) => Y(combat.tide.y + d) + Math.sin(k * 0.9 + t * 5 + d * 0.1) * S * 2.4;
+        gCtx.globalAlpha = 0.8; gCtx.fillStyle = col; gCtx.beginPath(); gCtx.moveTo(field.x, y(0));
+        for (let k = 1; k <= 24; k++) gCtx.lineTo(field.x + field.w * k / 24, y(k));
+        const end = Y(combat.tide.y + 26); gCtx.lineTo(field.x + field.w, end); gCtx.lineTo(field.x, end); gCtx.fill(); gCtx.globalAlpha = 1;
+      }
+      for (const m of combat.meteors) {
+        const k = Math.min(1, m.in / 0.6), x = X(m.x) + k * S * 45, y = Y(m.y) - k * S * 95;
+        for (const [w, col] of [[2.6, NAVY], [1.7, '#f5b82e'], [0.8, '#fff8e7']]) poly(gCtx, [[x - S * w, y - S * w * 0.5], [x + S * w, y + S * w * 0.5], [x + S * 11, y - S * 23]], col);
+        star4(gCtx, x, y, S * 6, NAVY); star4(gCtx, x, y, S * 4.6, '#ffd45e');
+      }
+    }
+
     function drawGround() {
-      const stage = (combat.wave - 1) % STAGE_NAMES.length, L = STAGE_LOOK[stage];
+      const stage = scene.stage, L = STAGE_LOOK[stage];
       buildGround(stage);
       const H = ground.tile.height, off = Math.round(fx.scroll * field.S) % H, t = performance.now() * 0.001;
       for (let y = off - H; y < field.h + 12; y += H) gCtx.drawImage(ground.tile, 0, y);
@@ -4823,7 +4982,9 @@
         const img = ground.clouds[c.n], span = field.h + img.height, y = (c.y * span + fx.scroll * field.S * c.k) % span - img.height;
         gCtx.globalAlpha = 0.85; const z = 1 + groove.bounce * 0.12; gCtx.drawImage(img, X(c.x) - img.width * z / 2, y - img.height * (z - 1) / 2, img.width * z, img.height * z); gCtx.globalAlpha = 1;
       }
-      if (stage) for (let i = 0; i < 16; i++) { // 飄過的雪、火星、星塵
+      if (stage === 5) petals(14, t);
+      else if (stage === 6) rain(34, t);
+      else if (stage) for (let i = 0; i < 16; i++) { // 飄過的雪、火星、星塵
         const x = X((i * 37.3) % 100) + Math.sin(t * 0.9 + i) * field.S * 4, y = ((i * 0.173 * field.h) + fx.scroll * field.S * 1.5 + t * 20) % field.h, q = field.S * (0.35 + i % 3 * 0.15);
         oval(gCtx, x, y, q, q, stage === 1 ? '#fff8e7' : L.lit);
       }
@@ -4872,13 +5033,63 @@
       o.drawImage(cv, 0, 0);
       return out;
     }
+    // 歌詞主題的敵人：夜海水母和鯊魚、花季蜜蜂和甲蟲、雨城雨傘和雷雲、烈火火苗和岩漿怪。眼睛由 drawEnemy 畫
+    function critter(g, kind, n, c1, c2) {
+      const small = kind === 'scout', both = (f) => { f(-1); f(1); };
+      const rope = (pts, w, col) => { for (const [k, c] of [[w + 0.1, NAVY], [w, col]]) { g.strokeStyle = c; g.lineWidth = k; g.lineCap = g.lineJoin = 'round'; g.beginPath(); pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y)); g.stroke(); } };
+      const blob = (list, col) => { for (const [x, y, q] of list) oval(g, x, y, q + 0.07, q + 0.07, NAVY); for (const [x, y, q] of list) oval(g, x, y, q, q, col); };
+      if (n === 0 && small) {                   // 水母
+        for (let k = -2; k <= 2; k++) rope(Array.from({ length: 5 }, (_, j) => [k * 0.32 + Math.sin(j * 1.7 + k) * 0.1, 0.3 + j * 0.28]), 0.1, k % 2 ? '#fff8e7' : c1);
+        plate(g, [[0, -1.15], [0.55, -1], [0.95, -0.5], [1.08, 0.15], [0.85, 0.42], [0.6, 0.25], [0.3, 0.45], [0, 0.3]], c1);
+        both(s => oval(g, s * 0.45, -0.68, 0.12, 0.09, '#fff8e7'));
+      } else if (n === 0) {                     // 鯊魚，頭朝下
+        plate(g, [[0, -1.2], [0.75, -1.75], [0.5, -1.2], [0.2, -0.85], [0, -0.85]], '#5f8fb0');
+        plate(g, [[0.5, -0.35], [1.75, -0.65], [1.25, 0.1], [0.6, 0.4]], '#5f8fb0');
+        plate(g, [[0, -1.15], [0.45, -0.85], [0.85, -0.1], [0.82, 0.65], [0.5, 1.25], [0, 1.5]], '#8fbdd6');
+        plate(g, [[0, 0.72], [0.55, 0.62], [0.42, 1.08], [0, 1.25]], '#d9452f');
+        for (let k = -2; k <= 2; k++) poly(g, [[k * 0.2 - 0.1, 0.7], [k * 0.2 + 0.1, 0.7], [k * 0.2, 0.92]], '#fff8e7');
+      } else if (n === 1 && small) {            // 蜜蜂
+        both(s => { oval(g, s * 0.95, -0.4, 0.68, 0.4, NAVY, s * -0.5); oval(g, s * 0.95, -0.4, 0.6, 0.32, '#e6f7fa', s * -0.5); });
+        poly(g, [[-0.16, 0.85], [0.16, 0.85], [0, 1.4]], NAVY);
+        plate(g, [[0, -1], [0.5, -0.85], [0.78, -0.2], [0.65, 0.55], [0.3, 1], [0, 1.05]], c1);
+        g.fillStyle = NAVY; g.fillRect(-0.68, 0.3, 1.36, 0.2); g.fillRect(-0.5, 0.67, 1, 0.16);
+        both(s => rope([[s * 0.2, -0.9], [s * 0.4, -1.3]], 0.05, NAVY));
+      } else if (n === 1) {                     // 獨角仙
+        both(s => { for (const k of [-0.6, 0, 0.55]) rope([[s * 0.8, k], [s * 1.35, k - 0.1], [s * 1.5, k + 0.3]], 0.1, '#7a4f3a'); });
+        plate(g, [[0, -1.3], [0.7, -1.1], [1.1, -0.4], [1, 0.3], [0, 0.35]], '#8f6bc0');
+        rope([[0, -1.2], [0, -0.35]], 0.03, NAVY);
+        plate(g, [[0, -0.15], [0.85, -0.1], [0.95, 0.4], [0.6, 0.85], [0, 0.95]], '#6d4c9c');
+        plate(g, [[0, 0.75], [0.2, 0.8], [0.16, 1.3], [0.42, 1.65], [0.12, 1.6], [0, 1.5]], '#f5b82e');
+        both(s => oval(g, s * 0.5, -0.75, 0.13, 0.16, '#f8cdd6'));
+      } else if (n === 2 && small) {            // 雨傘
+        rope([[0, 0.2], [0, 1.2], [0.14, 1.38], [0.34, 1.3], [0.36, 1.12]], 0.1, '#c98a5e');
+        poly(g, [[-0.07, -1.35], [0.07, -1.35], [0.07, -1], [-0.07, -1]], NAVY);
+        plate(g, [[0, -1.1], [0.6, -0.95], [1.1, -0.45], [1.3, 0.3], [0.95, 0.12], [0.65, 0.34], [0.32, 0.14], [0, 0.34]], c1);
+        both(s => rope([[0, -1.05], [s * 0.45, -0.6], [s * 0.62, 0.25]], 0.02, NAVY));
+      } else if (n === 2) {                     // 雷雨雲
+        both(s => poly(g, [[s * 0.75, 0.5], [s * 1.1, 0.5], [s * 0.9, 0.9], [s * 1.15, 0.9], [s * 0.62, 1.65], [s * 0.74, 1.08], [s * 0.52, 1.08]], c2));
+        const P = [[-0.95, 0.15, 0.55], [0.95, 0.15, 0.55], [-0.45, -0.45, 0.68], [0.5, -0.4, 0.64], [0, 0.2, 0.75]];
+        blob(P, '#4f5f86');
+        for (const [x, y, q] of P) oval(g, x - 0.06, y - 0.1, q * 0.84, q * 0.84, '#6d7fa8');
+      } else if (small) {                       // 火苗，尾巴朝上
+        plate(g, [[0, -1.5], [0.28, -0.95], [0.5, -1.2], [0.62, -0.6], [0.98, -0.3], [0.85, 0.45], [0.45, 0.9], [0, 1]], '#e0482c');
+        plate(g, [[0, -0.95], [0.3, -0.55], [0.6, -0.15], [0.55, 0.4], [0.3, 0.7], [0, 0.76]], c1);
+        plate(g, [[0, 0.1], [0.28, 0.25], [0.2, 0.58], [0, 0.62]], '#ffd45e');
+      } else {                                  // 岩漿怪
+        both(s => plate(g, [[s * 0.85, -0.35], [s * 1.45, -0.5], [s * 1.7, 0.2], [s * 1.4, 0.95], [s * 0.95, 0.6]], '#575a78', false));
+        plate(g, [[0, -1.3], [0.55, -1.2], [1.05, -0.6], [1.1, 0.4], [0.7, 1.05], [0, 1.2]], '#6c7092');
+        both(s => { rope([[s * 0.2, -1.15], [s * 0.45, -0.8], [s * 0.3, -0.5]], 0.09, '#ffb03a'); rope([[s * 0.25, 0.65], [s * 0.6, 0.75], [s * 0.7, 0.5]], 0.09, '#ffb03a'); rope([[s * 1.2, 0.1], [s * 1.4, 0.45]], 0.09, '#ffb03a'); });
+        oval(g, 0, 0.86, 0.22, 0.16, NAVY); oval(g, 0, 0.86, 0.16, 0.1, '#ffd45e');
+      }
+    }
     function machine(e, c1, c2, stage) {
       const r = e.r * field.S, P = 2.4, m = e.model || 0;
       return sprite(`e${e.kind}${m}${stage}${r.toFixed(1)}`, () => {
         const cv = newCanvas(r * P * 2, r * P * 2), g = cv.getContext('2d'), dark = mix(c1, DUSK, 0.38);
         g.translate(cv.width / 2, cv.height / 2); g.scale(r, r);
         const both = (f) => { f(-1); f(1); };
-        if (e.kind === 'scout') {               // 鐮翼偵察機
+        if (stage >= STAGE_NAMES.length && e.kind !== 'boss') critter(g, e.kind, stage - STAGE_NAMES.length, c1, c2);
+        else if (e.kind === 'scout') {          // 鐮翼偵察機
           plate(g, [[0.2, -0.5], [1.5, -0.95], [1.25, -0.2], [1.5, 0.95], [0.85, 0.35], [0.25, 0.4]], dark);
           plate(g, [[0.5, -0.45], [1.28, -0.72], [1.08, -0.15], [0.5, 0.1]], c1);
           plate(g, [[0, -1.05], [0.42, -0.6], [0.56, 0.2], [0.3, 0.9], [0, 1.15]], c1);
@@ -4921,7 +5132,7 @@
 
     function drawEnemy(e) {
       const r = e.r * field.S, t = performance.now() * 0.001, boss = e.kind === 'boss', m = e.model || 0;
-      const stage = (combat.wave - 1) % STAGE_LOOK.length, [c1, c2] = STAGE_LOOK[stage].foe, img = machine(e, c1, c2, stage);
+      const stage = scene.stage, [c1, c2] = STAGE_LOOK[stage].foe, img = machine(e, c1, c2, stage);
       const a = Math.atan2(combat.p.y - e.y, combat.p.x - e.x), lx = Math.cos(a), ly = Math.sin(a);
       gCtx.save();
       gCtx.translate(X(e.x + (e.kx || 0)), Y(e.y + (e.ky || 0)));
@@ -4932,7 +5143,7 @@
       gCtx.rotate(groove.side * groove.amp * 0.16 * big * Math.cos(Math.min(1, groove.phase) * Math.PI));
       gCtx.scale(1 + land * 0.2 * big, 1 - land * 0.18 * big);
       if (boss) gCtx.rotate(Math.sin(t * 1.4) * 0.035);
-      else for (const s of [-1, 1]) { const l = r * (0.7 + Math.random() * 0.4); for (const [k, c] of [[0.2, NAVY], [0.12, '#f5b82e']]) poly(gCtx, [[s * r * 0.3 - r * k, -r * 0.6], [s * r * 0.3 + r * k, -r * 0.6], [s * r * 0.3, -r * 0.8 - l * (k > 0.15 ? 1.25 : 1)]], c); }
+      else if (stage < STAGE_NAMES.length) for (const s of [-1, 1]) { const l = r * (0.7 + Math.random() * 0.4); for (const [k, c] of [[0.2, NAVY], [0.12, '#f5b82e']]) poly(gCtx, [[s * r * 0.3 - r * k, -r * 0.6], [s * r * 0.3 + r * k, -r * 0.6], [s * r * 0.3, -r * 0.8 - l * (k > 0.15 ? 1.25 : 1)]], c); }
       gCtx.drawImage(img, -img.width / 2, -img.height / 2);
       // 發光的眼睛盯著主角
       if (boss && m === 3) {
@@ -4990,11 +5201,16 @@
       gCtx.fillStyle = NAVY; gCtx.fillText(label, x + 18, y - 9);
     }
 
+    function heartShape(x, y, r) {
+      for (const [k, c] of [[1.25, NAVY], [1, '#d9452f']]) { const q = r * k; gCtx.fillStyle = c; gCtx.beginPath(); gCtx.moveTo(x, y + q); gCtx.bezierCurveTo(x - q * 1.7, y - q * 0.1, x - q * 0.9, y - q * 1.3, x, y - q * 0.45); gCtx.bezierCurveTo(x + q * 0.9, y - q * 1.3, x + q * 1.7, y - q * 0.1, x, y + q); gCtx.fill(); }
+      oval(gCtx, x - r * 0.45, y - r * 0.4, r * 0.22, r * 0.16, '#fff8e7', -0.6);
+    }
     function drawItems() {
       const t = performance.now() * 0.004;
       for (const it of combat.items) {
         const L = ITEM_LOOK[it.kind], x = X(it.x), y = Y(it.y), q = field.S * (it.kind === 'gem' ? 1.6 + groove.bounce * 0.9 : 4);
         if (it.kind === 'gem') { const k = q * (2 + Math.sin(t * 2 + it.x) * 0.25); star4(gCtx, x, y, k * 1.5, NAVY); star4(gCtx, x, y, k, L.color); continue; }
+        if (it.kind === 'heart') { heartShape(x, y, q * 1.5 * (1 + groove.bounce * 0.2)); continue; }
         // 六角能量艙
         const img = sprite(`i${it.kind}${q.toFixed(1)}`, () => {
           const c = newCanvas(q * 4, q * 4), g = c.getContext('2d'), hex = (k) => Array.from({ length: 6 }, (_, i) => [Math.sin(i / 6 * TAU) * k, -Math.cos(i / 6 * TAU) * k]);
@@ -5050,7 +5266,7 @@
     // 兩側的音箱：喇叭跟著大鼓鼓出來，小鼓亮燈，鈸噴星星
     function drawSpeakers() {
       if (groove.amp < 0.03) return;
-      const S = field.S, L = STAGE_LOOK[(combat.wave - 1) % STAGE_LOOK.length], span = field.h + S * 40, k = Math.min(1, groove.amp * 3), thump = Math.max(groove.kick, groove.pulse * 0.6) * groove.amp;
+      const S = field.S, L = STAGE_LOOK[scene.stage], span = field.h + S * 40, k = Math.min(1, groove.amp * 3), thump = Math.max(groove.kick, groove.pulse * 0.6) * groove.amp;
       for (let i = 0; i < 4; i++) {
         const side = i % 2 ? 1 : -1, x = X(50 + side * 41), y = (i * 0.25 * span + fx.scroll * S) % span - S * 20, w = S * 6.5 * k, h = S * 10 * k;
         gCtx.save(); gCtx.translate(x, y); gCtx.scale(1 + thump * 0.1, 1 - thump * 0.06 + groove.hop * 0.05);
@@ -5104,19 +5320,32 @@
       }
     }
 
-    const PALM = [['#2a9d8f', '#7fe0d0'], ['#e8833a', '#ffd45e']];      // 掌心砲 [外圈, 中心]：小、大
-    function drawBullets() {
+    // 掌心砲 [外圈, 中心]：小、大。第一組是平常的，後面照 SCENES 的順序
+    const PALMS = [[['#2a9d8f', '#7fe0d0'], ['#e8833a', '#ffd45e']], [['#2a7f9d', '#8fe3f0'], ['#3a8fb7', '#d3f6ff']], [['#e0688c', '#f8cdd6'], ['#d9452f', '#ffb7c8']], [['#5f6fb0', '#c9d2ff'], ['#f5b82e', '#fff27a']], [['#d9602c', '#ffb03a'], ['#d9452f', '#ffd45e']]];
+    const SHOTS = [['#d9602c', '#ffd45e'], ['#1f8fa8', '#a8f0ee'], ['#d9587e', '#ffd9e2'], ['#d9a41f', '#fff27a'], ['#d9452f', '#ffb03a']];      // 機砲 [外圈, 中心]
+    let PALM = PALMS[0];
+    // 主題掌心砲的裝飾，砲口朝上、尾巴朝下：水花、花瓣、電光、火焰
+    function palmTrim(n, r, spin, col, edge) {
       const S = field.S;
+      if (n === 1) for (let i = 0; i < 6; i++) { const y = r * (1 + i * 0.55), x = Math.sin(spin * 2 + i * 2) * r * 0.55, q = r * (0.42 - i * 0.05); oval(gCtx, x, y, q + S * 0.4, q + S * 0.4, NAVY); oval(gCtx, x, y, q, q, i % 2 ? '#fff8e7' : col); }
+      else if (n === 2) for (const [k, c] of [[S * 0.5, NAVY], [0, edge]]) for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + spin; oval(gCtx, Math.cos(a) * r, Math.sin(a) * r, r * 0.62 + k, r * 0.42 + k, c, a); }
+      else if (n === 3) for (const [c, w] of [[NAVY, 1.8], ['#fff27a', 0.9]]) { gCtx.strokeStyle = c; gCtx.lineWidth = S * w; gCtx.lineJoin = 'miter'; gCtx.beginPath(); for (const s of [-1, 1]) for (let i = 0; i < 5; i++) gCtx[i ? 'lineTo' : 'moveTo'](s * r * (0.5 + (i + Math.floor(spin * 4)) % 2 * 0.55), r * (0.3 + i * 0.6)); gCtx.stroke(); }
+      else if (n === 4) for (const s of [-1, 0, 1]) flame(s * r * 0.6, r * 0.4, r * (s ? 0.3 : 0.5), r * (s ? 1.8 : 3) * (0.85 + Math.random() * 0.3));
+    }
+    function drawBullets() {
+      const S = field.S, theme = Math.max(0, scene.stage - STAGE_NAMES.length + 1);
       gCtx.lineCap = 'round';
       for (const b of combat.bullets) {
         if (b.kind === 'palm') {             // 掌心砲：小的是湖水綠，大的是橘黃、多兩道震波
-          const r = b.r * S, x = 0, y = 0, [edge, core] = PALM[+b.big];
+          const r = b.r * S * (b.fire ? 1.3 : 1), x = 0, y = 0, look = b.fire ? 4 : theme, [edge, core] = (b.fire ? PALMS[4] : PALM)[+b.big];
           gCtx.save(); gCtx.translate(X(b.x), Y(b.y)); gCtx.rotate(Math.atan2(b.vx, -b.vy));
           for (let i = b.big ? 5 : 2; i; i--) for (const [c, w] of [[NAVY, 1.5], [core, 0.8]]) {
             gCtx.strokeStyle = c; gCtx.lineWidth = S * w;
             gCtx.beginPath(); gCtx.arc(x, y + r * i * 0.75, r * (1.05 - i * (b.big ? 0.14 : 0.2)), Math.PI * 1.1, Math.PI * 1.9); gCtx.stroke();
           }
-          burst(x, y, r * 1.25, edge, Math.floor(b.y / 6), 12); ball(x, y, r * 0.85, core, false); oval(gCtx, x, y, r * 0.45, r * 0.45, '#fff8e7');
+          if (look) palmTrim(look, r, b.life * 4, core, edge);
+          if (look !== 2) burst(x, y, r * 1.25, edge, Math.floor(b.y / 6), 12);
+          ball(x, y, r * 0.85, core, false); oval(gCtx, x, y, r * 0.45, r * 0.45, '#fff8e7');
           gCtx.restore();
           continue;
         }
@@ -5126,7 +5355,7 @@
         if (missile) puff(x - ux * S * 3, y - uy * S * 3, S * 1.3, ['#fff8e7', '#e6d8bc'], 5, b.life * 9);
         const len = S * (laser ? 12 : missile || drone ? 2.2 : 2.6);
         const wide = S * (laser ? 1.1 + combat.level * 0.14 : missile ? 1.7 : drone ? 1 : 1.5 + combat.effort * 0.4);
-        const [edge, col] = laser ? ['#2a7f9d', '#a6e3d8'] : missile ? ['#d9452f', '#ffd0c0'] : drone ? ['#3f7f5c', '#dbe8a0'] : ['#d9602c', '#ffd45e'];
+        const [edge, col] = laser ? ['#2a7f9d', '#a6e3d8'] : missile ? ['#d9452f', '#ffd0c0'] : drone ? ['#3f7f5c', '#dbe8a0'] : SHOTS[theme];
         for (const [c, w, dx] of [[NAVY, wide + S * 0.95, 0], [edge, wide + S * 0.2, 0], [col, wide * 0.68, 0], ['#fff8e7', wide * 0.26, 0]]) {
           gCtx.beginPath(); gCtx.moveTo(x - ux * len + dx, y - uy * len); gCtx.lineTo(x + dx, y);
           gCtx.strokeStyle = c; gCtx.lineWidth = w; gCtx.stroke();
@@ -5426,6 +5655,7 @@
       fx.sparks = fx.sparks.filter(k => (k.t += dt * 6) < 1);
       if (fx.stop <= 0) fx.hits = fx.hits.filter(k => (k.t += dt * 2.6) < 1);
       fx.rings = fx.rings.filter(k => (k.t += dt * 2) < 1);
+      for (const k in fx.cues) fx.cues[k] = Math.max(0, fx.cues[k] - dt / 6);
       fx.bolts = fx.bolts.filter(k => (k.t += dt * 3) < 1);
     }
 
@@ -5889,6 +6119,7 @@
       drawSpeakers();
       gCtx.save();
       gCtx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+      drawCues();
       drawItems();
       combat.enemies.forEach(drawEnemy);
       drawBossShield();
@@ -5997,6 +6228,9 @@
       fx.sparks = [];
       fx.hits = [];
       fx.bolts = [];
+      fx.cues = {};
+      scene.last = {};
+      scene.dress();
       fx.stop = 0;
       groove.reset();
       hitQueue.length = 0;
@@ -6240,6 +6474,10 @@
     const paintLyricBtn = () => { lyricBtn.classList.toggle('active', lyrics.show); lyricBtn.textContent = lyrics.show ? '📝 歌詞：開' : '📝 歌詞：關'; };
     lyricBtn.addEventListener('click', () => { lyrics.toggle(); paintLyricBtn(); });
     paintLyricBtn();
+    const sceneBtn = document.getElementById('mmScene');
+    const paintSceneBtn = () => { sceneBtn.classList.toggle('active', scene.on); sceneBtn.textContent = scene.on ? '🎨 場景跟著歌詞變：開' : '🎨 場景跟著歌詞變：關'; };
+    sceneBtn.addEventListener('click', () => { scene.toggle(); paintSceneBtn(); });
+    paintSceneBtn();
     for (const [id, sec] of [['lyEarly', -0.5], ['lyLate', 0.5]]) document.getElementById(id).addEventListener('click', (e) => { lyrics.nudge(sec); e.currentTarget.blur(); });   // 放掉焦點，空白鍵才不會再按到
     document.getElementById('mmDj').addEventListener('click', async () => {
       if (dj.on) { myMusic.off(); return; }

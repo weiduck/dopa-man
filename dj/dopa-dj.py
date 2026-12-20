@@ -5,6 +5,7 @@
 看歌單、看現在播什麼、播歌單裡的某一首、暫停、記住每首歌的 BPM、找歌詞。不改歌單。
 只有找歌詞會連外：把歌名、表演者、長度傳給 lrclib.net，每首找到後就不再問。
 BPM 和歌詞存在這台 Mac 的 ~/Library/Application Support/Dopa DJ/（bpm.json、lyrics.json）。
+同一個資料夾的 scenes.json 可以指定每首歌的場景，沒有這個檔也能玩。
 用法：python3 dopa-dj.py [--playlist 歌單名稱] [--open]
 """
 import argparse, json, os, re, subprocess, sys, threading, time, unicodedata
@@ -18,6 +19,7 @@ FAVORITES = ['喜好歌曲', '最愛歌曲', 'Favorite Songs', 'Favourite Songs'
 
 BOOK = os.path.expanduser('~/Library/Application Support/Dopa DJ/bpm.json')
 LYRICS = os.path.join(os.path.dirname(BOOK), 'lyrics.json')
+SCENES = os.path.join(os.path.dirname(BOOK), 'scenes.json')
 LRCLIB = 'https://lrclib.net/api/'
 RETRY = 7 * 86400          # 找不到歌詞的歌，七天後再問一次
 
@@ -124,6 +126,18 @@ def parse(lrc):
     return rows[:500]
 
 
+def scene_of(sid):
+    """這首歌指定的場景：{scene, skip, words}。每次重讀，改了檔案不用重開；檔案壞了就當沒有"""
+    kinds = {'bolt', 'rain', 'fire', 'sea', 'flower', 'star', 'heart'}
+    try:
+        with open(SCENES) as f:
+            s = json.load(f)[sid]
+        return dict(scene=str(s['scene'])[:20], skip=[k for k in s.get('skip', []) if k in kinds],
+                    words={str(w)[:40]: k for w, k in s.get('words', {}).items() if w and k in kinds})
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
 def plain(s):
     """比對用：只留字母、數字和漢字"""
     return ''.join(c for c in unicodedata.normalize('NFKC', s).casefold() if c.isalnum())
@@ -216,7 +230,7 @@ class DJ:
         if shift is not None:
             w = dict(w, shift=round(max(-15.0, min(15.0, shift)), 1))
             self.keep(sid, w)
-        return dict(id=sid, lines=w['lines'], shift=w.get('shift', 0))
+        return dict(id=sid, lines=w['lines'], shift=w.get('shift', 0), scene=scene_of(sid))
 
     def keep(self, sid, w):
         self.words[sid] = w
