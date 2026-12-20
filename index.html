@@ -925,12 +925,21 @@
     .hr-panel { width: 100%; padding: 8px 14px; }
     .hr-panel .bar-track { height: 11px; }
     .hr-main { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; font-size: 13px; font-weight: 900; }
-    .hr-main .timer-text { font-size: 28px; }
+    .hr-main .timer-text { font-size: 19px; }
     .hr-main #hrZone { margin-left: auto; white-space: nowrap; padding: 1px 8px; border: 2.5px solid var(--ink); }
     .bpm-sync-bar { display: block; padding: 6px 14px; }
     .bpm-main, .bpm-sync { display: flex; align-items: center; gap: 8px; font-weight: 900; }
     .bpm-main .beat-dot { flex: none; }
-    .bpm-main .timer-text { color: #c23a26; min-width: 42px; text-align: center; }
+    .bpm-main .timer-text { color: #c23a26; min-width: 58px; text-align: center; font-size: 40px; line-height: 1; }
+    #stepGoal { margin-left: auto; white-space: nowrap; padding: 1px 8px; background: #ffd45e; border: 2.5px solid var(--ink); }
+    .music-row { display: flex; gap: 8px; margin-top: 4px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .reso-row { display: flex; align-items: center; gap: 8px; margin-top: 5px; font-size: 12px; font-weight: 900; white-space: nowrap; }
+    .reso-row.hidden { display: none; }
+    .reso-row .bar-track { flex: 1; height: 9px; }
+    #resoFill { background: #f5b82e; }
+    .bpm-sync-bar.reso { background: #ffd45e; }
+    .hr-track { position: relative; }
+    #hrMark { position: absolute; top: -2px; bottom: -2px; width: 5px; margin-left: -2px; background: var(--ink); }
     #musicSource { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .bpm-sync { justify-content: space-between; margin-top: 3px; }
     .bpm-sync .beat-judge { text-align: left; }
@@ -995,7 +1004,7 @@
         </div>
         <div class="metrics-grid">
           <div class="metric-box">
-            <div class="label-xs">即時步頻</div>
+            <div class="label-xs">平均步頻</div>
             <div class="metric-val" style="color: var(--blue);">
               <span id="spmVal">0</span><span class="metric-unit">SPM</span>
             </div>
@@ -1073,6 +1082,24 @@
           </div>
         </div>
 
+        <!-- 節奏：步頻是主角，音樂和三頻合一放在下面 -->
+        <div class="glass-panel bpm-sync-bar hidden" id="bpmSyncBar">
+          <div class="bpm-main">
+            <div class="beat-dot" id="beatDot"></div>
+            <span class="timer-text" id="stepNow">0</span><span>步／分</span>
+            <span id="stepGoal">目標 160</span>
+          </div>
+          <div class="bpm-sync" id="bpmSyncRow">
+            <div class="beat-judge" id="beatJudgeText" style="color: #5a5a66;">跟隨鼓點踏步</div>
+            <div style="color: var(--blue);">同步率 <span id="beatSyncRate">--</span>%</div>
+          </div>
+          <div class="music-row"><span>音樂 <b id="musicBpm">--</b> BPM</span><span id="musicSource">🎵 遊戲配樂</span></div>
+          <div class="reso-row hidden" id="resoRow">
+            <span id="resoText">三頻合一</span>
+            <div class="bar-track"><div class="mini-fill" id="resoFill"></div></div>
+          </div>
+        </div>
+
         <!-- 心率反應爐（接上心率裝置才出現） -->
         <div class="glass-panel hr-panel hidden" id="hrPanel">
           <div class="hr-main">
@@ -1080,21 +1107,8 @@
             <span class="timer-text" id="hrVal">--</span><span id="hrUnit">BPM</span>
             <span id="hrZone">等待心率</span>
           </div>
-          <div class="bar-track"><div class="mini-fill" id="hrFill"></div></div>
+          <div class="bar-track hr-track" id="hrTrack"><div class="mini-fill" id="hrFill"></div><i id="hrMark"></i></div>
           <div class="hr-tip" id="hrTip"></div>
-        </div>
-
-        <!-- 目前音樂的 BPM，有固定節拍時下面多一行同步率 -->
-        <div class="glass-panel bpm-sync-bar hidden" id="bpmSyncBar">
-          <div class="bpm-main">
-            <div class="beat-dot" id="beatDot"></div>
-            <span class="timer-text" id="musicBpm">--</span><span>BPM</span>
-            <span id="musicSource">🎵 遊戲配樂</span>
-          </div>
-          <div class="bpm-sync" id="bpmSyncRow">
-            <div class="beat-judge" id="beatJudgeText" style="color: #5a5a66;">跟隨鼓點踏步</div>
-            <div style="color: var(--blue);">同步率 <span id="beatSyncRate">--</span>%</div>
-          </div>
         </div>
 
       </div>
@@ -1200,6 +1214,7 @@
         <button class="bpm-btn" id="mmMic">🎤 聽現場音樂</button>
         <button class="bpm-btn" id="mmFile">📁 選音檔</button>
         <button class="bpm-btn" id="mmTap">👆 跟著點拍子</button>
+        <button class="bpm-btn" id="mmDj">🎛️ Apple Music 自動選歌（Mac）</button>
         <input type="file" id="mmInput" accept="audio/*" multiple style="display:none" />
         <span id="mmStatus"></span>
       </div>
@@ -1212,7 +1227,7 @@
       <div class="tips-box">
         🕹️ <strong>操控：</strong><strong>人往左右移，主角就跟著飛</strong>（起跑的位置是中間，移約 30 公分到底）；<strong>邊跑邊揮拳，往哪邊揮，掌心砲就往哪邊打</strong>，可以左右連續揮。<strong>有揮拳就發射小掌心砲，多低都行；拳頭過頭頂是大的</strong>；<strong>能量滿了，雙拳同時向上就放大招</strong>。鍵盤用 ← → 移動，F／J／G 往左、往右、往前打小的，上面一排 R／U／Y 打大的，F＋J 是雙拳。<br>
         ❤️ <strong>心率反應爐（可不接）：</strong>心率越高傷害越高；衝高後放慢，讓心率降 12 下，就能放熱血衝擊波。選「心率」目標，關卡就由心率帶著走：衝刺破護盾、放慢散熱、再起跑蓄力、一拳轟掉首領。Apple Watch 要先裝心率轉播 App。心率只在這個瀏覽器裡用。不舒服就停。<br>
-        🎧 <strong>用 Apple Music：</strong>先在電腦或手機<strong>用喇叭放歌</strong>，按「聽現場音樂」，遊戲會跟著歌的拍子走。戴耳機就改用「跟著點拍子」。連踩 16 拍送重擊，歌變大聲時傷害 ×1.5。麥克風的聲音只用來算拍子，不錄、不上傳。<br>
+        🎧 <strong>用 Apple Music：</strong>先在電腦或手機<strong>用喇叭放歌</strong>，按「聽現場音樂」，遊戲會跟著歌的拍子走。戴耳機就改用「跟著點拍子」。Mac 先開 Dopa DJ 小程式，再按「自動選歌」，就會照你的步頻和心率從「喜好歌曲」換歌。連踩 16 拍送重擊，歌變大聲時傷害 ×1.5。麥克風的聲音只用來算拍子，不錄、不上傳。<br>
         💡 <strong>最佳追蹤姿勢：</strong>站在 MacBook 前約 1～1.5 公尺處，讓頭部、雙肩與手肘完整入鏡。所有影像皆在瀏覽器本地即時運算，<strong>絕不上傳任何畫面</strong>。
       </div>
     </div>
@@ -2619,6 +2634,7 @@
         this.palmIn = { '-1': 0, '1': 0 };   // 掌心砲冷卻，左右手分開算
         this.heat = 1;          // 心率反應爐的傷害倍率，沒接心率就是 1
         this.hype = 1;          // 玩家的歌進副歌時的傷害倍率
+        this.reso = 1;          // 三頻合一的傷害倍率
         this.waves = [];        // 節拍招式：往外擴的音波圈
         this.quant = 0;         // 一拍幾秒；有拍子時敵機在拍點上開火
         this.pulse = false;     // 這個畫面剛好落拍
@@ -2632,7 +2648,7 @@
       static effortOf(spm) { return clamp((spm - 90) / 90, 0, 1); }
 
       get firepower() {
-        return (1 + (this.level - 1) * 0.4) * (0.4 + this.effort * 1.25) * (this.overheat > 0 ? 0.5 : 1) * this.heat * this.hype;
+        return (1 + (this.level - 1) * 0.4) * (0.4 + this.effort * 1.25) * (this.overheat > 0 ? 0.5 : 1) * this.heat * this.hype * this.reso;
       }
 
       get boss() { return this.enemies.find(e => e.kind === 'boss' && !e.dead) || null; }
@@ -3585,6 +3601,112 @@
     }
 
     // =========================================================================
+    // 3a-1. 三頻合一：音樂帶步頻，心率決定音樂要快要慢
+    // =========================================================================
+    // 配速員：心率反應慢，所以隔一段時間才看一次，一次只調一點
+    class Pacer {
+      constructor() { this.reset(160); }
+      reset(bpm, every = 30, by = 3) { this.bpm = bpm; this.every = every; this.by = by; this.t = 0; this.hot = 0; this.last = 0; }
+      // 換段時直接改目標，重新計時
+      jump(bpm) { this.bpm = clamp(bpm, 125, 185); this.t = 0; this.last = 0; }
+      // ratio = 心率 / 最大心率，0 代表沒有可靠心率。回傳這次調了多少
+      update(dt, { ratio, lo, hi, moving, cadence, goal }) {
+        if (!ratio || !moving) { this.hot = 0; return 0; }
+        this.t += dt;
+        this.hot = ratio >= 0.9 ? this.hot + dt : 0;
+        if (this.hot >= 3 && this.t >= 10) return this.move(-10, ratio);      // 太熱不等 30 秒
+        if (this.t < this.every) return 0;
+        const rising = this.last > 0 && ratio - this.last > 0.03;             // 心率還在往上追，先別加
+        if (ratio > hi) return this.move(-this.by, ratio);
+        // 腳還跟不上現在的拍子，再加快也沒用
+        if (ratio < lo && !rising && cadence >= goal * 0.95) return this.move(this.by, ratio);
+        return this.move(0, ratio);
+      }
+      move(d, ratio) {
+        const was = this.bpm;
+        this.bpm = clamp(this.bpm + d, 125, 185); this.t = 0; this.last = ratio; this.hot = 0;
+        return this.bpm - was;
+      }
+    }
+
+    // 共振：步頻對上拍子、心率也在目標區，撐 10 秒開啟；離開超過 4 秒才結束
+    class Resonance {
+      constructor() { this.reset(); }
+      reset() { this.on = false; this.t = 0; this.lost = 0; this.times = 0; }
+      update(dt, step, beat) {
+        const ok = step && beat;
+        if (this.on) {
+          this.lost = ok ? 0 : this.lost + dt;
+          if (this.lost < 4) return null;
+          this.on = false; this.t = 0;
+          return 'off';
+        }
+        this.t = ok ? this.t + dt : Math.max(0, this.t - dt * 2);
+        if (this.t < 10) return null;
+        this.on = true; this.lost = 0; this.times++;
+        return 'on';
+      }
+    }
+    const pacer = new Pacer(), reso = new Resonance();
+
+    // 這一刻要不要踩拍子：心率回合只有暖機和衝刺要
+    const keepsBeat = () => state.goalType !== 'heart' || ['warm', 'rush'].includes(director.phase);
+    // 心率目標區（佔最大心率）
+    function heartZone() {
+      if (state.goalType !== 'heart') return [0.65, 0.8];
+      return director.phase === 'warm' ? [0.5, 0.7] : [director.target, 0.87];
+    }
+    const stepInBeat = () => tracker.moving && (state.targetBpm > 0 ? Math.abs(tracker.cadence / state.targetBpm - 1) <= 0.05 : tracker.cadence >= 100);
+
+    function beginRhythm() {
+      const heartRun = state.goalType === 'heart', base = myMusic.target || pickedBpm || 160;
+      pacer.reset(heartRun ? clamp(base - 15, 125, 170) : base, heartRun ? 15 : 30, heartRun ? 4 : 3);
+      reso.reset();
+      combat.reso = 1;
+      if (!myMusic.on) state.targetBpm = pickedBpm ? pacer.bpm : 0;
+    }
+
+    function updateRhythm(dt, now, moving) {
+      const ratio = heart.on && heart.fresh(now) ? reactor.ratio : 0, [lo, hi] = heartZone();
+      if (keepsBeat() && reactor.phase !== 'cool') {
+        const d = pacer.update(dt, { ratio, lo, hi, moving, cadence: tracker.cadence, goal: state.targetBpm || tracker.cadence });
+        const canShift = !myMusic.on ? pickedBpm > 0 : myMusic.mode === 'file' || dj.on;
+        const cut = d && dj.cue(pacer.bpm, d <= -5 ? 20 : 60, 8);
+        if (d && canShift) spawnFloatingText(dj.on ? (d > 0 ? '❤️ 心率偏低，' : '❤️ 心率偏高，') + (cut ? '換' : '下一') + (d > 0 ? '首快一點的' : '首慢一點的')
+          : d > 0 ? '🎵 音樂加快，跟上！' : '🎵 音樂放慢，喘一下', '#bfe9de', 50, 42);
+      }
+      if (myMusic.mode === 'file') myMusic.bend(pacer.bpm);
+      if (!myMusic.on) {
+        const want = keepsBeat() && pickedBpm ? pacer.bpm : 0;
+        if (!want) state.targetBpm = 0;
+        else if (!state.targetBpm) {            // 散熱完回來，重新起拍
+          state.targetBpm = want; state.lastBeatTime = now; state.nextBeatTime = now + 60000 / want; beatJudge.reset();
+        } else state.targetBpm += clamp(want - state.targetBpm, -dt * 1.5, dt * 1.5);   // 一秒最多變 1.5，腳才跟得上
+      }
+      const ev = keepsBeat() ? reso.update(dt, stepInBeat(), ratio >= lo && ratio <= hi) : reso.update(dt, false, false);
+      combat.reso = reso.on ? 1.5 : 1;
+      if (ev === 'on') {
+        state.score += 500; fx.bombFlash = Math.max(fx.bombFlash, 0.4); audio.playOrb(true);
+        spawnFloatingText('🌀 三頻合一！共振模式，傷害 ×1.5', '#ffd45e', 50, 28);
+      }
+    }
+
+    function showRhythm() {
+      const $ = (id) => document.getElementById(id), put = (id, v) => { if ($(id).textContent !== v) $(id).textContent = v; };
+      const goal = Math.round(state.targetBpm), beat = keepsBeat();
+      put('stepNow', String(Math.round(tracker.cadence)));
+      put('stepGoal', !beat ? '慢慢走' : goal ? `目標 ${goal}` : myMusic.on ? '找拍子中' : '自由配速');
+      $('bpmSyncRow').classList.toggle('hidden', !goal);
+      const live = heart.on && heart.fresh(performance.now()), [lo, hi] = heartZone();
+      $('resoRow').classList.toggle('hidden', !live || !beat);
+      $('bpmSyncBar').classList.toggle('reso', reso.on);
+      if (!live) return;
+      const step = stepInBeat(), hr = reactor.ratio >= lo && reactor.ratio <= hi;
+      put('resoText', reso.on ? '🌀 共振中 傷害 ×1.5' : `三頻合一 步頻${step ? '✅' : '⬜'} 心率${hr ? '✅' : '⬜'}`);
+      $('resoFill').style.width = `${reso.on ? 100 : reso.t * 10}%`;
+    }
+
+    // =========================================================================
     // 3a-2. 用自己的音樂：麥克風聽現場、選音檔，或自己點拍子
     //       聲音只用來算拍子，不錄、不存、不上傳
     // =========================================================================
@@ -3596,7 +3718,7 @@
         this.tapBpm = 0; this.tapT = 0; this.tapVer = 0;
         this.files = []; this.idx = 0; this.song = null; this.src = null;
         this.stream = null; this.meter = null; this.job = 0;
-        this.busy = '';
+        this.busy = ''; this.rate = 1;
         this.seenVer = -1; this.seenSurge = 0; this.streak = 0; this.hype = 0; this.best = 0;
         this.onChange = () => {};
       }
@@ -3605,7 +3727,7 @@
       get bpm() { return this.mode === 'tap' ? this.tapBpm : this.finder.bpm; }
       get version() { return this.mode === 'tap' ? this.tapVer : this.finder.version; }
       get paused() { return this.mode !== 'tap' && audio.ctx.state !== 'running'; }
-      get target() { return this.bpm ? this.bpm * stepsPerBeat(this.bpm) : 0; }
+      get target() { return this.bpm ? this.bpm * stepsPerBeat(this.mode === 'file' && this.song?.bpm || this.bpm) : 0; }
       // 某一拍的時間，換成畫面時間（毫秒）
       get beatMs() {
         if (this.mode === 'tap') return this.tapT;
@@ -3650,6 +3772,7 @@
       off() {
         this.job++;
         this.stopSong();
+        dj.stop();
         this.micNode?.disconnect(); this.micNode = null;
         this.stream?.getTracks().forEach(t => { t.onended = null; t.stop(); }); this.stream = null;
         this.mode = ''; this.busy = ''; this.song = null; this.files = [];
@@ -3749,8 +3872,18 @@
         }
       }
 
+      // 選音檔時照配速員的目標微調歌速，最多 ±6%，慢慢轉不會突兀
+      bend(want) {
+        if (!this.src || !this.song?.bpm) return;
+        const own = this.song.bpm * stepsPerBeat(this.song.bpm), to = clamp(want / own, 0.94, 1.06), was = this.rate;
+        this.rate += clamp(to - was, -0.0002, 0.0002);
+        if (this.rate === was) return;
+        this.src.playbackRate.value = this.rate;
+        if (this.finder.bpm) this.finder.bpm *= this.rate / was;
+      }
+
       stopSong() {
-        const s = this.src; this.src = null;
+        const s = this.src; this.src = null; this.rate = 1;
         if (s) { s.onended = null; s.stop(); s.disconnect(); }
       }
 
@@ -3766,7 +3899,8 @@
       // 每個畫面呼叫：把遊戲的節拍對到歌上
       sync(dt, now, moving) {
         if (!this.on) return;
-        if (state.goalType !== 'heart') {
+        if (!keepsBeat()) state.targetBpm = 0;
+        else {
           state.targetBpm = this.target;
           if (this.bpm && !this.paused) {            // 聲音被瀏覽器暫停時，時鐘不動，先不對拍
             const step = 60000 / this.target;
@@ -3808,12 +3942,158 @@
     }
     const myMusic = new MyMusic();
 
+    // =========================================================================
+    // 3a-3. DJ：叫這台 Mac 的「音樂」App 換歌（要先開 dj/ 裡的小程式）
+    //       歌速改不了，所以挑步頻最接近的下一首；BPM 是第一次聽到時自己記的，只存在這個瀏覽器
+    // =========================================================================
+    const DJ_URL = 'http://127.0.0.1:8798', DJ_KEY = 'dopa-man-songs';
+    class MusicDJ {
+      constructor() {
+        this.on = false; this.job = 0; this.songs = []; this.playlist = '';
+        this.now = null; this.at = 0;         // 最後一次看到的播放狀態和時間
+        this.order = [];                      // 播過的順序，最近的在最後
+        this.switching = false; this.since = 0; this.good = 0; this.last = 0; this.wasPlaying = false; this.ticks = 0;
+        try { this.book = JSON.parse(localStorage.getItem(DJ_KEY)) || {}; } catch { this.book = {}; }
+      }
+
+      async call(path, body) {
+        const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 15000);
+        try {
+          const r = await fetch(DJ_URL + path, { signal: ctl.signal, ...(body && { method: 'POST', body: JSON.stringify(body) }) });
+          const d = await r.json();
+          if (!r.ok) throw new Error(d.error || 'DJ 失敗');
+          return d;
+        } finally { clearTimeout(timer); }
+      }
+
+      stepOf(id) { const b = this.book[id]; return b ? b * stepsPerBeat(b) : 0; }
+      get position() { return this.now ? this.now.position + (this.now.state === 'playing' ? (performance.now() - this.at) / 1000 : 0) : 0; }
+
+      // 挑步頻最接近 want 的歌；沒聽過的算差 10，剛播過的往後排
+      pick(want, current = this.now?.id) {
+        const pool = this.songs.length > 1 ? this.songs.filter(s => s.id !== current) : this.songs;
+        const gap = (s) => {
+          const step = this.stepOf(s.id), ago = this.order.length - 1 - this.order.lastIndexOf(s.id);
+          const recent = this.order.includes(s.id) && ago < this.songs.length - 1 ? 12 * (1 - ago / this.songs.length) : 0;
+          return (step ? Math.abs(step - want) : 10) + recent;
+        };
+        return pool.map(s => [gap(s), s]).sort((a, b) => a[0] - b[0])[0]?.[1] || null;
+      }
+
+      async start() {
+        this.wasPlaying = false;
+        const list = await this.call('/list');                    // 小程式沒開就在這裡失敗
+        if (!list.songs.length) throw new Error('empty');
+        await myMusic.listen();
+        if (myMusic.mode !== 'mic') return;
+        const job = ++this.job;
+        this.on = true; this.songs = list.songs; this.playlist = list.playlist;
+        this.seen(await this.call('/now'));
+        if (job !== this.job) return;
+        this.wasPlaying = this.now.state === 'playing';
+        this.loop(job);
+        await this.begin();
+        myMusic.onChange();
+      }
+
+      // 開打、或選單上剛接好：沒在播，或播的不是歌單裡的，就放一首
+      async begin() {
+        if (!this.on) return;
+        if (this.now?.state === 'playing' && this.songs.some(s => s.id === this.now.id)) return;
+        await this.play(this.pick(this.want));
+      }
+      get want() { return state.running ? pacer.bpm : pickedBpm || 160; }
+
+      async loop(job) {
+        while (job === this.job) {
+          await new Promise(ok => setTimeout(ok, 2000));
+          if (job !== this.job) return;
+          if (this.switching) continue;
+          try {
+            if (++this.ticks % 15 === 0) { const l = await this.call('/list'); if (l.songs.length) this.songs = l.songs; }  // 中途加歌也抓得到
+            const n = await this.call('/now');
+            if (job !== this.job) return;
+            if (this.switching) continue;
+            this.seen(n); this.learn(2);
+            if (this.now.state === 'playing' && this.now.duration > 0 && this.now.duration - this.position < 6) await this.play(this.pick(this.want));
+          } catch (err) {
+            if (job !== this.job) return;
+            console.warn('Dopa DJ 沒有回應：', err);
+            this.stop(); myMusic.onChange();
+            showToast('Dopa DJ 斷線了，改成只聽現場音樂', 6000);
+          }
+        }
+      }
+
+      seen(n) {
+        const fresh = !!n.id && n.id !== this.now?.id;
+        this.now = n; this.at = performance.now();
+        if (!fresh) return;
+        this.order.push(n.id); if (this.order.length > 60) this.order.shift();
+        this.restart();
+        myMusic.onChange();
+      }
+
+      // 換歌了：忘掉上一首的拍子。聽過的歌先用記得的 BPM，拍點聽到再對
+      restart() {
+        const f = myMusic.finder, bpm = this.book[this.now.id] || 0;
+        this.since = performance.now(); this.good = 0; this.last = 0;
+        f.reset();
+        if (bpm) { f.lock({ bpm, beatT: audio.ctx.currentTime }); f.off = 5; }
+      }
+
+      // 新歌播 12 秒後，拍子連續 8 秒穩定才記下來
+      learn(sec) {
+        const f = myMusic.finder;
+        if (this.now.state !== 'playing' || !f.bpm || f.weak || f.conf < 0.2 || performance.now() - this.since < 12000) { this.good = 0; return; }
+        this.good = this.last && Math.abs(f.bpm / this.last - 1) < 0.02 ? this.good + sec : 0;
+        this.last = f.bpm;
+        if (this.good < 8) return;
+        this.good = 0;
+        this.book[this.now.id] = Math.round(f.bpm * 10) / 10;
+        try { localStorage.setItem(DJ_KEY, JSON.stringify(this.book)); } catch { /* 不能存就只記這次 */ }
+      }
+
+      async play(song, fade = 2) {
+        if (!this.on || !song || this.switching) return;
+        const job = this.job;
+        this.switching = true;
+        try {
+          const n = await this.call('/play', { id: song.id, fade });
+          if (job !== this.job) return;
+          const same = n.id === this.now?.id;
+          this.seen(n);
+          if (same) this.restart();
+          if (state.running) spawnFloatingText(`🎛️ ${song.name.slice(0, 16)}`, '#bfe9de', 50, 24);
+        } finally { this.switching = false; }
+      }
+
+      // 有明顯更合適的歌才中途切。段落轉換或太熱時播滿 20 秒就能切，平常微調要播滿 60 秒、差 8 步以上。有切回傳 true
+      cue(want, sec = 20, far = 0) {
+        if (!this.on || this.switching || performance.now() - this.since < sec * 1000 || this.now?.state !== 'playing') return false;
+        const song = this.pick(want), next = song && this.stepOf(song.id), here = this.stepOf(this.now.id);
+        if (!next || !here || Math.abs(here - want) < far || Math.abs(next - want) > Math.abs(here - want) - 5) return false;
+        this.play(song, 1.5).catch(err => console.warn('換歌失敗：', err));
+        return true;
+      }
+
+      // 打完：本來沒在放歌，就把音樂停掉
+      rest() { if (this.on && !this.wasPlaying) this.call('/pause', {}).then(n => { this.now = n; this.at = performance.now(); }).catch(() => {}); }
+      stop() {
+        if (!this.on) return;
+        this.rest(); this.on = false; this.job++; this.now = null;
+      }
+    }
+    const dj = new MusicDJ();
+
     // 目前播放的音樂：BPM 和來源。用自己的歌就顯示抓到的 BPM，否則是遊戲配樂的
     function nowPlaying() {
       const m = myMusic, bpm = Math.round(m.on ? m.bpm : state.targetBpm || 60 / audio.beatSec);
       if (!m.on) return { bpm, from: audio.enabled ? '🎵 遊戲配樂' : '🔇 已靜音' };
       if (m.paused) return { bpm, from: '⏸ 點一下畫面' };
-      if (!bpm) return { bpm, from: m.mode === 'tap' ? '👆 按 T 點拍子' : '🎧 找拍子中…' };
+      if (!bpm) return { bpm, from: dj.on && dj.now?.name ? `🎛️ ${dj.now.name}` : m.mode === 'tap' ? '👆 按 T 點拍子' : '🎧 找拍子中…' };
+      const two = stepsPerBeat(bpm) === 2 ? '・一拍踏兩步' : '';
+      if (dj.on && dj.now?.name) return { bpm, from: `🎛️ ${dj.now.name}${two}` };
       if (m.mode === 'mic' && m.finder.weak >= 12) return { bpm, from: '🎤 聽不清楚' };
       return { bpm, from: m.mode === 'tap' ? '👆 你點的拍子' : m.mode === 'mic' ? '🎤 現場音樂' : `🎧 ${m.song ? m.song.name : '你的歌'}` };
     }
@@ -3821,6 +4101,7 @@
       const p = nowPlaying(), put = (id, v) => { const el = document.getElementById(id); if (el.textContent !== v) el.textContent = v; };
       put('musicBpm', p.bpm ? String(p.bpm) : '--');
       put('musicSource', p.from);
+      showRhythm();
     }
     function pulseBeatDot() {
       const dot = document.getElementById('beatDot');
@@ -3894,6 +4175,10 @@
       const bpm = heart.fresh(now) ? heart.bpm : 0;
       const ev = director.update(dt, bpm, reactor.ratio, moving, combat.effort, finisher);
       finisher = 0;
+      // 音樂跟著段落走：起跑和衝刺換快歌，散熱換最慢的歌
+      if (ev === 'rush') { pacer.jump(Math.max(pacer.bpm, clamp(pickedBpm || 155, 140, 180))); dj.cue(pacer.bpm); }
+      else if (ev === 'strike') dj.cue(pacer.bpm);
+      else if (ev === 'cool') dj.cue(100);
       combat.script = { pace: director.pace(reactor.ratio) };
       if (director.phase === 'cool' && moving && Math.random() < dt * 0.9) combat.drop('gem', 12 + Math.random() * 76, -3);
       if (ev === 'rush') {
@@ -3957,13 +4242,19 @@
       if (!heart.on) return;
       $('hrVal').textContent = live ? heart.bpm : '--';
       $('hrUnit').textContent = heart.mode === 'sim' ? '模擬' : 'BPM';
-      $('hrZone').textContent = live ? z.name + (z.bonus ? ` 傷害+${Math.round(z.bonus * 100)}%` : '') : heart.mode === 'retry' ? '重新連線中' : '等待心率';
-      $('hrZone').style.background = live ? z.color : '#f5e6c8';
-      $('hrZone').style.color = live && z.at >= 0.8 ? '#fffaf0' : '#1d2440';
+      const [lo, hi] = heartZone(), fit = reactor.ratio < lo ? 0 : reactor.ratio > hi ? 2 : 1;
+      $('hrZone').textContent = live ? ['偏低', '剛好', '太高'][fit] + (z.bonus ? ` 傷害+${Math.round(z.bonus * 100)}%` : '') : heart.mode === 'retry' ? '重新連線中' : '等待心率';
+      $('hrZone').style.background = live ? ['#7fc4d0', '#7fb069', '#d9452f'][fit] : '#f5e6c8';
+      $('hrZone').style.color = live && fit === 2 ? '#fffaf0' : '#1d2440';
       $('hrHeart').style.transform = `scale(${live ? 1 + 0.35 * Math.exp(-beatPhase * 6) : 1})`;
       const scripted = state.running && state.goalType === 'heart', src = scripted ? director : reactor, cool = src.phase === 'cool';
-      $('hrFill').style.width = `${!live ? 0 : cool ? clamp(src.drop / COOL_DROP, 0, 1) * 100 : clamp((reactor.ratio - 0.4) / 0.6, 0, 1) * 100}%`;
-      $('hrFill').style.backgroundColor = cool ? '#3a8fb7' : z.color;
+      // 平常是偏低／剛好／太高三段色條加一根指針；散熱時改成降 12 下的進度
+      const at = (r) => clamp((r - 0.4) / 0.6, 0, 1) * 100;
+      $('hrTrack').style.background = live && !cool ? `linear-gradient(90deg, #7fc4d0 ${at(lo)}%, #7fb069 ${at(lo)}% ${at(hi)}%, #d9452f ${at(hi)}%)` : '';
+      $('hrMark').style.display = live && !cool ? '' : 'none';
+      $('hrMark').style.left = `${at(reactor.ratio)}%`;
+      $('hrFill').style.width = `${live && cool ? clamp(src.drop / COOL_DROP, 0, 1) * 100 : 0}%`;
+      $('hrFill').style.backgroundColor = '#3a8fb7';
       $('hrTip').textContent = !live ? (scripted ? '沒有心率時，改看時間推進' : '沒有心率時，遊戲照常進行')
         : scripted ? (cool ? `已降 ${director.drop} / ${COOL_DROP} 下，站著喘也算` : `本回合目標 ${Math.ceil(maxHeartRate() * director.target)}，喘但還能講短句`)
         : cool ? (reactor.ratio >= 0.9 ? '太熱了，慢下來。' : '') + `放慢散熱：已降 ${Math.max(0, reactor.drop)} / ${COOL_DROP} 下`
@@ -5272,6 +5563,7 @@
         }
       }
 
+      updateRhythm(dt, now, moving);
       myMusic.sync(dt, now, moving);
 
       // BPM 節拍時鐘與視覺脈衝觸發
@@ -5436,7 +5728,7 @@
         ? '⚡ 核心全開！光束發射中'
         : ultReady() ? '🙌 大招就緒！雙拳向上' : '⚡ 大招能量';
 
-      document.getElementById('spmVal').textContent = Math.round(tracker.cadence);
+      document.getElementById('spmVal').textContent = state.spmSamples > 0 ? Math.round(state.spmSum / state.spmSamples) : 0;
       document.getElementById('speedVal').textContent = state.speedKmh.toFixed(1);
       document.getElementById('strideVal').textContent = Math.round(state.stepLengthM * 100);
       document.getElementById('distHudVal').textContent = `${Math.round(state.distMeters)} m`;
@@ -5617,13 +5909,9 @@
       const bpmBar = document.getElementById('bpmSyncBar');
       bpmBar.classList.remove('hidden');
       showMusicBpm();
-      const synced = state.targetBpm > 0 || (myMusic.on && state.goalType !== 'heart');
-      document.getElementById('bpmSyncRow').classList.toggle('hidden', !synced);
-      if (synced) {
-        document.getElementById('beatJudgeText').textContent = '跟隨鼓點踏步';
-        document.getElementById('beatJudgeText').style.color = '#5a5a66';
-        document.getElementById('beatSyncRate').textContent = '--';
-      }
+      document.getElementById('beatJudgeText').textContent = '跟隨鼓點踏步';
+      document.getElementById('beatJudgeText').style.color = '#5a5a66';
+      document.getElementById('beatSyncRate').textContent = '--';
 
       updateHUD();
     }
@@ -5645,8 +5933,8 @@
         const rawVal = parseFloat(document.getElementById('goalTargetInput').value);
         state.goalTarget = isNaN(rawVal) ? cfg.defaultVal : Math.max(cfg.min, Math.min(cfg.max, rawVal));
       }
-      // 心率回合要自己忽快忽慢，固定節拍會打架，所以改自由配速
-      state.targetBpm = state.goalType === 'heart' ? 0 : myMusic.on ? myMusic.target : pickedBpm;
+      // 心率回合也踩拍子，但只有暖機和衝刺；散熱和反擊不管拍子
+      state.targetBpm = myMusic.on ? myMusic.target : pickedBpm;
       if (state.goalType === 'heart') {
         state.goalTarget = Math.round(state.goalTarget);
         if (!heart.on) showToast('還沒接心率，這場改用時間推進回合', 5000);
@@ -5664,12 +5952,14 @@
       }
 
       resetSessionState();
+      beginRhythm();
       myMusic.begin();
+      dj.begin().catch(err => console.warn('DJ 放不出歌：', err));
       state.running = true;
       document.getElementById('startModal').classList.add('hidden');
       document.getElementById('summaryModal').classList.add('hidden');
       spawnFloatingText(
-        state.targetBpm > 0 ? (myMusic.on ? `🎧 跟著你的歌，每分鐘 ${Math.round(state.targetBpm)} 步！` : `🎵 跟上 ${state.targetBpm} BPM 節拍！`) : '🚀 開始原地跑步！',
+        state.targetBpm > 0 ? (myMusic.on ? `🎧 跟著你的歌，每分鐘 ${Math.round(state.targetBpm)} 步！` : `🎵 跟上 ${Math.round(state.targetBpm)} BPM 節拍！`) : '🚀 開始原地跑步！',
         '#bfe9de', 50, 40
       );
     }
@@ -5678,6 +5968,7 @@
       state.running = false;
       tracker.stopCamera();
       myMusic.stopSong();
+      dj.rest();
       audio.stopMusic();
       audio.playVictory();
       document.getElementById('demoHint').style.display = 'none';
@@ -5813,23 +6104,35 @@
     // 用自己的音樂
     myMusic.onChange = () => {
       const $ = (id) => document.getElementById(id), m = myMusic.mode, b = Math.round(myMusic.bpm);
-      $('mmMic').classList.toggle('active', m === 'mic');
+      $('mmMic').classList.toggle('active', m === 'mic' && !dj.on);
+      $('mmDj').classList.toggle('active', dj.on);
       $('mmFile').classList.toggle('active', m === 'file');
       $('mmTap').classList.toggle('active', m === 'tap');
       document.querySelectorAll('.bpm-btn[data-bpm]').forEach(el => el.classList.toggle('active', !m && Number(el.dataset.bpm) === pickedBpm));
       const got = b ? `${b} BPM → 每分鐘 ${Math.round(myMusic.target)} 步` : '';
       $('mmStatus').textContent = myMusic.busy || {
         '': '',
-        mic: got ? `✅ ${got}` : '👂 正在聽，先別跑，約 7～10 秒',
+        mic: dj.on && dj.now?.name ? `《${dj.now.name}》${got || '👂 記拍子中，先別跑'}（${dj.playlist} ${dj.songs.length} 首，已知 BPM ${dj.songs.filter(s => dj.book[s.id]).length} 首）` : got ? `✅ ${got}` : '👂 正在聽，先別跑，約 7～10 秒',
         file: myMusic.song && `《${myMusic.song.name}》${myMusic.song.bpm ? ` ${Math.round(myMusic.song.bpm)} BPM` : ' 開始後再抓拍子'}${myMusic.files.length > 1 ? `（共 ${myMusic.files.length} 首）` : ''}`,
         tap: got ? `✅ ${got}` : `再點 ${Math.max(1, 5 - myMusic.taps.taps.length)} 下`
       }[m];
     };
     document.getElementById('mmMic').addEventListener('click', async () => {
-      if (myMusic.mode === 'mic') { myMusic.off(); return; }
+      if (myMusic.mode === 'mic' && !dj.on) { myMusic.off(); return; }
       try { await myMusic.listen(); } catch (err) {
         console.warn('麥克風失敗：', err);
         showToast(err.name === 'NotAllowedError' ? '沒有麥克風權限。到瀏覽器網址列旁邊打開，或改用點拍子' : '麥克風打不開，改用點拍子也可以', 6000);
+      }
+    });
+    document.getElementById('mmDj').addEventListener('click', async () => {
+      if (dj.on) { myMusic.off(); return; }
+      try { await dj.start(); } catch (err) {
+        console.warn('Dopa DJ 接不上：', err);
+        if (myMusic.on) myMusic.off();
+        showToast(err.name === 'NotAllowedError' ? '要有麥克風才能聽拍子，請到網址列旁邊打開權限'
+          : err.message === 'empty' ? '歌單裡沒有能播的歌。到「音樂」App 幫歌按星號'
+          : err.message === 'denied' ? '到 系統設定 → 隱私權與安全性 → 自動化，允許控制「音樂」'
+          : '接不上 Dopa DJ。先在這台 Mac 點兩下「開始 Dopa DJ」；瀏覽器問能不能連本機裝置時按允許', 9000);
       }
     });
     document.getElementById('mmFile').addEventListener('click', () => {
@@ -5883,6 +6186,7 @@
       } else {
         state.running = false;
         myMusic.stopSong();
+        dj.rest();
         audio.stopMusic();
         tracker.stopCamera();
         document.getElementById('demoHint').style.display = 'none';
