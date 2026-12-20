@@ -717,7 +717,7 @@
 
     .goal-type-grid {
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
+      grid-template-columns: repeat(6, 1fr);
       gap: 6px;
       margin-bottom: 10px;
     }
@@ -930,6 +930,9 @@
     .hr-heart { font-size: 20px; display: inline-block; }
     .hr-tip { margin-top: 5px; font-size: 12px; font-weight: 700; }
     .challenge-banner { background: #d9452f; color: #fffaf0; border: 4px solid var(--ink); border-radius: 0; box-shadow: 6px 6px 0 var(--ink); }
+    .challenge-banner.phase { top: 64px; }
+    .challenge-banner[data-phase="warm"], .challenge-banner[data-phase="gap"] { background: #f5b82e; color: var(--ink); }
+    .challenge-banner[data-phase="cool"] { background: #2c6490; }
     .beat-dot { background: #d9452f; border: 2.5px solid var(--ink); box-shadow: none; }
     .beat-dot.pulse { background: #f5b82e; box-shadow: none; }
     .cam-wrapper, #waveCanvas { border: 2.5px solid var(--ink); border-radius: 0; background: #f5e6c8; }
@@ -1136,6 +1139,9 @@
           <button class="goal-type-btn" data-goal="endless">
             <span>♾️</span><span>無盡</span>
           </button>
+          <button class="goal-type-btn" data-goal="heart">
+            <span>❤️‍🔥</span><span>心率</span>
+          </button>
         </div>
         <div class="goal-config-box" id="goalConfigBox">
           <div class="goal-input-row">
@@ -1185,7 +1191,7 @@
 
       <div class="tips-box">
         🕹️ <strong>操控：</strong><strong>舉左手往左飛，舉右手往右飛</strong>（手舉到臉的高度，腳繼續跑）；放下就自動閃彈、對準敵機。鍵盤用 ← →。<br>
-        ❤️ <strong>心率反應爐（可不接）：</strong>心率越高傷害越高；衝高後放慢，讓心率降 12 下，就能放熱血衝擊波。Apple Watch 要先裝心率轉播 App。心率只在這個瀏覽器裡用。不舒服就停。<br>
+        ❤️ <strong>心率反應爐（可不接）：</strong>心率越高傷害越高；衝高後放慢，讓心率降 12 下，就能放熱血衝擊波。選「心率」目標，關卡就由心率帶著走：衝刺破護盾、放慢散熱、再起跑一炮轟掉首領。Apple Watch 要先裝心率轉播 App。心率只在這個瀏覽器裡用。不舒服就停。<br>
         💡 <strong>最佳追蹤姿勢：</strong>站在 MacBook 前約 1～1.5 公尺處，讓頭部、雙肩與手肘完整入鏡。所有影像皆在瀏覽器本地即時運算，<strong>絕不上傳任何畫面</strong>。
       </div>
     </div>
@@ -1238,7 +1244,7 @@
           <div class="val" id="sumHr">--</div>
         </div>
         <div class="summary-item hidden" data-hr>
-          <div class="label-xs">熱血衝擊波 / 最快散熱</div>
+          <div class="label-xs" id="sumWaveLabel">熱血衝擊波 / 最快散熱</div>
           <div class="val" id="sumWave" style="font-size:18px;">--</div>
         </div>
       </div>
@@ -2303,6 +2309,7 @@
         this.drops = 0;
         this.beam = false;
         this.heat = 1;          // 心率反應爐的傷害倍率，沒接心率就是 1
+        this.script = null;     // 心率回合：{ pace } 由導演決定出兵速度和首領何時登場
       }
 
       waveSquads() { return Math.min(7, 2 + this.wave); }
@@ -2433,11 +2440,13 @@
           e.shootIn = 0.95;
         }
         if (rage) e.shootIn *= 0.75;
+        if (e.locked) e.shootIn *= 1.7;       // 心率回合衝刺時，還有小兵一起上
       }
 
       hit(e, dmg, flash = 1) {
         if (e.dead) return;
-        e.hp -= dmg;
+        if (e.locked) { e.flash = Math.max(e.flash, flash * 0.4); return; }
+        e.hp = e.stun ? Math.max(Math.min(e.hp, e.maxHp * 0.35), e.hp - dmg) : e.hp - dmg;   // 癱瘓的首領留給最後一炮
         e.flash = Math.max(e.flash, flash);
         if (e.hp > 0) return;
         e.dead = true;
@@ -2489,6 +2498,22 @@
       bomb() {
         this.ebullets = [];
         for (const e of [...this.enemies]) this.hit(e, e.kind === 'boss' ? e.maxHp * 0.3 : e.hp + 1);
+      }
+
+      // 心率回合：破盾後首領癱瘓、小兵撤光
+      breakShield() {
+        this.ebullets = [];
+        for (const e of [...this.enemies]) {
+          if (e.kind === 'boss') { e.locked = false; e.stun = true; } else this.hit(e, e.hp + 1);
+        }
+      }
+
+      // 心率回合：最後一炮，全部轟掉
+      blast() {
+        this.ebullets = [];
+        this.shield = 100;
+        this.overheat = 0;
+        for (const e of [...this.enemies]) { e.locked = e.stun = false; this.hit(e, e.hp + 1); }
       }
 
       // ---- 自動駕駛：避開彈幕，順便對準敵機和道具。跑越快看得越遠 ----
@@ -2564,7 +2589,10 @@
           }
 
           // 關卡推進：跑越快來得越快
-          if (!this.boss) {
+          if (this.script) {
+            this.spawnIn -= dt * this.script.pace;
+            if (this.spawnIn <= 0 && this.enemies.length < 16) { this.spawnIn = 3.2; this.spawnSquad(); }
+          } else if (!this.boss) {
             this.spawnIn -= dt * (0.6 + this.effort * 0.9);
             if (this.spawnIn <= 0) {
               if (this.squadsLeft > 0) {
@@ -2650,7 +2678,7 @@
             const home = H * 0.2 + 6;
             if (e.y < home) e.y = Math.min(home, e.y + 26 * dt);
             else { e.ft = (e.ft || 0) + dt; e.x = 50 + Math.sin(e.ft * 0.65) * 26; e.y = home + Math.sin(e.ft * 1.3) * 3; }
-            if (e.y < home - 4) continue;
+            if (e.y < home - 4 || e.stun) continue;
           } else if (e.path === 'tanks') {
             const home = H * 0.24;
             if (e.t < 8) { e.y += (home - e.y) * Math.min(1, dt * 1.4); e.x = e.x0 + Math.sin(e.t * 0.9 + e.seed) * 8; }
@@ -2872,11 +2900,13 @@
       static maxOf(age) { return 208 - 0.7 * age; }
 
       // bpm = 0 代表目前沒有可靠的心率：不加成、散熱進度原地保留。回傳 'cool' | 'ready' | 'wave' | null
-      update(dt, bpm, maxBpm, moving) {
+      // scripted：心率回合由導演管散熱和發射，這裡只算區間和統計
+      update(dt, bpm, maxBpm, moving, scripted) {
         if (!bpm) { this.zone = HEAT_ZONES[0]; this.ratio = 0; return null; }
         this.ratio = bpm / maxBpm;
         this.zone = HEAT_ZONES.filter(z => this.ratio >= z.at).pop();
         this.sum += bpm * dt; this.time += dt; this.max = Math.max(this.max, bpm);
+        if (scripted) return null;
         this.rest = Math.max(0, this.rest - dt);
         if (this.phase === 'heat') {
           this.hot = this.ratio >= 0.75 ? this.hot + dt : 0;
@@ -2899,7 +2929,88 @@
       }
     }
 
-    const heart = new HeartLink(), reactor = new HeartReactor();
+    const ROUND_TARGETS = [0.7, 0.75, 0.8, 0.8];
+
+    // 關卡導演：暖機 →（衝刺 → 散熱 → 反擊）× 回合數。
+    // 有心率就看心率，每一段都有時間上限；沒心率就純看時間，不會卡關
+    class HeartDirector {
+      constructor() { this.reset(4); }
+      reset(rounds) {
+        this.rounds = rounds;
+        this.round = 1;
+        this.cools = [];        // 每回合降 12 下花的秒數；沒降到就是 null
+        this.enter('warm');
+      }
+      enter(phase) {
+        this.phase = phase;
+        this.t = 0; this.hold = 0; this.hot = 0; this.charge = 0;
+        this.peak = 0; this.coolT = 0; this.drop = 0; this.coolSec = null;
+        return phase;
+      }
+      get target() { return ROUND_TARGETS[Math.min(this.round, ROUND_TARGETS.length) - 1]; }
+
+      // 這一段的進度 0～1
+      get part() {
+        if (this.phase === 'warm') return Math.min(1, this.t / 60);
+        if (this.phase === 'rush') return Math.max(Math.min(this.hold / 20, this.t / 45), Math.min(1, this.t / this.cap));
+        if (this.phase === 'cool') return this.live ? clamp(Math.max(Math.min(this.drop / COOL_DROP, this.t / 30), this.t / 60), 0, 1) : Math.min(1, this.t / 30);
+        if (this.phase === 'strike') return Math.min(1, Math.max(this.charge / 5, this.t / 15));
+        return 1;
+      }
+      get cap() { return this.live ? 90 : 60; }
+      get progress() {
+        if (this.phase === 'done') return 1;
+        const [a, b] = { warm: [0, 0], rush: [0, 0.5], cool: [0.5, 0.3], strike: [0.8, 0.2], gap: [1, 0] }[this.phase];
+        return Math.min(0.99, (this.round - 1 + a + b * this.part) / this.rounds);
+      }
+
+      // 出兵速度：心率太低就多派，進區正常，超過 85% 就減量
+      pace(ratio) {
+        if (this.phase === 'warm') return 0.6;
+        if (this.phase !== 'rush') return 0;
+        if (!this.live) return 1;
+        return ratio >= 0.85 ? 0.4 : ratio >= this.target ? 0.9 : 1.4;
+      }
+
+      // ratio = 心率 / 最大心率；bpm = 0 代表沒有可靠心率。換段時回傳新段名稱
+      update(dt, bpm, ratio, moving, effort) {
+        this.live = bpm > 0;
+        if (this.phase === 'done') return null;
+        // 跑步的段落停下來就暫停；散熱和換場照走，站著喘也算
+        if (moving || this.phase === 'cool' || this.phase === 'gap') this.t += dt;
+
+        if (this.phase === 'warm' || this.phase === 'rush') {
+          this.hot = this.live && ratio >= 0.9 ? this.hot + dt : 0;
+          if (this.phase === 'warm') return this.t >= 60 || (this.live && ratio >= 0.65 && this.t >= 30) ? this.enter('rush') : null;
+          if (moving && this.live && ratio >= this.target) this.hold += dt;
+          return this.hot >= 3 || this.part >= 1 ? this.enter('cool') : null;
+        }
+        if (this.phase === 'cool') {
+          if (this.live) {
+            if (bpm >= this.peak && this.coolSec === null) { this.peak = bpm; this.coolT = 0; }   // 還在升，重新從最高點算
+            else this.coolT += dt;
+            this.drop = Math.max(0, this.peak - bpm);
+            if (this.drop >= COOL_DROP && this.coolSec === null) this.coolSec = this.coolT;
+          }
+          const ok = this.live
+            ? this.t >= 120 || (ratio < 0.85 && (this.t >= 60 || (this.coolSec !== null && this.t >= 30)))
+            : this.t >= 30;
+          if (!ok) return null;
+          this.cools.push(this.coolSec);
+          return this.enter('strike');
+        }
+        if (this.phase === 'strike') {
+          if (moving && effort >= 0.35) this.charge += dt;
+          return this.part >= 1 ? this.enter('gap') : null;
+        }
+        if (this.t < 3.5) return null;
+        if (this.round >= this.rounds) return this.enter('done');
+        this.round++;
+        return this.enter('rush');
+      }
+    }
+
+    const heart = new HeartLink(), reactor = new HeartReactor(), director = new HeartDirector();
     let beatPhase = 0;          // 0～1，照真實心率跳
 
     function maxHeartRate() {
@@ -2911,7 +3022,7 @@
       const max = maxHeartRate();
       heart.tickSim(dt, combat.effort, moving, max);
       const bpm = heart.fresh(now) ? heart.bpm : 0;
-      const ev = reactor.update(dt, bpm, max, moving);
+      const ev = reactor.update(dt, bpm, max, moving, state.goalType === 'heart');
       combat.heat = 1 + reactor.zone.bonus;
       beatPhase = bpm ? (beatPhase + dt * bpm / 60) % 1 : 0;
       if (ev === 'cool') {
@@ -2931,6 +3042,65 @@
       }
     }
 
+    // 心率回合：把導演的決定變成戰場上的事
+    function updateDirector(dt, now, moving) {
+      const bpm = heart.fresh(now) ? heart.bpm : 0;
+      const ev = director.update(dt, bpm, reactor.ratio, moving, combat.effort);
+      combat.script = { pace: director.pace(reactor.ratio) };
+      if (director.phase === 'cool' && moving && Math.random() < dt * 0.9) combat.drop('gem', 12 + Math.random() * 76, -3);
+      if (ev === 'rush') {
+        combat.spawnBoss();
+        combat.boss.locked = true;
+      } else if (ev === 'cool') {
+        combat.breakShield();
+        audio.boss = false;
+        audio.playBomb();
+        state.shake = 12;
+        spawnFloatingText('💥 護盾破了！放慢，走一走', '#ffd45e', 50, 36);
+      } else if (ev === 'strike') {
+        audio.boss = true;
+        audio.playOrb(true);
+        spawnFloatingText('⚡ 充能完成！起跑反擊', '#bfe9de', 50, 36);
+      } else if (ev === 'gap') {
+        audio.playBomb();
+        combat.blast();
+        reactor.waves++;
+        fx.bombFlash = 1;
+        state.score += 1000 * director.round;
+      }
+      const el = document.getElementById('challengeBanner');
+      el.dataset.phase = director.phase;
+      el.classList.add('phase', 'show');
+      const text = directorText(bpm);
+      if (el.textContent !== text) el.textContent = text;
+    }
+
+    function directorText(bpm) {
+      const d = director, n = `第 ${d.round}/${d.rounds} 回合`, hot = bpm && reactor.ratio >= 0.9;
+      const left = Math.ceil(maxHeartRate() * d.target) - bpm;
+      if (d.phase === 'warm') return `暖機：輕鬆跑，${Math.max(1, Math.ceil(60 - d.t))} 秒內首領登場`;
+      if (d.phase === 'rush') return `${n} 衝刺：` + (hot ? '太熱了，慢下來' : !bpm ? `再撐 ${Math.max(1, Math.ceil(60 - d.t))} 秒破護盾`
+        : left > 0 ? `心率再加 ${left} 下` : reactor.ratio >= 0.85 ? '夠了，放輕鬆一點' : '就是這個強度，撐住');
+      if (d.phase === 'cool') return `${n} 散熱：` + (!bpm ? `慢慢走，${Math.max(1, Math.ceil(30 - d.t))} 秒後反擊`
+        : d.drop >= COOL_DROP ? '快好了，再喘一下' : `慢慢走，再降 ${COOL_DROP - d.drop} 下`);
+      if (d.phase === 'strike') return `${n} 反擊：跑起來蓄力 ${Math.round(d.part * 100)}%`;
+      return d.round >= d.rounds ? '全部回合突破！' : `${n} 突破！下一個首領接近中`;
+    }
+
+    // 散熱秒數（心率降 12 下）只存在這個瀏覽器；模擬心率不存
+    const COOL_KEY = 'dopa-man-cool';
+    function saveCooling(avg) {
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem(COOL_KEY) || '[]'); } catch { /* 壞掉就重來 */ }
+      if (!Array.isArray(list)) list = [];
+      const last = list.length ? list[list.length - 1].sec : null;
+      if (heart.mode !== 'sim') {
+        list.push({ at: new Date().toISOString(), sec: Math.round(avg) });
+        try { localStorage.setItem(COOL_KEY, JSON.stringify(list.slice(-60))); } catch { /* 無痕模式不能存就算了 */ }
+      }
+      return last;
+    }
+
     function updateHeartHUD(now) {
       const $ = (id) => document.getElementById(id), live = heart.fresh(now), z = reactor.zone;
       $('hrPanel').classList.toggle('hidden', !heart.on);
@@ -2941,10 +3111,11 @@
       $('hrZone').style.background = live ? z.color : '#f5e6c8';
       $('hrZone').style.color = live && z.at >= 0.8 ? '#fffaf0' : '#1d2440';
       $('hrHeart').style.transform = `scale(${live ? 1 + 0.35 * Math.exp(-beatPhase * 6) : 1})`;
-      const cool = reactor.phase === 'cool';
-      $('hrFill').style.width = `${!live ? 0 : cool ? clamp(reactor.drop / COOL_DROP, 0, 1) * 100 : clamp((reactor.ratio - 0.4) / 0.6, 0, 1) * 100}%`;
+      const scripted = state.running && state.goalType === 'heart', src = scripted ? director : reactor, cool = src.phase === 'cool';
+      $('hrFill').style.width = `${!live ? 0 : cool ? clamp(src.drop / COOL_DROP, 0, 1) * 100 : clamp((reactor.ratio - 0.4) / 0.6, 0, 1) * 100}%`;
       $('hrFill').style.backgroundColor = cool ? '#3a8fb7' : z.color;
-      $('hrTip').textContent = !live ? '沒有心率時，遊戲照常進行'
+      $('hrTip').textContent = !live ? (scripted ? '沒有心率時，改看時間推進' : '沒有心率時，遊戲照常進行')
+        : scripted ? (cool ? `已降 ${director.drop} / ${COOL_DROP} 下，站著喘也算` : `本回合目標 ${Math.ceil(maxHeartRate() * director.target)}，喘但還能講短句`)
         : cool ? (reactor.ratio >= 0.9 ? '太熱了，慢下來。' : '') + `放慢散熱：已降 ${Math.max(0, reactor.drop)} / ${COOL_DROP} 下`
         : reactor.phase === 'ready' ? '衝擊波就緒，跑起來就發射'
         : reactor.rest > 0 ? '衝擊波冷卻中' : `心率到 ${Math.ceil(maxHeartRate() * 0.75)} 撐 15 秒，開啟散熱衝擊波`;
@@ -2957,7 +3128,7 @@
       gCtx.save();
       gCtx.globalAlpha = 0.3 + 0.4 * k;
       const R = u * (0.8 + 0.18 * k);
-      oval(gCtx, X(combat.p.x), Y(combat.p.y), R, R, reactor.phase === 'ready' ? '#7fe0d0' : reactor.zone.color);
+      oval(gCtx, X(combat.p.x), Y(combat.p.y), R, R, reactor.phase === 'ready' || (state.goalType === 'heart' && director.phase === 'strike') ? '#7fe0d0' : reactor.zone.color);
       gCtx.restore();
     }
 
@@ -3463,14 +3634,36 @@
       gCtx.restore();
     }
 
+    // 心率回合的首領護盾：越接近破盾，裂痕越多
+    function drawBossShield() {
+      const b = combat.boss;
+      if (!b || !b.locked) return;
+      const x = X(b.x), y = Y(b.y), R = b.r * field.S * 1.5, k = director.part, t = performance.now() * 0.001;
+      const hex = Array.from({ length: 6 }, (_, i) => [x + Math.cos(i / 6 * TAU + t * 0.25) * R, y + Math.sin(i / 6 * TAU + t * 0.25) * R]);
+      gCtx.save();
+      gCtx.globalAlpha = 0.28; poly(gCtx, hex, '#7fc4d0'); gCtx.globalAlpha = 1;
+      gCtx.lineJoin = 'round';
+      for (const [c, w] of [[NAVY, 1.5], ['#7fe0d0', 0.7]]) {
+        gCtx.strokeStyle = c; gCtx.lineWidth = field.S * w;
+        gCtx.beginPath(); hex.forEach(([a, d], i) => gCtx[i ? 'lineTo' : 'moveTo'](a, d)); gCtx.closePath(); gCtx.stroke();
+      }
+      gCtx.strokeStyle = '#fff8e7'; gCtx.lineWidth = field.S * 0.6; gCtx.beginPath();
+      for (let i = 0; i < Math.floor(k * 8); i++) {
+        const a = i * 2.4 + t * 0.25, p = (q, o) => [x + Math.cos(a + o) * R * q, y + Math.sin(a + o) * R * q];
+        gCtx.moveTo(...p(0.86, 0)); gCtx.lineTo(...p(0.66, 0.12)); gCtx.lineTo(...p(0.52, -0.06)); gCtx.lineTo(...p(0.3, 0.1));
+      }
+      gCtx.stroke();
+      gCtx.restore();
+    }
+
     function drawBossBar() {
       const b = combat.boss;
       if (!b) return;
-      const x = field.x + field.w * 0.1, w = field.w * 0.8, y = 34, k = Math.max(0, b.hp / b.maxHp);
+      const x = field.x + field.w * 0.1, w = field.w * 0.8, y = 34, k = b.locked ? 1 - director.part : Math.max(0, b.hp / b.maxHp);
       gCtx.font = '900 16px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
-      const label = `首領　${b.name}`, lw = gCtx.measureText(label).width + 28;
+      const label = b.locked ? `護盾　${b.name}` : b.stun ? `癱瘓　${b.name}` : `首領　${b.name}`, lw = gCtx.measureText(label).width + 28;
       gCtx.fillStyle = NAVY; gCtx.fillRect(x + 1, y + 1, w + 8, 24); gCtx.fillRect(x - 4, y - 4, w + 8, 24);
-      gCtx.fillStyle = '#fff8e7'; gCtx.fillRect(x, y, w, 16); gCtx.fillStyle = '#d9452f'; gCtx.fillRect(x, y, w * k, 16); gCtx.fillStyle = '#ee8f7c'; gCtx.fillRect(x, y + 2, w * k, 3);
+      gCtx.fillStyle = '#fff8e7'; gCtx.fillRect(x, y, w, 16); gCtx.fillStyle = b.locked ? '#3a8fb7' : '#d9452f'; gCtx.fillRect(x, y, w * k, 16); gCtx.fillStyle = b.locked ? '#7fc4d0' : '#ee8f7c'; gCtx.fillRect(x, y + 2, w * k, 3);
       gCtx.fillStyle = NAVY; gCtx.fillRect(x + 4, y - 30, lw, 30); gCtx.fillStyle = '#f5b82e'; gCtx.fillRect(x + 7, y - 27, lw - 6, 24);
       gCtx.fillStyle = NAVY; gCtx.fillText(label, x + 18, y - 9);
     }
@@ -3893,6 +4086,22 @@
           { label: '1000 步千步', val: 1000 }
         ]
       },
+      heart: {
+        name: '心率回合',
+        icon: '❤️‍🔥',
+        prompt: '衝刺 → 散熱 → 反擊：',
+        unit: '回合',
+        defaultVal: 4,
+        min: 1,
+        max: 8,
+        step: 1,
+        presets: [
+          { label: '1 回合試玩', val: 1 },
+          { label: '2 回合短打', val: 2 },
+          { label: '4 回合標準', val: 4 },
+          { label: '6 回合加長', val: 6 }
+        ]
+      },
       endless: {
         name: '無盡心流',
         icon: '♾️',
@@ -3906,6 +4115,9 @@
     function getGoalProgressInfo() {
       if (state.goalType === 'endless' || state.goalTarget <= 0) {
         return { ratio: 0, currentText: '', targetText: '' };
+      }
+      if (state.goalType === 'heart') {
+        return { ratio: director.progress, currentText: `第 ${director.round}`, targetText: `${state.goalTarget} 回合` };
       }
       if (state.goalType === 'time') {
         const ratio = Math.min(1, state.elapsed / Math.max(1, state.duration));
@@ -3937,8 +4149,8 @@
       if (!state.running) return;
 
       // 只有真的在跑才計時，停下來會暫停
-      const moving = tracker.moving;
-      if (moving) state.elapsed += dt;
+      const moving = tracker.moving, scripted = state.goalType === 'heart';
+      if (moving || (scripted && director.phase === 'cool')) state.elapsed += dt;   // 心率回合的休息也算運動時間
 
       // 倒數計時（僅限時間目標模式）
       if (moving && state.goalType === 'time' && state.duration > 0) {
@@ -3948,12 +4160,12 @@
       // 目標進度里程碑與達成判定
       if (state.goalType !== 'endless') {
         const { ratio } = getGoalProgressInfo();
-        if (!state.goalMilestone50 && ratio >= 0.5 && ratio < 1) {
+        if (!scripted && !state.goalMilestone50 && ratio >= 0.5 && ratio < 1) {
           state.goalMilestone50 = true;
           audio.playOrb(true);
           spawnFloatingText('🔥 目標達成 50%！氣勢正旺！', '#d3e38f', 50, 34);
         }
-        if (!state.goalMilestone80 && ratio >= 0.8 && ratio < 1) {
+        if (!scripted && !state.goalMilestone80 && ratio >= 0.8 && ratio < 1) {
           state.goalMilestone80 = true;
           audio.playOrb(true);
           spawnFloatingText('⚡ 最後 20% 衝刺！快達標了！', '#ffd45e', 50, 34);
@@ -4031,7 +4243,7 @@
 
       // 突發微挑戰（變動獎勵機制）
       const banner = document.getElementById('challengeBanner');
-      if (!state.challengeActive && state.elapsed >= state.nextChallengeAt) {
+      if (!scripted && !state.challengeActive && state.elapsed >= state.nextChallengeAt) {
         state.challengeActive = true;
         state.challengeTargetSpm = state.targetBpm > 0 ? state.targetBpm - 10 : 130;
         state.challengeProgress = 0;
@@ -4058,6 +4270,7 @@
       }
 
       updateHeart(dt, now, moving);
+      if (scripted) updateDirector(dt, now, moving);
       combat.update(dt, spm, moving, state.overdrive, currentSteer(dt));
 
       state.shake *= Math.pow(0.002, dt);
@@ -4162,6 +4375,7 @@
       gCtx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
       drawItems();
       combat.enemies.forEach(drawEnemy);
+      drawBossShield();
       drawBullets();
       drawBeam();
       drawHeartGlow();
@@ -4182,14 +4396,15 @@
       }
       drawFrame();
       drawBossBar();
-      if (state.running && !tracker.moving && state.elapsed > 0) {
+      const resting = state.goalType === 'heart' && (director.phase === 'cool' || director.phase === 'gap');
+      if (state.running && !tracker.moving && state.elapsed > 0 && !resting) {
         gCtx.fillStyle = 'rgba(26,20,80,0.35)'; gCtx.fillRect(field.x, 0, field.w, h);
         const bw = Math.min(field.w * 0.86, 380), bx = field.x + (field.w - bw) / 2, by = h * 0.46 - 38;
         gCtx.fillStyle = NAVY; gCtx.fillRect(bx, by, bw + 6, 70); gCtx.fillRect(bx - 4, by - 4, bw + 8, 72); gCtx.fillStyle = '#ffd45e'; gCtx.fillRect(bx, by, bw, 64);
         gCtx.textAlign = 'center';
         gCtx.fillStyle = NAVY;
         gCtx.font = `900 ${Math.round(bw / 16)}px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif`;
-        gCtx.fillText('戰場暫停，跑起來就繼續', field.x + field.w / 2, by + 40);
+        gCtx.fillText(state.goalType === 'heart' && director.phase === 'strike' ? '能量滿了，準備好就起跑' : '戰場暫停，跑起來就繼續', field.x + field.w / 2, by + 40);
         gCtx.textAlign = 'left';
       }
       gCtx.restore();
@@ -4245,6 +4460,8 @@
       beatJudge.reset();
       combat.reset();
       reactor.reset();
+      director.reset(state.goalType === 'heart' ? state.goalTarget : 4);
+      if (state.goalType === 'heart') combat.script = { pace: 0.6 };
       audio.boss = false;
       audio.stopMusic();
       bodySteer.reset();
@@ -4254,7 +4471,9 @@
       fx.levelFlash = fx.hurtFlash = fx.bombFlash = 0;
       tracker.heightCm = state.heightCm;
       document.getElementById('dopamineWrap').classList.remove('overdrive-active');
-      document.getElementById('challengeBanner').classList.remove('show');
+      const banner = document.getElementById('challengeBanner');
+      banner.classList.remove('show', 'phase');
+      delete banner.dataset.phase;
 
       const cfg = GOAL_CONFIGS[state.goalType];
       document.getElementById('modeLabel').textContent =
@@ -4282,6 +4501,7 @@
     }
 
     let starting = false;
+    let pickedBpm = state.targetBpm;   // 選單上選的節拍
     async function startGame(useCamera) {
       if (starting) return; // 防止連點重複開鏡頭
       starting = true;
@@ -4296,6 +4516,12 @@
         const cfg = GOAL_CONFIGS[state.goalType];
         const rawVal = parseFloat(document.getElementById('goalTargetInput').value);
         state.goalTarget = isNaN(rawVal) ? cfg.defaultVal : Math.max(cfg.min, Math.min(cfg.max, rawVal));
+      }
+      // 心率回合要自己忽快忽慢，固定節拍會打架，所以改自由配速
+      state.targetBpm = state.goalType === 'heart' ? 0 : pickedBpm;
+      if (state.goalType === 'heart') {
+        state.goalTarget = Math.round(state.goalTarget);
+        if (!heart.on) showToast('還沒接心率，這場改用時間推進回合', 5000);
       }
       state.isDemo = !useCamera;
 
@@ -4351,6 +4577,11 @@
         document.getElementById('sumWave').textContent = `${reactor.waves} 次 / ${reactor.best ? Math.round(reactor.best) + ' 秒' : '--'}`;
       }
 
+      document.getElementById('challengeBanner').classList.remove('show');
+      const scripted = state.goalType === 'heart', secs = director.cools.filter(v => v !== null);
+      document.getElementById('sumWaveLabel').textContent = scripted ? '每回合散熱秒數' : '熱血衝擊波 / 最快散熱';
+      if (scripted) document.getElementById('sumWave').textContent = director.cools.map(v => v === null ? '--' : Math.round(v)).join('・') || '--';
+
       const badgeEl = document.getElementById('sumGoalBadge');
       const cfg = GOAL_CONFIGS[state.goalType];
       if (state.goalType === 'endless') {
@@ -4364,6 +4595,11 @@
         const pct = Math.min(99, Math.round(ratio * 100));
         badgeEl.className = 'goal-badge partial';
         badgeEl.textContent = `💪 ${cfg.name}進度：${pct}%（目標 ${state.goalTarget} ${cfg.unit}）`;
+      }
+
+      if (scripted && secs.length) {
+        const avg = secs.reduce((a, b) => a + b, 0) / secs.length, last = saveCooling(avg);
+        badgeEl.textContent += `　平均散熱 ${Math.round(avg)} 秒` + (last !== null && heart.mode !== 'sim' ? `（上次 ${last} 秒）` : '');
       }
 
       document.getElementById('summarySubtitle').textContent =
@@ -4400,6 +4636,7 @@
         chip.className = 'goal-preset-chip' + (Number(state.goalTarget) === p.val ? ' active' : '');
         chip.textContent = p.label;
         chip.addEventListener('click', () => {
+          goalTouched = true;
           state.goalTarget = p.val;
           input.value = p.val;
           presetsWrap.querySelectorAll('.goal-preset-chip').forEach(c => c.classList.remove('active'));
@@ -4409,18 +4646,21 @@
       });
     }
 
+    let goalTouched = false;
+    function selectGoal(type) {
+      document.querySelectorAll('.goal-type-btn').forEach(b => b.classList.toggle('active', b.dataset.goal === type));
+      state.goalType = type;
+      state.goalTarget = GOAL_CONFIGS[type].defaultVal;
+      document.querySelector('.bpm-selector-wrap').style.display = type === 'heart' ? 'none' : '';   // 心率回合一律自由配速
+      renderGoalConfigUI();
+    }
     document.querySelectorAll('.goal-type-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.goal-type-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        state.goalType = btn.dataset.goal;
-        state.goalTarget = GOAL_CONFIGS[state.goalType].defaultVal;
-        renderGoalConfigUI();
-      });
+      btn.addEventListener('click', () => { goalTouched = true; selectGoal(btn.dataset.goal); });
     });
 
     document.getElementById('goalTargetInput').addEventListener('input', (e) => {
       const val = parseFloat(e.target.value);
+      goalTouched = true;
       if (!isNaN(val) && val > 0) {
         state.goalTarget = val;
         document.querySelectorAll('.goal-preset-chip').forEach(c => c.classList.remove('active'));
@@ -4435,7 +4675,7 @@
       btn.addEventListener('click', () => {
         document.querySelectorAll('.bpm-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-        state.targetBpm = Number(btn.dataset.bpm);
+        pickedBpm = Number(btn.dataset.bpm);
       });
     });
 
@@ -4448,6 +4688,8 @@
       $('hrSimBtn').classList.toggle('hidden', m !== 'off' && m !== 'sim');
       $('ageWrap').classList.toggle('hidden', m === 'off');
       $('hrStatus').textContent = { off: '', connecting: '連線中…', live: '✅ 已連線', retry: '重新連線中…', sim: '' }[m];
+      // 接上心率又還沒自己選目標，就直接幫忙選心率回合
+      if ((m === 'live' || m === 'sim') && !state.running && !goalTouched && state.goalType === 'time') selectGoal('heart');
       updateHeartHUD(performance.now());
     };
     document.getElementById('hrConnectBtn').addEventListener('click', async () => {
