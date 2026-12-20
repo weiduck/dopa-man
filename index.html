@@ -954,18 +954,18 @@
     .now-playing b { font-size: 18px; line-height: 1.25; font-weight: 900; }
     .now-playing span { font-size: 13px; line-height: 1.25; font-weight: 700; color: #2c6490; }
     .now-playing span:empty { display: none; }
-    .lyric { position: absolute; left: 50%; top: 66px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; max-width: min(60vw, 900px); pointer-events: none; }
+    /* 歌詞：半透明浮在畫面正中央，不跳動，只淡入；不擋點擊 */
+    .lyric { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: max-content; max-width: min(46vw, 1000px); pointer-events: none; }
     .lyric.hidden { display: none; }
-    .lyric p { margin: 0; padding: 2px 16px; background: #1d2440; color: #ffd84a; border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); font-size: clamp(20px, 2.4vw, 32px); line-height: 1.25; font-weight: 900; text-align: center; overflow-wrap: anywhere; }
-    .lyric p.long { font-size: clamp(16px, 1.6vw, 22px); }
-    .lyric p:empty { visibility: hidden; }
-    .lyric p.pop { animation: ly-pop 0.28s cubic-bezier(0.2, 1.6, 0.4, 1); }
-    .lyric button { flex: none; pointer-events: auto; padding: 3px 7px; font-family: inherit; font-size: 12px; line-height: 1.2; font-weight: 900; background: #fffaf0; color: var(--ink); border: 2px solid var(--ink); cursor: pointer; opacity: 0.8; }
-    @keyframes ly-pop { from { transform: scale(0.82); } to { transform: scale(1); } }
-    @media (min-width: 980px) { .lyric:not(.hidden) ~ .challenge-banner { top: 196px !important; } }
+    .lyric p { margin: 0; opacity: 0.6; color: #fffaf0; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; font-size: clamp(28px, 3.8vw, 54px); line-height: 1.3; font-weight: 900; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+    .lyric p.long { font-size: clamp(22px, 2.6vw, 38px); }
+    .lyric p.in { animation: ly-in 0.35s ease-out; }
+    @keyframes ly-in { from { opacity: 0; } }
     @media (max-width: 979px) { .lyric { max-width: calc(100vw - 376px); } }
     @media (max-width: 639px) { .lyric { display: none; } }
-    @media (prefers-reduced-motion: reduce) { .lyric p { animation: none !important; } }
+    .now-playing > .ly-shift { flex: none; display: flex; gap: 4px; }
+    .now-playing > .ly-shift.hidden { display: none; }
+    .ly-shift button { pointer-events: auto; padding: 3px 6px; font-family: inherit; font-size: 12px; line-height: 1.2; font-weight: 900; background: #fffaf0; color: var(--ink); border: 2px solid var(--ink); cursor: pointer; }
     .now-playing.fresh { animation: np-in 0.5s cubic-bezier(0.2, 1.5, 0.4, 1); }
     @keyframes np-in { from { transform: translate(-50%, -90px); } }
     @keyframes np-spin { to { transform: rotate(360deg); } }
@@ -1160,8 +1160,8 @@
         </div>
       </div>
     </div>
-    <div class="now-playing hidden" id="nowPlaying"><i></i><div><b id="npTitle"></b><span id="npArtist"></span></div></div>
-    <div class="lyric hidden" id="lyric"><button id="lyEarly" title="歌詞太慢時按，提早半秒">提早</button><p id="lyLine"></p><button id="lyLate" title="歌詞太快時按，延後半秒">延後</button></div>
+    <div class="now-playing hidden" id="nowPlaying"><i></i><div><b id="npTitle"></b><span id="npArtist"></span></div><div class="ly-shift hidden" id="lyShift"><button id="lyEarly" title="歌詞太慢時按，提早半秒">歌詞提早</button><button id="lyLate" title="歌詞太快時按，延後半秒">延後</button></div></div>
+    <div class="lyric hidden" id="lyric"><p id="lyLine"></p></div>
     <div class="challenge-banner" id="challengeBanner">🔥 突發衝刺挑戰！</div>
   </div>
 
@@ -4175,17 +4175,14 @@
       const id = lyrics.show && dj.on && dj.now?.state === 'playing' && dj.songs.some(s => s.id === dj.now.id) ? dj.now.id : '';
       if (id && id !== lyrics.id) lyrics.load(id);
       const box = document.getElementById('lyric'), p = document.getElementById('lyLine');
-      box.classList.toggle('hidden', !id || !state.running || !lyrics.lines.length);
+      const off = !id || !state.running || !lyrics.lines.length;
+      box.classList.toggle('hidden', off);
+      document.getElementById('lyShift').classList.toggle('hidden', off);
       const line = id && !dj.switching ? lyrics.at(dj.position) : '';
       if (p.textContent === line) return;
       p.textContent = line;
       p.classList.toggle('long', [...line].reduce((n, c) => n + (c > '\u2e80' ? 2 : 1), 0) > 36);
-      popLyric();
-    }
-    function popLyric() {        // 換句和落拍時彈一下
-      const p = document.getElementById('lyLine');
-      if (!p.textContent) return;
-      p.classList.remove('pop'); void p.offsetWidth; p.classList.add('pop');
+      p.classList.remove('in'); void p.offsetWidth; p.classList.add('in');   // 換句時淡入，不跟拍子跳
     }
 
     // 目前播放的音樂：BPM 和來源。用自己的歌就顯示抓到的 BPM，否則是遊戲配樂的
@@ -4242,7 +4239,6 @@
       combat.gait = groove.gait;
       if (!beat) return;
       fx.beat = groove.amp;
-      if (!document.getElementById('lyric').classList.contains('hidden')) popLyric();
       if (!state.targetBpm) pulseBeatDot();     // 有固定節拍時由節拍時鐘閃燈
       if (!go) return;
       combat.pulse = true;
@@ -4985,7 +4981,7 @@
     function drawBossBar() {
       const b = combat.boss;
       if (!b) return;
-      const x = field.x + field.w * 0.1, w = field.w * 0.8, y = document.getElementById('nowPlaying').classList.contains('hidden') ? 34 : document.getElementById('lyric').classList.contains('hidden') ? 86 : 166, k = b.locked ? 1 - director.part : Math.max(0, b.hp / b.maxHp);
+      const x = field.x + field.w * 0.1, w = field.w * 0.8, y = document.getElementById('nowPlaying').classList.contains('hidden') ? 34 : 86, k = b.locked ? 1 - director.part : Math.max(0, b.hp / b.maxHp);
       gCtx.font = '900 16px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
       const label = b.locked ? `護盾　${b.name}` : b.stun ? `癱瘓　${b.name}` : `首領　${b.name}`, lw = gCtx.measureText(label).width + 28;
       gCtx.fillStyle = NAVY; gCtx.fillRect(x + 1, y + 1, w + 8, 24); gCtx.fillRect(x - 4, y - 4, w + 8, 24);
