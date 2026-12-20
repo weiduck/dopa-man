@@ -918,6 +918,17 @@
     .float-msg { font-size: 30px; font-weight: 900; text-shadow: none; -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill; }
     .toast-msg, .demo-hint { background: #ffd45e; color: var(--ink); border: 3px solid var(--ink); border-radius: 0; box-shadow: 5px 5px 0 var(--ink); font-weight: 900; }
     .demo-hint { white-space: nowrap; }
+    .hr-row { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; font-size: 13px; font-weight: 700; }
+    .hr-row .bpm-btn { cursor: pointer; }
+    .hr-row input { width: 62px; padding: 6px 8px; text-align: center; font-weight: 700; background: #fffaf0; color: var(--ink); border: 2.5px solid var(--ink); }
+    .hr-row .hidden, .hr-panel.hidden, .summary-item.hidden { display: none; }
+    .hr-panel { width: 100%; padding: 8px 14px; }
+    .hr-panel .bar-track { height: 11px; }
+    .hr-main { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; font-size: 13px; font-weight: 900; }
+    .hr-main .timer-text { font-size: 28px; }
+    .hr-main #hrZone { margin-left: auto; white-space: nowrap; padding: 1px 8px; border: 2.5px solid var(--ink); }
+    .hr-heart { font-size: 20px; display: inline-block; }
+    .hr-tip { margin-top: 5px; font-size: 12px; font-weight: 700; }
     .challenge-banner { background: #d9452f; color: #fffaf0; border: 4px solid var(--ink); border-radius: 0; box-shadow: 6px 6px 0 var(--ink); }
     .beat-dot { background: #d9452f; border: 2.5px solid var(--ink); box-shadow: none; }
     .beat-dot.pulse { background: #f5b82e; box-shadow: none; }
@@ -1051,6 +1062,17 @@
           </div>
         </div>
 
+        <!-- 心率反應爐（接上心率裝置才出現） -->
+        <div class="glass-panel hr-panel hidden" id="hrPanel">
+          <div class="hr-main">
+            <span class="hr-heart" id="hrHeart">❤️</span>
+            <span class="timer-text" id="hrVal">--</span><span id="hrUnit">BPM</span>
+            <span id="hrZone">等待心率</span>
+          </div>
+          <div class="bar-track"><div class="mini-fill" id="hrFill"></div></div>
+          <div class="hr-tip" id="hrTip"></div>
+        </div>
+
         <!-- BPM 節拍同步指示列 -->
         <div class="glass-panel bpm-sync-bar hidden" id="bpmSyncBar">
           <div class="beat-pulse-wrap">
@@ -1138,6 +1160,13 @@
         </div>
       </div>
 
+      <div class="hr-row">
+        <button class="bpm-btn" id="hrConnectBtn">⌚ 連接心率</button>
+        <button class="bpm-btn" id="hrSimBtn">用模擬心率試玩</button>
+        <label id="ageWrap" class="hidden">年齡：<input type="number" id="ageInput" value="35" min="10" max="90" /></label>
+        <span id="hrStatus"></span>
+      </div>
+
       <div class="bpm-selector-wrap">
         <div class="bpm-selector-label">🎵 音樂節拍（BPM）同步訓練模式</div>
         <div class="bpm-selector">
@@ -1156,6 +1185,7 @@
 
       <div class="tips-box">
         🕹️ <strong>操控：</strong><strong>舉左手往左飛，舉右手往右飛</strong>（手舉到臉的高度，腳繼續跑）；放下就自動閃彈、對準敵機。鍵盤用 ← →。<br>
+        ❤️ <strong>心率反應爐（可不接）：</strong>心率越高傷害越高；衝高後放慢，讓心率降 12 下，就能放熱血衝擊波。Apple Watch 要先裝心率轉播 App。心率只在這個瀏覽器裡用。不舒服就停。<br>
         💡 <strong>最佳追蹤姿勢：</strong>站在 MacBook 前約 1～1.5 公尺處，讓頭部、雙肩與手肘完整入鏡。所有影像皆在瀏覽器本地即時運算，<strong>絕不上傳任何畫面</strong>。
       </div>
     </div>
@@ -1202,6 +1232,14 @@
         <div class="summary-item">
           <div class="label-xs">節拍同步 / 對稱</div>
           <div class="val" id="sumSym" style="font-size:18px;">--%</div>
+        </div>
+        <div class="summary-item hidden" data-hr>
+          <div class="label-xs" id="sumHrLabel">平均 / 最高心率</div>
+          <div class="val" id="sumHr">--</div>
+        </div>
+        <div class="summary-item hidden" data-hr>
+          <div class="label-xs">熱血衝擊波 / 最快散熱</div>
+          <div class="val" id="sumWave" style="font-size:18px;">--</div>
         </div>
       </div>
 
@@ -2264,6 +2302,7 @@
         this.stepNo = 0;
         this.drops = 0;
         this.beam = false;
+        this.heat = 1;          // 心率反應爐的傷害倍率，沒接心率就是 1
       }
 
       waveSquads() { return Math.min(7, 2 + this.wave); }
@@ -2272,7 +2311,7 @@
       static effortOf(spm) { return clamp((spm - 90) / 90, 0, 1); }
 
       get firepower() {
-        return (1 + (this.level - 1) * 0.4) * (0.4 + this.effort * 1.25) * (this.overheat > 0 ? 0.5 : 1);
+        return (1 + (this.level - 1) * 0.4) * (0.4 + this.effort * 1.25) * (this.overheat > 0 ? 0.5 : 1) * this.heat;
       }
 
       get boss() { return this.enemies.find(e => e.kind === 'boss' && !e.dead) || null; }
@@ -2717,6 +2756,210 @@
       challengeDuration: 5,
       nextChallengeAt: 15
     };
+
+    // =========================================================================
+    // 3a. 心率：標準藍牙心率服務（心率帶，或用轉播 App 的 Apple Watch）
+    // =========================================================================
+    // 藍牙心率封包：第 0 位元 = 心率是否 16 位元，第 1、2 位元 = 有沒有貼緊皮膚
+    function parseHeartRate(v) {
+      if (v.byteLength < 2) return 0;
+      const f = v.getUint8(0);
+      if ((f & 6) === 4) return 0;                       // 支援接觸偵測，但沒貼緊
+      if (f & 1) return v.byteLength >= 3 ? v.getUint16(1, true) : 0;
+      return v.getUint8(1);
+    }
+
+    class HeartLink {
+      constructor() {
+        this.mode = 'off';      // off | connecting | live | retry | sim
+        this.bpm = 0;
+        this.lastAt = 0;
+        this.device = null;
+        this.token = 0;         // 斷線或換裝置後，舊的連線流程自動作廢
+        this.onChange = () => {};
+        this.onData = (e) => {
+          const b = parseHeartRate(e.target.value);
+          if (b >= 30 && b <= 240) { this.bpm = b; this.lastAt = performance.now(); }
+        };
+        this.onLost = () => { if (this.device) this.reconnect(this.token); };
+      }
+
+      get on() { return this.mode !== 'off'; }
+      // 10 秒沒有新數字就當作沒訊號，不拿舊心率算
+      fresh(now) { return this.bpm > 0 && (this.mode === 'sim' || (this.mode === 'live' && now - this.lastAt < 10000)); }
+      set(mode) { this.mode = mode; this.onChange(); }
+
+      async connect() {
+        if (!navigator.bluetooth) throw new Error('unsupported');
+        const device = await navigator.bluetooth.requestDevice({ filters: [{ services: ['heart_rate'] }] });
+        this.disconnect();
+        const token = this.token;
+        this.device = device;
+        device.addEventListener('gattserverdisconnected', this.onLost);
+        this.set('connecting');
+        try { await this.open(token); } catch (err) {
+          if (token === this.token) this.disconnect();
+          throw err;
+        }
+      }
+
+      async open(token) {
+        const device = this.device;
+        const server = await device.gatt.connect();
+        const ch = await (await server.getPrimaryService('heart_rate')).getCharacteristic('heart_rate_measurement');
+        if (token !== this.token) { device.gatt.disconnect(); return; }
+        if (this.ch) this.ch.removeEventListener('characteristicvaluechanged', this.onData);
+        this.ch = ch;
+        ch.addEventListener('characteristicvaluechanged', this.onData);
+        await ch.startNotifications();
+        if (token === this.token) this.set('live');
+      }
+
+      async reconnect(token) {
+        if (this.mode === 'retry' || this.mode === 'connecting') return;
+        this.set('retry');
+        for (let wait = 1000; token === this.token; wait = Math.min(8000, wait * 2)) {
+          await new Promise(ok => setTimeout(ok, wait));
+          if (token !== this.token) return;
+          try { await this.open(token); return; } catch { /* 下一輪再試 */ }
+        }
+      }
+
+      disconnect() {
+        this.token++;
+        const d = this.device;
+        this.device = null;
+        if (this.ch) this.ch.removeEventListener('characteristicvaluechanged', this.onData);
+        this.ch = null;
+        this.bpm = 0;
+        if (d) {
+          d.removeEventListener('gattserverdisconnected', this.onLost);
+          if (d.gatt.connected) d.gatt.disconnect();
+        }
+        this.set('off');
+      }
+
+      simulate() { this.disconnect(); this.simBpm = this.bpm = 78; this.set('sim'); }
+
+      // 模擬心率：跟著步頻慢慢升、停下來慢慢降
+      tickSim(dt, effort, moving, max) {
+        if (this.mode !== 'sim') return;
+        const want = moving ? max * (0.55 + effort * 0.4) : 78;
+        this.simBpm += (want - this.simBpm) * (1 - Math.exp(-dt / (want > this.simBpm ? 22 : 40)));
+        this.bpm = Math.round(this.simBpm);
+      }
+    }
+
+    const HEAT_ZONES = [
+      { at: 0,    name: '暖機', bonus: 0,    color: '#7fe0d0' },
+      { at: 0.6,  name: '點火', bonus: 0.1,  color: '#f5b82e' },
+      { at: 0.7,  name: '熱血', bonus: 0.2,  color: '#e8833a' },
+      { at: 0.8,  name: '沸騰', bonus: 0.35, color: '#d9452f' },
+      { at: 0.9,  name: '過熱', bonus: 0.35, color: '#d9452f' }   // 不再加成，不鼓勵硬衝
+    ];
+    const COOL_DROP = 12;
+
+    // 心率反應爐：熱了加傷害；衝高後讓心率降 12 下，就放一次衝擊波
+    class HeartReactor {
+      constructor() { this.reset(); }
+      reset() {
+        this.phase = 'heat';    // heat 加熱 → cool 散熱 → ready 等你跑起來發射
+        this.hot = 0; this.rest = 0; this.peak = 0; this.coolT = 0;
+        this.waves = 0; this.best = 0;
+        this.sum = 0; this.time = 0; this.max = 0;
+        this.zone = HEAT_ZONES[0]; this.ratio = 0; this.drop = 0;
+      }
+      static maxOf(age) { return 208 - 0.7 * age; }
+
+      // bpm = 0 代表目前沒有可靠的心率：不加成、散熱進度原地保留。回傳 'cool' | 'ready' | 'wave' | null
+      update(dt, bpm, maxBpm, moving) {
+        if (!bpm) { this.zone = HEAT_ZONES[0]; this.ratio = 0; return null; }
+        this.ratio = bpm / maxBpm;
+        this.zone = HEAT_ZONES.filter(z => this.ratio >= z.at).pop();
+        this.sum += bpm * dt; this.time += dt; this.max = Math.max(this.max, bpm);
+        this.rest = Math.max(0, this.rest - dt);
+        if (this.phase === 'heat') {
+          this.hot = this.ratio >= 0.75 ? this.hot + dt : 0;
+          if (this.rest > 0 || this.hot < (this.ratio >= 0.9 ? 3 : 15)) return null;
+          this.phase = 'cool'; this.peak = bpm; this.coolT = 0; this.drop = 0;
+          return 'cool';
+        }
+        if (this.phase === 'cool') {
+          if (bpm >= this.peak) { this.peak = bpm; this.coolT = 0; }   // 還在衝，重新從最高點算
+          else this.coolT += dt;
+          this.drop = this.peak - bpm;
+          if (this.drop < COOL_DROP) return null;
+          this.best = this.best ? Math.min(this.best, this.coolT) : this.coolT;
+          this.phase = 'ready';
+          return 'ready';
+        }
+        if (!moving) return null;
+        this.phase = 'heat'; this.hot = 0; this.rest = 30; this.waves++;
+        return 'wave';
+      }
+    }
+
+    const heart = new HeartLink(), reactor = new HeartReactor();
+    let beatPhase = 0;          // 0～1，照真實心率跳
+
+    function maxHeartRate() {
+      return HeartReactor.maxOf(clamp(Number(document.getElementById('ageInput').value) || 35, 10, 90));
+    }
+
+    function updateHeart(dt, now, moving) {
+      if (!heart.on) { combat.heat = 1; return; }
+      const max = maxHeartRate();
+      heart.tickSim(dt, combat.effort, moving, max);
+      const bpm = heart.fresh(now) ? heart.bpm : 0;
+      const ev = reactor.update(dt, bpm, max, moving);
+      combat.heat = 1 + reactor.zone.bonus;
+      beatPhase = bpm ? (beatPhase + dt * bpm / 60) % 1 : 0;
+      if (ev === 'cool') {
+        spawnFloatingText('🌡️ 反應爐滿了！放慢腳步散熱', '#ffd45e', 50, 36);
+      } else if (ev === 'ready') {
+        audio.playOrb(true);
+        spawnFloatingText('💥 散熱完成！跑起來就發射', '#bfe9de', 50, 36);
+      } else if (ev === 'wave') {
+        audio.playBomb();
+        combat.bomb();
+        combat.shield = 100;
+        combat.overheat = 0;
+        fx.bombFlash = 1;
+        state.shake = 14;
+        state.score += 1000;
+        spawnFloatingText('❤️‍🔥 熱血衝擊波！護盾全滿 +1000', '#ffd45e', 50, 32);
+      }
+    }
+
+    function updateHeartHUD(now) {
+      const $ = (id) => document.getElementById(id), live = heart.fresh(now), z = reactor.zone;
+      $('hrPanel').classList.toggle('hidden', !heart.on);
+      if (!heart.on) return;
+      $('hrVal').textContent = live ? heart.bpm : '--';
+      $('hrUnit').textContent = heart.mode === 'sim' ? '模擬' : 'BPM';
+      $('hrZone').textContent = live ? z.name + (z.bonus ? ` 傷害+${Math.round(z.bonus * 100)}%` : '') : heart.mode === 'retry' ? '重新連線中' : '等待心率';
+      $('hrZone').style.background = live ? z.color : '#f5e6c8';
+      $('hrZone').style.color = live && z.at >= 0.8 ? '#fffaf0' : '#1d2440';
+      $('hrHeart').style.transform = `scale(${live ? 1 + 0.35 * Math.exp(-beatPhase * 6) : 1})`;
+      const cool = reactor.phase === 'cool';
+      $('hrFill').style.width = `${!live ? 0 : cool ? clamp(reactor.drop / COOL_DROP, 0, 1) * 100 : clamp((reactor.ratio - 0.4) / 0.6, 0, 1) * 100}%`;
+      $('hrFill').style.backgroundColor = cool ? '#3a8fb7' : z.color;
+      $('hrTip').textContent = !live ? '沒有心率時，遊戲照常進行'
+        : cool ? (reactor.ratio >= 0.9 ? '太熱了，慢下來。' : '') + `放慢散熱：已降 ${Math.max(0, reactor.drop)} / ${COOL_DROP} 下`
+        : reactor.phase === 'ready' ? '衝擊波就緒，跑起來就發射'
+        : reactor.rest > 0 ? '衝擊波冷卻中' : `心率到 ${Math.ceil(maxHeartRate() * 0.75)} 撐 15 秒，開啟散熱衝擊波`;
+    }
+
+    // 主角背後的光暈，跟著真實心跳一下一下亮
+    function drawHeartGlow() {
+      if (!state.running || !heart.fresh(performance.now()) || reactor.ratio < 0.6) return;
+      const u = field.S * (18 + combat.level * 1.25), k = Math.exp(-beatPhase * 4);
+      gCtx.save();
+      gCtx.globalAlpha = 0.3 + 0.4 * k;
+      const R = u * (0.8 + 0.18 * k);
+      oval(gCtx, X(combat.p.x), Y(combat.p.y), R, R, reactor.phase === 'ready' ? '#7fe0d0' : reactor.zone.color);
+      gCtx.restore();
+    }
 
     function resizeGame() {
       gameCanvas.width = window.innerWidth;
@@ -3814,6 +4057,7 @@
         }
       }
 
+      updateHeart(dt, now, moving);
       combat.update(dt, spm, moving, state.overdrive, currentSteer(dt));
 
       state.shake *= Math.pow(0.002, dt);
@@ -3890,6 +4134,8 @@
         document.getElementById('beatSyncRate').textContent = syncPct;
       }
 
+      updateHeartHUD(performance.now());
+
       const statusEl = document.getElementById('biomechStatus');
       if (tracker.cadence >= 155) {
         statusEl.textContent = '🔥 黃金高速步頻';
@@ -3918,6 +4164,7 @@
       combat.enemies.forEach(drawEnemy);
       drawBullets();
       drawBeam();
+      drawHeartGlow();
       drawHero();
       drawRings();
       state.particles.forEach(p => {
@@ -3997,6 +4244,7 @@
       tracker.resetMotion();
       beatJudge.reset();
       combat.reset();
+      reactor.reset();
       audio.boss = false;
       audio.stopMusic();
       bodySteer.reset();
@@ -4095,6 +4343,14 @@
         ? `${syncPct}% / ${avgSym}%`
         : `${avgSym}%`;
 
+      const hasHr = reactor.time > 0;
+      document.querySelectorAll('[data-hr]').forEach(el => el.classList.toggle('hidden', !hasHr));
+      if (hasHr) {
+        document.getElementById('sumHrLabel').textContent = heart.mode === 'sim' ? '平均 / 最高心率（模擬）' : '平均 / 最高心率';
+        document.getElementById('sumHr').textContent = `${Math.round(reactor.sum / reactor.time)} / ${reactor.max}`;
+        document.getElementById('sumWave').textContent = `${reactor.waves} 次 / ${reactor.best ? Math.round(reactor.best) + ' 秒' : '--'}`;
+      }
+
       const badgeEl = document.getElementById('sumGoalBadge');
       const cfg = GOAL_CONFIGS[state.goalType];
       if (state.goalType === 'endless') {
@@ -4181,6 +4437,29 @@
         btn.classList.add('active');
         state.targetBpm = Number(btn.dataset.bpm);
       });
+    });
+
+    // 心率裝置
+    heart.onChange = () => {
+      const m = heart.mode, $ = (id) => document.getElementById(id);
+      $('hrConnectBtn').textContent = m === 'off' || m === 'sim' ? '⌚ 連接心率' : '中斷心率';
+      $('hrConnectBtn').classList.toggle('active', m === 'live');
+      $('hrSimBtn').classList.toggle('active', m === 'sim');
+      $('hrSimBtn').classList.toggle('hidden', m !== 'off' && m !== 'sim');
+      $('ageWrap').classList.toggle('hidden', m === 'off');
+      $('hrStatus').textContent = { off: '', connecting: '連線中…', live: '✅ 已連線', retry: '重新連線中…', sim: '' }[m];
+      updateHeartHUD(performance.now());
+    };
+    document.getElementById('hrConnectBtn').addEventListener('click', async () => {
+      if (heart.on && heart.mode !== 'sim') { heart.disconnect(); return; }
+      try { await heart.connect(); } catch (err) {
+        if (err.message === 'unsupported') showToast('這個瀏覽器不能接藍牙心率，請改用電腦版 Chrome 或 Edge', 6000);
+        else if (err.name === 'NotFoundError') showToast('沒有選到裝置。先在手錶的轉播 App 按開始，再試一次', 6000);
+        else { console.warn('心率連線失敗：', err); showToast('心率連線失敗。確認轉播 App 開著，也沒有被別的裝置接走', 6000); }
+      }
+    });
+    document.getElementById('hrSimBtn').addEventListener('click', () => {
+      if (heart.mode === 'sim') heart.disconnect(); else heart.simulate();
     });
 
     document.getElementById('startCamBtn').addEventListener('click', () => startGame(true));
