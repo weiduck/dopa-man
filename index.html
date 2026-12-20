@@ -4671,9 +4671,9 @@
     renderGoalConfigUI();
 
     // BPM 節拍模式選擇按鈕
-    document.querySelectorAll('.bpm-btn').forEach(btn => {
+    document.querySelectorAll('.bpm-btn[data-bpm]').forEach(btn => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('.bpm-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.bpm-btn[data-bpm]').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         pickedBpm = Number(btn.dataset.bpm);
       });
