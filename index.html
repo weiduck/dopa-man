@@ -2638,7 +2638,7 @@
       { xp: 1200, name: '閃電戰將', unlock: '護盾加速回充', main: '#fff8e7', trim: '#2a9d8f', glow: '#5fd9c6' },
       { xp: 2100, name: '黃金戰神', unlock: '五向全武裝',   main: '#f5b82e', trim: '#2d3f66', glow: '#8ff0e0' }
     ];
-    const BOSS_NAMES = ['鋼顎挖掘王', '霜翼母機', '熔核巨兵', '星蝕之眼'];
+    const BOSS_NAMES = ['鐵鉗蟹王', '冰牙猛獁王', '熔岩龍王', '星環皇帝'];
     const STAGE_NAMES = ['碧海群島', '極地要塞', '熔岩裂谷', '星海前線'];
     const WEAPON_NAMES = { vulcan: '散射機砲', laser: '貫穿雷射' };
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -2838,7 +2838,7 @@
       }
 
       enemyFire(e) {
-        const aim = Math.atan2(this.p.y - e.y, this.p.x - e.x);
+        const p = this.p, aim = Math.atan2(p.y - e.y, p.x - e.x);
         const sp = 36 + Math.min(16, this.wave * 2);
         if (e.kind === 'scout') { this.enemyShot(e.x, e.y, aim, sp); e.shootIn = 99; return; }
         if (e.kind === 'tank') {
@@ -2857,8 +2857,20 @@
           const n = 14 + extra * 2, off = Math.random();
           for (let i = 0; i < n; i++) this.enemyShot(e.x, e.y, (i + off) / n * Math.PI * 2, sp * 0.8);
           e.shootIn = 1.35;
-        } else {                              // 兩翼直射
-          for (const s of [-1, 1]) for (let i = 0; i < 3; i++) this.enemyShot(e.x + s * 15, e.y + 3, Math.PI / 2 + s * (0.16 - i * 0.2), sp * (0.9 + i * 0.12), 1.8);
+        } else {                              // 每隻首領自己的招，都是六顆
+          const down = Math.PI / 2;
+          for (let i = 0; i < 6; i++) {
+            const s = i % 2 ? 1 : -1, k = i >> 1, c = i - 2.5, shot = (x, y, a, v, r = 1.6) => this.enemyShot(e.x + x, e.y + y, a, sp * v, r);
+            if (e.look === 0) shot(s * 23, 8, Math.atan2(p.y - e.y - 8, p.x - e.x - s * 23) + s * (0.17 + k * 0.2), 0.95);  // 蟹：兩鉗往外甩，中間有縫
+            else if (e.look === 1) shot(0, 22, down + Math.sin(i * 1.1 + e.volley) * 0.75, 0.75 + i * 0.09);               // 猛獁：長鼻掃射
+            else if (e.look === 2) shot(0, 16, aim + s * (0.2 + k * 0.07), 0.8 + k * 0.12);                             // 龍：火舌從兩邊夾
+            else if (e.look === 3) shot(0, 4, down + c * 0.36 + Math.sin(e.volley) * 0.3, i % 2 ? 1.05 : 0.8);          // 星環：兩層扇形
+            else if (e.look === 4) shot(c * 8, 14, down + c * 0.02, 0.85 + (i % 3) * 0.12);                             // 章魚：觸手齊射
+            else if (e.look === 5) shot(0, 8, down + c * 0.31, 0.95 - Math.abs(c) * 0.08);                              // 食人花：撒種子
+            else if (e.look === 6) shot((k - 1) * 24, 6 + (s + 1) * 4, down, 1.05);                                     // 鬼王：三道落雷
+            else if (e.look === 7) shot(s * 24, k * 5, down + s * (0.1 + k * 0.16), 0.9 + k * 0.1);                     // 鳳凰：雙翼交叉
+            else shot(s * 15, 3, down + s * (0.16 - k * 0.2), 0.9 + k * 0.12, 1.8);
+          }
           e.shootIn = 0.95;
         }
         if (rage) e.shootIn *= 0.75;
@@ -4648,6 +4660,8 @@
         audio.playLevelUp();
         spawnFloatingText(`🤖 鋼甲 Lv.${combat.level}：${data.unlock}`, data.glow, 50, 56);
       } else if (type === 'boss') {
+        data.look = scene.stage;              // 出場後就不換，中途換歌也還是同一隻
+        data.name = BOSS_LOOK[data.look];
         audio.boss = true;
         audio.playWarning();
         spawnFloatingText(`⚠️ WARNING　首領「${data.name}」`, '#f08a75', 50, 40);
@@ -5083,12 +5097,12 @@
       }
     }
     function machine(e, c1, c2, stage) {
-      const r = e.r * field.S, P = 2.4, m = e.model || 0;
-      return sprite(`e${e.kind}${m}${stage}${r.toFixed(1)}`, () => {
+      const r = e.r * field.S, P = 2.4;
+      return sprite(`e${e.kind}${stage}${r.toFixed(1)}`, () => {
         const cv = newCanvas(r * P * 2, r * P * 2), g = cv.getContext('2d'), dark = mix(c1, DUSK, 0.38);
         g.translate(cv.width / 2, cv.height / 2); g.scale(r, r);
         const both = (f) => { f(-1); f(1); };
-        if (stage >= STAGE_NAMES.length && e.kind !== 'boss') critter(g, e.kind, stage - STAGE_NAMES.length, c1, c2);
+        if (stage >= STAGE_NAMES.length) critter(g, e.kind, stage - STAGE_NAMES.length, c1, c2);
         else if (e.kind === 'scout') {          // 鐮翼偵察機
           plate(g, [[0.2, -0.5], [1.5, -0.95], [1.25, -0.2], [1.5, 0.95], [0.85, 0.35], [0.25, 0.4]], dark);
           plate(g, [[0.5, -0.45], [1.28, -0.72], [1.08, -0.15], [0.5, 0.1]], c1);
@@ -5099,40 +5113,174 @@
           both(s => { plate(g, [[s * 1.02, 0.1], [s * 1.34, 0.1], [s * 1.3, 1.35], [s * 1.06, 1.35]], '#98a0a6', false); lamp(g, s * 1.18, 1.35, 0.11, c2); });
           plate(g, [[0, -1.25], [0.75, -1], [1, -0.1], [0.75, 0.85], [0.3, 1.15], [0, 1.15]], c1);
           plate(g, [[0, -0.95], [0.4, -0.8], [0.5, -0.35], [0, -0.2]], mix(c1, '#fff8e7', 0.2));
-        } else if (m === 0) {                   // 鋼顎挖掘王：雙鑽臂、大鋼顎
-          both(s => {
-            plate(g, [[s * 0.7, -0.5], [s * 1.5, -0.75], [s * 1.75, -0.1], [s * 1.3, 0.25], [s * 0.7, 0.1]], '#3a6ea5', false);
-            for (let k = 0; k < 4; k++) plate(g, [[s * 1.5 - 0.36 + k * 0.08, 0.05 + k * 0.3], [s * 1.5 + 0.36 - k * 0.08, 0.05 + k * 0.3], [s * 1.5 + 0.2 - k * 0.06, 0.38 + k * 0.3], [s * 1.5 - 0.2 + k * 0.06, 0.38 + k * 0.3]], k % 2 ? '#e8833a' : '#f5b82e', false);
-          });
-          plate(g, [[0, -1.2], [0.6, -1.1], [1.1, -0.5], [1.05, 0.5], [0.6, 0.9], [0, 0.9]], '#d9452f');
-          plate(g, [[0, -0.95], [0.45, -0.85], [0.7, -0.35], [0, -0.25]], '#f5b82e');
-          plate(g, [[0, 0.62], [0.85, 0.45], [0.95, 0.95], [0.6, 1.2], [0, 1.1]], '#c9c8bd');
-          for (let k = -3; k <= 3; k++) poly(g, [[k * 0.24 - 0.1, 0.62], [k * 0.24 + 0.1, 0.62], [k * 0.24, 0.9]], '#fdf5e1');
-          both(s => lamp(g, s * 0.72, -0.72, 0.11, c2));
-        } else if (m === 1) {                   // 霜翼母機：一整片大翼
-          plate(g, [[0.2, -0.7], [1.2, -0.75], [2.1, 0.5], [1.5, 0.25], [1.3, 0.85], [0.9, 0.35], [0.6, 0.8], [0.2, 0.6]], '#3a6ea5');
-          plate(g, [[0.3, -0.55], [1.12, -0.6], [1.7, 0.1], [1, 0.02], [0.3, 0.15]], '#8fc4cb');
-          plate(g, [[0, -1.35], [0.4, -0.8], [0.62, 0.1], [0.35, 0.95], [0, 1.2]], '#fff8e7');
-          both(s => { for (let k = 0; k < 3; k++) lamp(g, s * (0.78 + k * 0.32), -0.3 + k * 0.14, 0.08, '#7fe0d0'); plate(g, [[s * 1.3, 0.2], [s * 1.46, 0.2], [s * 1.4, 1], [s * 1.34, 1]], '#f3f1e2', false); });
-        } else if (m === 2) {                   // 熔核巨兵：胸口是熔爐
-          both(s => { plate(g, [[s * 0.75, -0.85], [s * 1.5, -0.95], [s * 1.75, -0.3], [s * 1.2, 0.05], [s * 0.75, -0.1]], '#3a5f80', false); plate(g, [[s * 1.15, 0.05], [s * 1.7, -0.1], [s * 1.8, 0.85], [s * 1.5, 1.15], [s * 1.1, 0.8]], '#7fa3b5', false); lamp(g, s * 1.45, 0.98, 0.13, '#e8833a'); });
-          plate(g, [[0, -0.95], [0.7, -0.9], [1.05, -0.35], [0.8, 0.7], [0.4, 1.1], [0, 1.1]], '#2f4f70');
-          plate(g, [[0, -1.5], [0.35, -1.4], [0.48, -0.95], [0.25, -0.75], [0, -0.75]], '#d9e3d6');
-          for (const [w, c] of [[0.2, NAVY], [0.1, '#f5b82e']]) { g.strokeStyle = c; g.lineWidth = w; g.lineJoin = 'round'; g.beginPath(); for (const s of [-1, 1]) { g.moveTo(s * 0.25, 0.5); g.lineTo(s * 0.5, 0.35); g.lineTo(s * 0.6, 0.05); g.moveTo(s * 0.2, 0.65); g.lineTo(s * 0.3, 0.95); } g.stroke(); }
-          lamp(g, 0, 0.45, 0.3, '#e8833a');
-        } else {                                // 星蝕之眼：環繞尖刺的巨眼
-          for (let i = 0; i < 8; i++) { g.save(); g.rotate(i * TAU / 8 + 0.39); plate(g, [[0, -1.75], [0.16, -1.2], [0.22, -0.95], [0, -0.9]], '#2a9d8f'); g.restore(); }
-          oval(g, 0, 0, 1.2, 1.2, NAVY); oval(g, 0, 0, 1.12, 1.12, '#2a9d8f'); oval(g, 0, 0, 0.96, 0.96, NAVY); oval(g, 0, 0, 0.88, 0.88, '#e8833a'); oval(g, -0.05, -0.05, 0.6, 0.6, '#ffd45e');
-          g.save(); g.beginPath(); g.arc(0, 0, 0.88, 0, TAU); g.clip(); dots(g, -1, -1, 1, 1, 0.13, '#8f2f2a', (x, y) => clamp((x + y) * 0.7, 0, 0.85)); g.restore();
-          for (let i = 0; i < 20; i++) { const a = i / 20 * TAU; g.strokeStyle = NAVY; g.lineWidth = 0.025; g.beginPath(); g.moveTo(Math.cos(a) * 0.45, Math.sin(a) * 0.45); g.lineTo(Math.cos(a) * 0.85, Math.sin(a) * 0.85); g.stroke(); }
         }
-        return outlined(cv, Math.max(2, field.S * (e.kind === 'boss' ? 0.75 : 0.5)));
+        return outlined(cv, Math.max(2, field.S * 0.5));
       });
     }
 
+    // ---- 首領：前四隻照關卡，後四隻照歌詞主題，順序和 STAGE_LOOK 一樣 ----
+    const BOSS_LOOK = ['鐵鉗蟹王', '冰牙猛獁王', '熔岩龍王', '星環皇帝', '深海章魚王', '食人花后', '雷鼓鬼王', '烈焰鳳凰'];
+    const bossPad = newCanvas(1, 1);
+    // 身體零件各存一張小圖，每個畫面擺動、組合；單位是首領半徑，原點在正中央
+    function drawBoss(e, r, t) {
+      const n = e.look || 0, size = Math.ceil(r * 5.2), g = bossPad.getContext('2d');
+      if (bossPad.width !== size) bossPad.width = bossPad.height = size; else g.clearRect(0, 0, size, size);
+      if (e.volley !== e.seenVolley) { e.seenVolley = e.volley; e.firedAt = t; }
+      const rage = e.hp < e.maxHp * 0.4, beat = groove.bounce, T = e.stun ? t * 0.4 : t * (rage ? 1.6 : 1);
+      const open = e.stun ? 0.25 + Math.sin(t * 2) * 0.1 : Math.max(Math.exp(-(t - (e.firedAt ?? -9)) * 4), clamp(1 - e.shootIn * 4, 0, 1) * 0.5, beat * 0.25);
+      const a = Math.atan2(combat.p.y - e.y, combat.p.x - e.x), lx = Math.cos(a), ly = Math.sin(a), sides = (f) => { f(-1); f(1); };
+      const part = (name, paint) => sprite(`b${n}${name}${r.toFixed(1)}`, () => {
+        const c = newCanvas(r * 4.8, r * 4.8), q = c.getContext('2d'); q.translate(c.width / 2, c.height / 2); q.scale(r, r); paint(q);
+        return outlined(c, Math.max(1.5, field.S * 0.5));
+      });
+      const put = (img, x = 0, y = 0, rot = 0, sx = 1, sy = 1) => { g.save(); g.translate(x * r, y * r); g.rotate(rot); g.scale(sx, sy); g.drawImage(img, -img.width / 2, -img.height / 2); g.restore(); };
+      const live = (f) => { g.save(); g.scale(r, r); f(g); g.restore(); };
+      const fangs = (q, y, w, k, h) => { for (let i = 0; i < k; i++) { const x = (i - (k - 1) / 2) * w / k, u = w / k * 0.46; poly(q, [[x - u - 0.03, y - 0.02 * Math.sign(h)], [x + u + 0.03, y - 0.02 * Math.sign(h)], [x, y + h * 1.2]], NAVY); poly(q, [[x - u, y], [x + u, y], [x, y + h]], '#fff8e7'); } };
+      // 一對眼睛：平常瞪著主角，快輸時變紅，癱瘓時變成叉叉
+      const eyes = (dx, y, s, col) => live(q => sides(k => {
+        const x = dx * k;
+        if (e.stun) { for (const [c, w] of [[NAVY, 0.3], ['#fff8e7', 0.13]]) { q.strokeStyle = c; q.lineWidth = s * w * 2; q.lineCap = 'round'; q.beginPath(); for (const d of [-1, 1]) { q.moveTo(x - s * 0.5, y - s * 0.5 * d); q.lineTo(x + s * 0.5, y + s * 0.5 * d); } q.stroke(); } return; }
+        const shape = (z) => [[-0.95, -0.12], [0.2, -0.28 - (rage ? 0.2 : 0)], [1, -0.85], [0.95, 0.3], [0.3, 0.72], [-0.5, 0.55]].map(([u, v]) => [x + k * u * s * z, y + v * s * z]);
+        poly(q, shape(1.32), NAVY); poly(q, shape(1), rage ? '#ff5a3c' : col);
+        const px = x + lx * s * 0.28, py = y + s * 0.14 + ly * s * 0.16;
+        oval(q, px, py, s * 0.24, s * 0.36, NAVY); oval(q, px - s * 0.09, py - s * 0.14, s * 0.1, s * 0.1, '#fff8e7');
+      }));
+      const crown = (q, y, w, col) => { shell(q, [[0, y - 0.62], [0.12 * w, y - 0.3], [0.45 * w, y - 0.5], [0.42 * w, y - 0.18], [0.85 * w, y - 0.42], [0.72 * w, y + 0.12], [0, y + 0.18]], col); lamp(q, 0, y - 0.12, 0.09, '#d9452f'); sides(s => lamp(q, s * 0.42 * w, y - 0.08, 0.06, '#7fe0d0')); };
+      g.save(); g.translate(size / 2, size / 2);
+
+      if (n === 0) {                            // 鐵鉗蟹王：兩支大鉗開合，六隻腳
+        const red = '#e2503a';
+        const leg = part('leg', q => shell(q, [[-0.1, -0.12], [0.5, -0.42], [0.85, -0.3], [1.15, 0.55], [1.1, 0.75], [0.72, -0.02], [0.45, -0.1], [-0.05, 0.18]], '#b93b34', 1));
+        const arm = part('arm', q => { shell(q, [[-0.1, -0.2], [0.5, -0.3], [0.95, -0.15], [0.9, 0.25], [0.4, 0.2], [-0.1, 0.22]], '#b93b34', 1); oval(q, 0.8, 0.02, 0.26, 0.26, NAVY); oval(q, 0.8, 0.02, 0.19, 0.19, '#f5b82e'); });
+        const big = part('big', q => { shell(q, [[-0.5, -0.6], [0.15, -0.78], [0.72, -0.35], [0.82, 0.4], [0.42, 1.25], [0.3, 1.2], [0.28, 0.5], [0.05, 0.18], [-0.45, 0.15]], red, 1); for (const [x, y] of [[0.2, 0.42], [0.3, 0.66], [0.34, 0.9]]) poly(q, [[x, y - 0.1], [x - 0.15, y + 0.03], [x + 0.02, y + 0.1]], '#fff8e7'); oval(q, 0.1, -0.35, 0.13, 0.1, '#f7a08a'); });
+        const small = part('small', q => { shell(q, [[-0.2, -0.1], [0.12, -0.05], [0.18, 0.4], [0.02, 1.1], [-0.12, 1.1], [-0.32, 0.5]], '#f07a52', 1); poly(q, [[0.1, 0.4], [0.26, 0.5], [0.09, 0.6]], '#fff8e7'); });
+        const body = part('body', q => {
+          for (let i = -2; i <= 2; i++) poly(q, [[i * 0.42 - 0.2, -0.72 + Math.abs(i) * 0.1], [i * 0.42 + 0.2, -0.72 + Math.abs(i) * 0.1], [i * 0.5, -1.2 + Math.abs(i) * 0.14]], '#f5b82e');
+          shell(q, [[0, -0.92], [0.85, -0.95], [1.4, -0.35], [1.35, 0.3], [0.8, 0.86], [0, 0.92]], red);
+          shell(q, [[0, 0.2], [0.75, 0.18], [0.72, 0.62], [0.35, 0.82], [0, 0.82]], '#fbd9a5');
+          sides(s => { for (const [x, y, z] of [[0.95, -0.4, 0.13], [0.72, -0.62, 0.08], [1.1, -0.12, 0.07]]) oval(q, s * x, y, z, z, '#f7a08a'); });
+        });
+        for (let i = 0; i < 3; i++) sides(s => put(leg, s * 0.75, 0.1 + i * 0.25, s * (i * 0.32 - 0.2 + Math.sin(T * 5 + i * 2 + s) * 0.1), s, 1));
+        sides(s => {
+          const lift = -0.35 - open * 0.25 + Math.sin(T * 2 + s) * 0.08, x = s * (0.95 + Math.cos(lift) * 0.8), y = -0.2 + Math.sin(lift) * 0.8;
+          put(arm, s * 0.95, -0.2, s * lift, s, 1); put(small, x - s * 0.12, y + 0.1, s * (0.15 + open * 0.65), s, 1); put(big, x, y, s * (0.12 - open * 0.25), s, 1);
+        });
+        put(body, 0, 0, 0, 1 + beat * 0.04, 1);
+        live(q => { const h = 0.1 + open * 0.28; oval(q, 0, 0.45, 0.46, h + 0.06, NAVY); oval(q, 0, 0.47, 0.38, h, '#8f2f2a'); fangs(q, 0.45 - h, 0.5, 4, 0.14); });
+        eyes(0.48, -0.22, 0.36, '#ffe38a');
+      } else if (n === 1) {                     // 冰牙猛獁王：冰盔、巨牙、會甩的長鼻
+        const fur = '#5f86b5';
+        const ear = part('ear', q => { shell(q, [[0, -0.5], [0.6, -0.75], [1.1, -0.3], [1.05, 0.4], [0.65, 0.95], [0.3, 0.6], [0, 0.35]], '#4b6f9f', 1); shell(q, [[0.2, -0.28], [0.6, -0.45], [0.86, -0.1], [0.8, 0.35], [0.55, 0.6], [0.3, 0.3]], '#e9a9a0', 1); });
+        const head = part('head', q => {
+          shell(q, [[0, -1.1], [0.65, -1.05], [1.08, -0.5], [1.05, 0.15], [0.7, 0.72], [0, 0.85]], fur);
+          for (const [x, y] of [[0.95, 0.15], [0.75, 0.42], [0.5, 0.6]]) sides(s => plate(q, [[s * (x - 0.2), y - 0.12], [s * (x + 0.16), y - 0.1], [s * (x + 0.02), y + 0.42]], '#45679a', false));
+          shell(q, [[0, -1.0], [0.6, -1.02], [0.92, -0.62], [0.7, -0.42], [0, -0.3]], '#c5ecf4');
+          for (const [x, y, h] of [[0, -0.85, 0.85], [0.42, -0.85, 0.62], [0.78, -0.62, 0.45]]) sides(s => x || s > 0 ? plate(q, [[s * x - 0.17, y], [s * x * 1.25 - 0.02, y - h], [s * x + 0.17, y], [s * x, y + 0.2]], '#a8e0f0', false) : 0);
+        });
+        const tusk = part('tusk', q => { shell(q, [[-0.2, -0.2], [0.2, -0.22], [0.62, 0.3], [0.78, 0.95], [0.42, 1.55], [0.05, 1.62], [0.4, 1.15], [0.38, 0.65], [-0.1, 0.22]], '#fff3d6', 1); plate(q, [[-0.2, -0.2], [0.18, -0.25], [0.36, 0.02], [0.02, 0.3]], '#f5b82e', false); });
+        const seg = part('seg', q => { shell(q, [[0, -0.36], [0.4, -0.34], [0.4, 0.34], [0, 0.36]], '#7098c6'); q.strokeStyle = '#45679a'; q.lineWidth = 0.05; q.beginPath(); q.moveTo(-0.24, 0.08); q.quadraticCurveTo(0, 0.18, 0.24, 0.08); q.stroke(); });
+        sides(s => put(ear, s * 0.78, -0.25, s * (Math.sin(T * 3) * 0.14 - 0.05 - beat * 0.15), s, 1));
+        put(head);
+        sides(s => put(tusk, s * 0.56, 0.42, s * (Math.sin(T * 2) * 0.04 - open * 0.22), s, 1));
+        const chain = []; let x = 0, y = 0.2, w = 0;
+        for (let i = 0; i < 7; i++) { chain.push([x, y, w, 1 - i * 0.075]); w += Math.sin(T * 2.4 - i * 0.6) * 0.16 * (1 - open * 0.8); x -= Math.sin(w) * 0.23; y += Math.cos(w) * 0.23; }
+        for (const [u, v, q, z] of chain.reverse()) put(seg, u, v, q, z, z);
+        eyes(0.52, -0.08, 0.3, '#ffe38a');
+      } else if (n === 2) {                     // 熔岩龍王：蝠翼、彎角、張口噴火
+        const hide = '#6b4a86';
+        const wing = part('wing', q => { shell(q, [[0, -0.3], [0.5, -1.2], [1.5, -1.45], [1.75, -0.6], [1.62, 0.5], [1.25, 0.0], [0.95, 0.62], [0.62, 0.1], [0.2, 0.5]], '#e8693a', 1); for (const [u, v] of [[1.55, -1.2], [1.6, 0.2], [0.98, 0.4]]) for (const [c, k] of [[NAVY, 0.2], [hide, 0.11]]) { q.strokeStyle = c; q.lineWidth = k; q.lineCap = 'round'; q.beginPath(); q.moveTo(0.1, 0); q.quadraticCurveTo(0.6, -0.8, u, v); q.stroke(); } });
+        const jaw = part('jaw', q => { shell(q, [[0, 0.05], [0.62, 0], [0.6, 0.75], [0.28, 1.15], [0, 1.18]], '#533a6b'); shell(q, [[0, 0.15], [0.4, 0.12], [0.38, 0.65], [0, 0.95]], '#d9452f'); sides(s => { for (const [x, y] of [[0.48, 0.5], [0.4, 0.78]]) poly(q, [[s * x - 0.08, y], [s * x + 0.08, y], [s * x * 0.9, y - 0.26]], '#fff8e7'); }); });
+        const head = part('head', q => {
+          sides(s => shell(q, [[0.4, -0.55], [0.5, -1.0], [0.9, -1.3], [0.95, -1.85], [1.4, -1.2], [1.2, -0.65], [0.8, -0.35]], '#f3dfb4', s));
+          sides(s => { for (const y of [-0.3, 0]) plate(q, [[s * 0.75, y - 0.12], [s * 1.35, y - 0.05], [s * 0.78, y + 0.18]], '#e8833a', false); });
+          shell(q, [[0, -1.05], [0.6, -0.98], [1.02, -0.4], [0.85, 0.08], [0.6, 0.32], [0.62, 0.72], [0.3, 0.98], [0, 1]], hide);
+          shell(q, [[0, -1.0], [0.16, -0.7], [0.2, 0.1], [0, 0.5]], '#f5b82e');
+          sides(s => { shell(q, [[0.2, -0.52], [0.9, -0.72], [0.95, -0.42], [0.3, -0.2]], '#8a64a8', s); oval(q, s * 0.28, 0.68, 0.13, 0.09, NAVY); oval(q, s * 0.28, 0.69, 0.08, 0.05, '#ffb03a'); });
+          for (const [x, h] of [[0.5, 0.36], [0.25, 0.22]]) sides(s => { poly(q, [[s * x - 0.12, 0.82], [s * x + 0.12, 0.8], [s * x, 0.9 + h]], NAVY); poly(q, [[s * x - 0.08, 0.83], [s * x + 0.08, 0.81], [s * x, 0.84 + h]], '#fff8e7'); });
+        });
+        sides(s => put(wing, s * 0.5, -0.1, s * (Math.sin(T * 3.2) * 0.2 - beat * 0.12), s, 1));
+        put(jaw, 0, 0.22 + open * 0.42);
+        if (open > 0.3) live(q => { for (const [k, c] of [[1, '#e0482c'], [0.65, '#ffb03a'], [0.35, '#fff27a']]) oval(q, 0, 0.98 + open * 0.2, 0.36 * k, open * 0.34 * k, c); });
+        put(head, 0, -open * 0.1);
+        eyes(0.5, -0.17 - open * 0.1, 0.3, '#ffd45e');
+      } else if (n === 3) {                     // 星環皇帝：星球臉、旋轉的環、浮空的手
+        const ring = (from) => live(q => { q.rotate(-0.16); for (const [c, w, k] of [[NAVY, 0.42, 1], ['#f5b82e', 0.3, 1], ['#fff0b8', 0.07, 0.96], ['#d9822c', 0.06, 1.05]]) { q.strokeStyle = c; q.lineWidth = w; q.lineCap = 'butt'; q.beginPath(); q.ellipse(0, 0.3, 1.82 * k, 0.5 * k, 0, from, from + Math.PI); q.stroke(); } });
+        const body = part('body', q => {
+          oval(q, 0, 0, 1.2, 1.2, NAVY); oval(q, 0, 0, 1.13, 1.13, '#7a55c8'); q.save(); q.beginPath(); q.arc(0, 0, 1.13, 0, TAU); q.clip();
+          for (const [y, h, c] of [[-0.75, 0.16, '#9a78e0'], [0.62, 0.2, '#5d3fa6'], [0.98, 0.16, '#9a78e0']]) oval(q, 0.1, y, 1.4, h, c);
+          dots(q, -1.2, -1.2, 1.2, 1.2, 0.14, '#3b2a78', (x, y) => clamp((x + y) * 0.5 - 0.1, 0, 0.8)); oval(q, -0.55, -0.6, 0.3, 0.16, '#c3a6f5', -0.7); q.restore();
+        });
+        const hand = part('hand', q => { for (let i = 0; i < 4; i++) shell(q, [[-0.36 + i * 0.2, -0.1], [-0.18 + i * 0.2, -0.1], [-0.16 + i * 0.2, 0.5 - Math.abs(i - 1.5) * 0.08], [-0.36 + i * 0.2, 0.5 - Math.abs(i - 1.5) * 0.08]], '#fff0d8', 1); shell(q, [[0, -0.38], [0.45, -0.32], [0.42, 0.22], [0, 0.28]], '#fff0d8'); shell(q, [[0, -0.62], [0.5, -0.6], [0.46, -0.28], [0, -0.22]], '#2a9d8f'); });
+        const moon = (i) => { const k = T * 1.1 + i * TAU / 3; return [Math.cos(k) * 1.75, 0.25 + Math.sin(k) * 0.55, Math.sin(k)]; };
+        const moons = (front) => live(q => { for (let i = 0; i < 3; i++) { const [x, y, z] = moon(i); if (z > 0 !== front) continue; const s = 0.17 + z * 0.04, c = ['#7fe0d0', '#f7a08a', '#ffd45e'][i]; oval(q, x, y, s + 0.06, s + 0.06, NAVY); oval(q, x, y, s, s, c); oval(q, x - s * 0.3, y - s * 0.35, s * 0.3, s * 0.25, '#fff8e7'); } });
+        const cap = part('crown', q => crown(q, -0.95, 1, '#f5b82e'));
+        ring(Math.PI); moons(false); put(body, 0, 0, 0, 1 + beat * 0.05, 1 + beat * 0.05); put(cap, 0, -beat * 0.12);
+        live(q => { const h = 0.1 + open * 0.22; poly(q, [[-0.58, 0.2], [0.58, 0.2], [0.4, 0.34 + h], [-0.4, 0.34 + h]], NAVY); fangs(q, 0.23, 0.96, 6, 0.15); });
+        eyes(0.44, -0.24, 0.36, '#7fe0d0');
+        ring(0); moons(true);
+        sides(s => put(hand, s * (1.6 - open * 0.15), 0.95 + Math.sin(T * 2.2 + s) * 0.1 + open * 0.2, s * (0.25 - open * 0.5), s, 1));
+      } else if (n === 4) {                     // 深海章魚王：八條觸手各自擺動
+        const skin = '#f0743c', arms = [];
+        for (let i = 0; i < 8; i++) {
+          const s = i % 2 ? 1 : -1, k = i >> 1, pts = []; let x = s * (0.2 + k * 0.2), y = 0.35 - k * 0.08, w = s * (0.1 + k * 0.5);
+          for (let j = 0; j < 13; j++) { pts.push([x, y, 0.23 - j * 0.0125]); x += Math.sin(w) * 0.125; y += Math.cos(w) * 0.125; w += s * (j < 5 ? 0.05 : -0.04 - k * 0.03) + Math.sin(T * 2.6 + i * 1.3 - j * 0.5) * 0.15; }
+          arms.unshift(pts);
+        }
+        live(q => { for (const p of arms) { for (const [x, y, z] of p) oval(q, x, y, z + 0.075, z + 0.075, NAVY); for (const [x, y, z] of p) oval(q, x, y, z, z, '#d9582f'); for (const [x, y, z] of p) oval(q, x - z * 0.22, y - z * 0.15, z * 0.62, z * 0.62, skin); p.forEach(([x, y, z], j) => { if (j > 2 && j % 2) { oval(q, x + z * 0.15, y + z * 0.3, z * 0.44, z * 0.4, '#ffd9b0'); oval(q, x + z * 0.15, y + z * 0.3, z * 0.2, z * 0.18, '#b93b34'); } }); } });
+        const head = part('head', q => { shell(q, [[0, -1.5], [0.75, -1.45], [1.25, -0.8], [1.1, -0.05], [0.92, 0.5], [0.4, 0.72], [0, 0.72]], skin); sides(s => { for (const [x, y, z] of [[0.75, -0.95, 0.15], [0.95, -0.62, 0.09], [0.55, -1.2, 0.08]]) { oval(q, s * x, y, z, z * 0.85, '#d9582f'); } }); oval(q, -0.45, -1.1, 0.14, 0.08, '#ffd9b0', -0.6); });
+        const cap = part('crown', q => crown(q, -1.2, 0.95, '#f5b82e'));
+        put(head, 0, 0, Math.sin(T * 1.6) * 0.04, 1 + beat * 0.05, 1 - beat * 0.04); put(cap, 0, 0.02 - beat * 0.1, 0.08);
+        live(q => { const h = 0.13 + open * 0.18; oval(q, 0, 0.3, h + 0.16, h + 0.06, NAVY); oval(q, 0, 0.3, h + 0.08, h, '#7a2230'); poly(q, [[-0.13, 0.3 - h], [0.13, 0.3 - h], [0, 0.3]], '#ffd45e'); });
+        eyes(0.5, -0.3, 0.42, '#fff3b0');
+      } else if (n === 5) {                     // 食人花后：花瓣轉、大嘴開合、荊棘手
+        const petal = (c1, c2) => (q) => { shell(q, [[-0.16, 0.1], [-0.42, -0.5], [-0.34, -1.05], [0, -1.3], [0.34, -1.05], [0.42, -0.5], [0.16, 0.1]], c1, 1); shell(q, [[-0.06, -0.2], [-0.18, -0.6], [0, -1.02], [0.18, -0.6], [0.06, -0.2]], c2, 1); };
+        const p1 = part('p1', petal('#a52a5c', '#d9487c')), p2 = part('p2', petal('#e8527f', '#ffb7c8'));
+        const leaf = part('leaf', q => { shell(q, [[0, -0.1], [0.5, -0.52], [1.15, -0.5], [1.5, 0.12], [1.0, 0.38], [0.45, 0.3], [0, 0.12]], '#3f9a5a', 1); q.strokeStyle = '#1f6a44'; q.lineWidth = 0.05; q.beginPath(); q.moveTo(0.1, 0); q.quadraticCurveTo(0.7, -0.15, 1.3, 0.05); q.stroke(); for (const x of [0.5, 0.85, 1.15]) poly(q, [[x - 0.09, 0.3], [x + 0.09, 0.28], [x + 0.04, 0.58]], '#fff3b0'); });
+        const lip = part('lip', q => { shell(q, [[0, -0.95], [0.6, -0.88], [0.98, -0.4], [0.95, 0.08], [0.5, 0.2], [0, 0.12]], '#f5b82e'); sides(s => { for (const [x, y, z] of [[0.7, -0.55, 0.07], [0.82, -0.3, 0.05], [0.2, -0.78, 0.06]]) oval(q, s * x, y, z, z, '#d9822c'); }); fangs(q, 0.13, 1.5, 7, 0.26); });
+        const chin = part('chin', q => { shell(q, [[0, 0.18], [0.5, 0.2], [0.95, 0.02], [0.82, 0.55], [0.4, 0.85], [0, 0.88]], '#e8a02c'); fangs(q, 0.2, 1.2, 6, -0.22); });
+        sides(s => put(leaf, s * 0.85, 0.5, s * (0.25 - open * 0.5 + Math.sin(T * 2.4 + s) * 0.1), s, 1));
+        for (let i = 0; i < 9; i++) put(p1, 0, 0, T * 0.25 + i * TAU / 9, 1.22 + beat * 0.08, 1.28 + beat * 0.1);
+        for (let i = 0; i < 9; i++) put(p2, 0, 0, T * 0.25 + (i + 0.5) * TAU / 9, 1.02 + beat * 0.08, 1.08 + beat * 0.1);
+        live(q => { oval(q, 0, 0.12, 0.98, 0.5 + open * 0.42, NAVY); oval(q, 0, 0.18, 0.84, 0.4 + open * 0.36, '#7a2230'); oval(q, 0, 0.42 + open * 0.2, 0.36, 0.2, '#e8527f'); });
+        put(chin, 0, open * 0.42); put(lip, 0, -open * 0.16);
+        eyes(0.44, -0.4 - open * 0.16, 0.34, '#d9f7a8');
+      } else if (n === 6) {                     // 雷鼓鬼王：背後一圈鼓跟著拍子敲
+        const drum = part('drum', q => { oval(q, 0, 0, 0.44, 0.44, NAVY); oval(q, 0, 0, 0.38, 0.38, '#d9452f'); for (let i = 0; i < 10; i++) oval(q, Math.cos(i / 10 * TAU) * 0.33, Math.sin(i / 10 * TAU) * 0.33, 0.035, 0.035, '#ffd45e'); oval(q, 0, 0, 0.27, 0.27, '#fff3d6'); for (let i = 0; i < 3; i++) { q.save(); q.rotate(i * TAU / 3); oval(q, 0, -0.1, 0.08, 0.08, NAVY); oval(q, 0.07, -0.06, 0.05, 0.09, NAVY, -0.9); q.restore(); } });
+        const arm = part('arm', q => { for (const [c, w] of [[NAVY, 0.22], ['#c98a5e', 0.12]]) { q.strokeStyle = c; q.lineWidth = w; q.lineCap = 'round'; q.beginPath(); q.moveTo(0.85, 0.15); q.lineTo(1.05, -0.95); q.stroke(); } lamp(q, 1.05, -0.98, 0.12, '#fff3d6'); shell(q, [[-0.1, -0.25], [0.5, -0.3], [1.05, -0.12], [1.12, 0.28], [0.75, 0.4], [-0.1, 0.28]], '#e2503a', 1); shell(q, [[0.42, -0.34], [0.68, -0.32], [0.66, 0.38], [0.42, 0.36]], '#f5b82e', 1); });
+        const head = part('head', q => {
+          for (let i = -5; i <= 5; i++) { const k = i * 0.31; poly(q, [[Math.sin(k - 0.2) * 1.0, -Math.cos(k - 0.2) * 0.95], [Math.sin(k + 0.2) * 1.0, -Math.cos(k + 0.2) * 0.95], [Math.sin(k) * 1.5, -Math.cos(k) * 1.42]], '#fff8e7'); }
+          sides(s => shell(q, [[0.22, -0.75], [0.3, -1.3], [0.62, -1.85], [0.78, -1.3], [0.72, -0.68]], '#f5b82e', s));
+          shell(q, [[0, -1.02], [0.7, -0.95], [1.1, -0.35], [1.0, 0.4], [0.6, 0.95], [0, 1.02]], '#e2503a');
+          sides(s => shell(q, [[0.1, -0.5], [0.85, -0.82], [0.98, -0.55], [0.2, -0.22]], '#8f2f2a', s));
+          poly(q, [[0.1, -1.0], [-0.14, -0.72], [0.01, -0.72], [-0.1, -0.46], [0.18, -0.78], [0.04, -0.78]], '#ffd45e');
+          shell(q, [[0, -0.02], [0.2, 0], [0.27, 0.22], [0, 0.28]], '#f07a52'); sides(s => oval(q, s * 0.62, 0.18, 0.15, 0.1, '#f7a08a'));
+        });
+        const spots = [-1.25, -0.75, -0.25, 0.25, 0.75, 1.25];
+        live(q => { for (const [c, w] of [[NAVY, 0.2], ['#f5b82e', 0.1]]) { q.strokeStyle = c; q.lineWidth = w; q.beginPath(); q.arc(0, 0, 1.75, -Math.PI / 2 - 1.5, -Math.PI / 2 + 1.5); q.stroke(); } });
+        spots.forEach((k, i) => { const hit = (Math.floor(groove.side > 0 ? 1 : 0) === i % 2 ? beat : 0) + (i % 2 ? open : open * 0.6) * 0.25; put(drum, Math.sin(k * 1.15) * 1.75, -Math.cos(k * 1.15) * 1.75, 0, 1 + hit * 0.35, 1 + hit * 0.35); });
+        sides(s => put(arm, s * 0.8, 0.45, s * (Math.sin(T * 5 + s * 1.5) * 0.18 - 0.1 - open * 0.45), s, 1));
+        put(head);
+        live(q => { const h = 0.14 + open * 0.2; oval(q, 0, 0.55, 0.56, h + 0.07, NAVY); oval(q, 0, 0.57, 0.48, h, '#7a2230'); for (const s of [-1, 1]) { poly(q, [[s * 0.24, 0.62 + h * 0.7], [s * 0.46, 0.62 + h * 0.5], [s * 0.4, 0.18]], NAVY); poly(q, [[s * 0.28, 0.6 + h * 0.6], [s * 0.42, 0.6 + h * 0.5], [s * 0.39, 0.27]], '#fff8e7'); } });
+        eyes(0.46, -0.2, 0.32, '#fff27a');
+      } else {                                  // 烈焰鳳凰：羽翼一片一片搧
+        const quill = (c1, c2, c3) => (q) => { shell(q, [[-0.1, 0.1], [0.3, -0.26], [1.0, -0.34], [1.6, 0], [0.95, 0.24], [0.3, 0.22]], c1, 1); shell(q, [[0.3, 0], [0.7, -0.16], [1.28, 0], [0.7, 0.13]], c2, 1); oval(q, 1.1, 0, 0.1, 0.05, c3); };
+        const q1 = part('q1', quill('#e0482c', '#f08a2c', '#ffd45e')), q2 = part('q2', quill('#f5a02c', '#ffd45e', '#fff8e7'));
+        const body = part('body', q => { shell(q, [[0, -0.5], [0.5, -0.4], [0.78, 0.15], [0.55, 0.85], [0.2, 1.2], [0, 1.25]], '#e8693a'); for (let j = 0; j < 3; j++) for (let i = -1 - (j < 1); i <= 1 + (j < 1); i++) shell(q, [[i * 0.28 - 0.15, 0.2 + j * 0.24], [i * 0.28 + 0.15, 0.2 + j * 0.24], [i * 0.28 + 0.1, 0.48 + j * 0.24], [i * 0.28, 0.56 + j * 0.24], [i * 0.28 - 0.1, 0.48 + j * 0.24]], j % 2 ? '#f5a02c' : '#ffd45e', 1); });
+        const head = part('head', q => { for (const [x, h, c] of [[0, 1.05, '#ffd45e'], [0.26, 0.85, '#f5a02c'], [0.5, 0.6, '#e0482c']]) sides(s => x || s > 0 ? shell(q, [[x - 0.16, -0.5], [x * 1.3 - 0.13, -0.5 - h * 0.6], [x * 1.9 + 0.06, -0.6 - h], [x * 1.3 + 0.18, -0.5 - h * 0.4], [x + 0.15, -0.4]], c, s) : 0); shell(q, [[0, -0.72], [0.55, -0.68], [0.85, -0.2], [0.65, 0.22], [0.2, 0.38], [0, 0.38]], '#f5a02c'); sides(s => shell(q, [[0.15, -0.3], [0.78, -0.5], [0.8, -0.1], [0.3, 0.12]], '#e0482c', s)); });
+        const beak = part('beak', q => { shell(q, [[0, -0.2], [0.3, -0.08], [0.22, 0.3], [0, 0.66]], '#fff0c4'); sides(s => oval(q, s * 0.11, 0, 0.04, 0.03, NAVY)); }), under = part('under', q => shell(q, [[0, -0.1], [0.2, -0.06], [0.14, 0.2], [0, 0.4]], '#d9a060'));
+        for (let i = -2; i <= 2; i++) put(i % 2 ? q2 : q1, i * 0.1, 0.8, Math.PI / 2 - i * 0.2 + Math.sin(T * 2 + i) * 0.06, 0.95 - Math.abs(i) * 0.12, 0.9);
+        const flap = Math.sin(T * 4.2) * 0.2 + beat * 0.2;
+        sides(s => { for (let i = 0; i < 7; i++) put(i % 2 ? q2 : q1, s * (0.42 + i * 0.02), -0.2 + i * 0.09, s * (-0.72 + i * 0.17 - flap * (1 - i * 0.08)), s * (1.3 - i * 0.09), 1.15); });
+        put(body); put(under, 0, 0.2 + open * 0.24); put(head, 0, -0.32 - open * 0.06, Math.sin(T * 2.1) * 0.05); put(beak, 0, 0.02 - open * 0.12);
+        eyes(0.36, -0.42 - open * 0.06, 0.26, '#fff8e7');
+      }
+      g.restore();
+      return bossPad;
+    }
+
     function drawEnemy(e) {
-      const r = e.r * field.S, t = performance.now() * 0.001, boss = e.kind === 'boss', m = e.model || 0;
-      const stage = scene.stage, [c1, c2] = STAGE_LOOK[stage].foe, img = machine(e, c1, c2, stage);
+      const r = e.r * field.S, t = performance.now() * 0.001, boss = e.kind === 'boss';
+      const stage = scene.stage, [c1, c2] = STAGE_LOOK[stage].foe, img = boss ? drawBoss(e, r, t) : machine(e, c1, c2, stage);
       const a = Math.atan2(combat.p.y - e.y, combat.p.x - e.x), lx = Math.cos(a), ly = Math.sin(a);
       gCtx.save();
       gCtx.translate(X(e.x + (e.kx || 0)), Y(e.y + (e.ky || 0)));
@@ -5146,10 +5294,8 @@
       else if (stage < STAGE_NAMES.length) for (const s of [-1, 1]) { const l = r * (0.7 + Math.random() * 0.4); for (const [k, c] of [[0.2, NAVY], [0.12, '#f5b82e']]) poly(gCtx, [[s * r * 0.3 - r * k, -r * 0.6], [s * r * 0.3 + r * k, -r * 0.6], [s * r * 0.3, -r * 0.8 - l * (k > 0.15 ? 1.25 : 1)]], c); }
       gCtx.drawImage(img, -img.width / 2, -img.height / 2);
       // 發光的眼睛盯著主角
-      if (boss && m === 3) {
-        oval(gCtx, lx * r * 0.3, ly * r * 0.3, r * 0.2, r * 0.46, '#1a0826', a - Math.PI / 2); ball(lx * r * 0.3 - r * 0.1, ly * r * 0.3 - r * 0.16, r * 0.08, '#fff8e7', false);
-      } else {
-        const [ey, es] = e.kind === 'scout' ? [-0.12, 0.62] : e.kind === 'tank' ? [0.18, 0.85] : [[0.1, 1.1], [-0.1, 0.8], [-1.08, 0.55]][m], col = boss ? ['#ffd45e', '#7fe0d0', '#f0a04b'][m] : c2;
+      if (!boss) {
+        const [ey, es] = e.kind === 'scout' ? [-0.12, 0.62] : [0.18, 0.85], col = c2;
         poly(gCtx, [[-es * 0.62 * r, (ey - es * 0.3) * r], [es * 0.62 * r, (ey - es * 0.3) * r], [es * 0.5 * r, (ey + es * 0.3) * r], [-es * 0.5 * r, (ey + es * 0.3) * r]], NAVY);
         for (const s of [-1, 1]) {
           const p = (k) => [[0.1, 0.1], [0.5, -0.14], [0.46, 0.06], [0.16, 0.2]].map(([x, y]) => [(s * x * es * k + lx * es * 0.05) * r, (ey + y * es * k + ly * es * 0.04) * r]);
