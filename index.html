@@ -938,6 +938,7 @@
     .reso-row .bar-track { flex: 1; height: 9px; }
     #resoFill { background: #f5b82e; }
     .bpm-sync-bar.reso { background: #ffd45e; }
+    .bpm-sync-bar.reso #resoFill { background: #d9452f; }
     .hr-track { position: relative; }
     #hrMark { position: absolute; top: -2px; bottom: -2px; width: 5px; margin-left: -2px; background: var(--ink); }
     #musicSource { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1098,7 +1099,7 @@
           </div>
         </div>
 
-        <!-- 節奏：步頻是主角，音樂和三頻合一放在下面 -->
+        <!-- 節奏：步頻是主角，音樂和對拍進度放在下面 -->
         <div class="glass-panel bpm-sync-bar hidden" id="bpmSyncBar">
           <div class="bpm-main">
             <div class="beat-dot" id="beatDot"></div>
@@ -1111,7 +1112,7 @@
           </div>
           <div class="music-row"><span>音樂 <b id="musicBpm">--</b> BPM</span><span id="musicSource">🎵 遊戲配樂</span></div>
           <div class="reso-row hidden" id="resoRow">
-            <span id="resoText">三頻合一</span>
+            <span id="resoText">步頻對上音樂</span>
             <div class="bar-track"><div class="mini-fill" id="resoFill"></div></div>
           </div>
         </div>
@@ -2661,7 +2662,7 @@
         this.palmIn = { '-1': 0, '1': 0 };   // 掌心砲冷卻，左右手分開算
         this.heat = 1;          // 心率反應爐的傷害倍率，沒接心率就是 1
         this.hype = 1;          // 玩家的歌進副歌時的傷害倍率
-        this.reso = 1;          // 三頻合一的傷害倍率
+        this.reso = 1;          // 步頻對上音樂的傷害倍率
         this.waves = [];        // 節拍招式：往外擴的音波圈
         this.quant = 0;         // 一拍幾秒；有拍子時敵機在拍點上開火
         this.pulse = false;     // 這個畫面剛好落拍
@@ -3628,12 +3629,12 @@
     }
 
     // =========================================================================
-    // 3a-1. 三頻合一：音樂帶步頻，心率決定音樂要快要慢
+    // 3a-1. 步頻對拍：步頻對上音樂就有加成；心率只在心率回合決定音樂快慢，其他關卡只管太高時放慢
     // =========================================================================
     // 配速員：心率反應慢，所以隔一段時間才看一次，一次只調一點
     class Pacer {
       constructor() { this.reset(160); }
-      reset(bpm, every = 30, by = 3) { this.bpm = bpm; this.every = every; this.by = by; this.t = 0; this.hot = 0; this.last = 0; }
+      reset(bpm, every = 30, by = 3) { this.bpm = this.home = bpm; this.every = every; this.by = by; this.t = 0; this.hot = 0; this.last = 0; }
       // 換段時直接改目標，重新計時
       jump(bpm) { this.bpm = clamp(bpm, 125, 185); this.t = 0; this.last = 0; }
       // ratio = 心率 / 最大心率，0 代表沒有可靠心率。回傳這次調了多少
@@ -3646,7 +3647,7 @@
         const rising = this.last > 0 && ratio - this.last > 0.03;             // 心率還在往上追，先別加
         if (ratio > hi) return this.move(-this.by, ratio);
         // 腳還跟不上現在的拍子，再加快也沒用
-        if (ratio < lo && !rising && cadence >= goal * 0.95) return this.move(this.by, ratio);
+        if (ratio < lo && !rising && cadence >= goal * 0.95) return this.move(this.bpm < this.home ? Math.min(this.by, this.home - this.bpm) : this.by, ratio);
         return this.move(0, ratio);
       }
       move(d, ratio) {
@@ -3656,12 +3657,11 @@
       }
     }
 
-    // 共振：步頻對上拍子、心率也在目標區，撐 10 秒開啟；離開超過 4 秒才結束
+    // 對拍加成：步頻對上音樂撐 10 秒開啟；離開超過 4 秒才結束
     class Resonance {
       constructor() { this.reset(); }
       reset() { this.on = false; this.t = 0; this.lost = 0; this.times = 0; }
-      update(dt, step, beat) {
-        const ok = step && beat;
+      update(dt, ok) {
         if (this.on) {
           this.lost = ok ? 0 : this.lost + dt;
           if (this.lost < 4) return null;
@@ -3683,7 +3683,7 @@
       if (state.goalType !== 'heart') return [0.65, 0.8];
       return director.phase === 'warm' ? [0.5, 0.7] : [director.target, 0.87];
     }
-    const stepInBeat = () => tracker.moving && (state.targetBpm > 0 ? Math.abs(tracker.cadence / state.targetBpm - 1) <= 0.05 : tracker.cadence >= 100);
+    const stepInBeat = () => tracker.moving && state.targetBpm > 0 && Math.abs(tracker.cadence / state.targetBpm - 1) <= 0.05;
 
     function beginRhythm() {
       const heartRun = state.goalType === 'heart', base = myMusic.target || pickedBpm || 160;
@@ -3694,12 +3694,14 @@
     }
 
     function updateRhythm(dt, now, moving) {
-      const ratio = heart.on && heart.fresh(now) ? reactor.ratio : 0, [lo, hi] = heartZone();
+      const ratio = heart.on && heart.fresh(now) ? reactor.ratio : 0;
+      // 心率回合才照心率調快慢。其他關卡只有太熱時放慢，降下來再慢慢調回原速
+      const [lo, hi] = state.goalType === 'heart' ? heartZone() : [pacer.bpm < pacer.home ? 0.8 : 0, Infinity];
       if (keepsBeat() && reactor.phase !== 'cool') {
         const d = pacer.update(dt, { ratio, lo, hi, moving, cadence: tracker.cadence, goal: state.targetBpm || tracker.cadence });
         const canShift = !myMusic.on ? pickedBpm > 0 : myMusic.mode === 'file' || dj.on;
         const cut = d && dj.cue(pacer.bpm, d <= -5 ? 20 : 60, 8);
-        if (d && canShift) spawnFloatingText(dj.on ? (d > 0 ? '❤️ 心率偏低，' : '❤️ 心率偏高，') + (cut ? '換' : '下一') + (d > 0 ? '首快一點的' : '首慢一點的')
+        if (d && canShift) spawnFloatingText(dj.on ? (d > 0 ? state.goalType === 'heart' ? '❤️ 心率偏低，' : '❤️ 心率降下來了，' : '❤️ 心率偏高，') + (cut ? '換' : '下一') + (d > 0 ? '首快一點的' : '首慢一點的')
           : d > 0 ? '🎵 音樂加快，跟上！' : '🎵 音樂放慢，喘一下', '#bfe9de', 50, 42);
       }
       if (myMusic.mode === 'file') myMusic.bend(pacer.bpm);
@@ -3710,11 +3712,11 @@
           state.targetBpm = want; state.lastBeatTime = now; state.nextBeatTime = now + 60000 / want; beatJudge.reset();
         } else state.targetBpm += clamp(want - state.targetBpm, -dt * 1.5, dt * 1.5);   // 一秒最多變 1.5，腳才跟得上
       }
-      const ev = keepsBeat() ? reso.update(dt, stepInBeat(), ratio >= lo && ratio <= hi) : reso.update(dt, false, false);
+      const ev = reso.update(dt, keepsBeat() && stepInBeat());
       combat.reso = reso.on ? 1.5 : 1;
       if (ev === 'on') {
         state.score += 500; fx.bombFlash = Math.max(fx.bombFlash, 0.4); audio.playOrb(true);
-        spawnFloatingText('🌀 三頻合一！共振模式，傷害 ×1.5', '#ffd45e', 50, 28);
+        spawnFloatingText('🎵 步頻對上了！傷害 ×1.5', '#ffd45e', 50, 28);
       }
     }
 
@@ -3724,12 +3726,11 @@
       put('stepNow', String(Math.round(tracker.cadence)));
       put('stepGoal', !beat ? '慢慢走' : goal ? `目標 ${goal}` : myMusic.on ? '找拍子中' : '自由配速');
       $('bpmSyncRow').classList.toggle('hidden', !goal);
-      const live = heart.on && heart.fresh(performance.now()), [lo, hi] = heartZone();
-      $('resoRow').classList.toggle('hidden', !live || !beat);
+      $('resoRow').classList.toggle('hidden', !goal || !beat);
       $('bpmSyncBar').classList.toggle('reso', reso.on);
-      if (!live) return;
-      const step = stepInBeat(), hr = reactor.ratio >= lo && reactor.ratio <= hi;
-      put('resoText', reso.on ? '🌀 共振中 傷害 ×1.5' : `三頻合一 步頻${step ? '✅' : '⬜'} 心率${hr ? '✅' : '⬜'}`);
+      if (!goal || !beat) return;
+      const off = Math.round(goal - tracker.cadence);
+      put('resoText', reso.on ? '🎵 對上了 傷害 ×1.5' : !tracker.moving ? '跟著音樂踏步' : stepInBeat() ? `✅ 對上了，撐 ${Math.ceil(10 - reso.t)} 秒` : off > 0 ? `再快 ${off} 步` : `放慢 ${-off} 步`);
       $('resoFill').style.width = `${reso.on ? 100 : reso.t * 10}%`;
     }
 
