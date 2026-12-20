@@ -958,7 +958,7 @@
   <div id="toastMsg" class="toast-msg"></div>
 
   <!-- 模擬模式提示 -->
-  <div id="demoHint" class="demo-hint">🎮 模擬模式：規律連按 [空白鍵] 跑步，← → 左右飛</div>
+  <div id="demoHint" class="demo-hint">🎮 模擬模式：規律連按 [空白鍵] 跑步，← → 左右飛，F／J 出拳</div>
 
   <!-- 遊戲 HUD 介面 -->
   <div class="hud-layer">
@@ -1190,8 +1190,8 @@
       </div>
 
       <div class="tips-box">
-        🕹️ <strong>操控：</strong><strong>舉左手往左飛，舉右手往右飛</strong>（手舉到臉的高度，腳繼續跑）；放下就自動閃彈、對準敵機。鍵盤用 ← →。<br>
-        ❤️ <strong>心率反應爐（可不接）：</strong>心率越高傷害越高；衝高後放慢，讓心率降 12 下，就能放熱血衝擊波。選「心率」目標，關卡就由心率帶著走：衝刺破護盾、放慢散熱、再起跑一炮轟掉首領。Apple Watch 要先裝心率轉播 App。心率只在這個瀏覽器裡用。不舒服就停。<br>
+        🕹️ <strong>操控：</strong><strong>人往左右移，主角就跟著飛</strong>（起跑的位置是中間，移約 30 公分到底）；<strong>邊跑邊朝鏡頭出拳，發射掌心砲</strong>，手肘抬到肩膀高。鍵盤用 ← → 和 F／J。<br>
+        ❤️ <strong>心率反應爐（可不接）：</strong>心率越高傷害越高；衝高後放慢，讓心率降 12 下，就能放熱血衝擊波。選「心率」目標，關卡就由心率帶著走：衝刺破護盾、放慢散熱、再起跑蓄力、一拳轟掉首領。Apple Watch 要先裝心率轉播 App。心率只在這個瀏覽器裡用。不舒服就停。<br>
         💡 <strong>最佳追蹤姿勢：</strong>站在 MacBook 前約 1～1.5 公尺處，讓頭部、雙肩與手肘完整入鏡。所有影像皆在瀏覽器本地即時運算，<strong>絕不上傳任何畫面</strong>。
       </div>
     </div>
@@ -1500,6 +1500,12 @@
         if (!this.ready) return;
         this.playExplosion(true);
         this.blip('sawtooth', 2600, 60, 0.2, 0.6);
+      }
+
+      playPalm() {
+        if (!this.ready) return;
+        this.blip('sawtooth', 1500, 90, 0.2, 0.32);
+        this.blip('square', 220, 45, 0.16, 0.26);
       }
 
       playBossDown() {
@@ -1978,8 +1984,10 @@
         this.waveBase = this.waveBase === null ? yCm : this.waveBase + (yCm - this.waveBase) * 0.06;
         this.posY = (yCm - this.waveBase) * 0.6;
 
+        punches.add(lm, t, refW, H, this.moving);
         this.trackArms(t, px, lSh, rSh, cmPerPx);
         this.detector.addSample(t, yCm, this.legsMoving(t, px, cmPerPx));
+        bodySteer.add(lm, t, this.moving);
       }
 
       // 看得到雙膝時，要求膝蓋真的有左右交替；看不到就不限制
@@ -1996,7 +2004,7 @@
 
       // 擺臂：比較 1.6 秒內左右手相對肩膀的活動範圍
       trackArms(t, px, lSh, rSh, cmPerPx) {
-        if (bodySteer.busy) return;   // 舉手操控時不列入擺臂對稱度
+        if (punches.busy) return;   // 出拳時不列入擺臂對稱度
         const l = px(15), r = px(16), both = l.v > 0.5 && r.v > 0.5;
         this.arms.push({
           t, both,
@@ -2219,13 +2227,17 @@
           ctx.fillStyle = '#d3e38f';
           ctx.font = 'bold 10px sans-serif';
           ctx.fillText('POSE LOCKED', 8, 14);
-          if (bodySteer.dir) {        // 舉手有沒有被看到，直接寫在畫面上
-            const left = bodySteer.dir < 0;
+          if (bodySteer.center !== null) {   // 中線和可移動範圍：站在哪、往哪移，一眼看得到
+            const c = bodySteer.center, at = (raw) => (1 - raw) * w, y = h - 40;   // 小窗上下會被裁掉一截
+            const L = at(c + bodySteer.reach(false)), R = at(c - bodySteer.reach(true)), C = at(c);
             ctx.save();
-            ctx.font = '900 18px "Noto Sans TC", sans-serif';
-            ctx.textAlign = left ? 'left' : 'right';
-            ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = '#1d2440'; ctx.fillStyle = '#f5b82e';
-            for (const f of ['strokeText', 'fillText']) ctx[f](left ? '◀ 往左' : '往右 ▶', left ? 8 : w - 8, h - 12);
+            ctx.lineCap = 'round';
+            for (const [cl, lw] of [['#1d2440', 8], ['#fff8e7', 4]]) {
+              ctx.strokeStyle = cl; ctx.lineWidth = lw;
+              ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(R, y); ctx.moveTo(C, y - 7); ctx.lineTo(C, y + 5); ctx.stroke();
+            }
+            ctx.beginPath(); ctx.arc(bodySteer.pos < 0 ? C + (C - L) * bodySteer.pos : C + (R - C) * bodySteer.pos, y, 7, 0, Math.PI * 2);
+            ctx.fillStyle = '#f5b82e'; ctx.strokeStyle = '#1d2440'; ctx.lineWidth = 3; ctx.fill(); ctx.stroke();
             ctx.restore();
           }
           return;
@@ -2308,6 +2320,7 @@
         this.stepNo = 0;
         this.drops = 0;
         this.beam = false;
+        this.palmIn = 0;        // 掌心砲冷卻
         this.heat = 1;          // 心率反應爐的傷害倍率，沒接心率就是 1
         this.script = null;     // 心率回合：{ pace } 由導演決定出兵速度和首領何時登場
       }
@@ -2353,6 +2366,15 @@
           }
         }
         this.emit('fire', null);
+      }
+
+      // 出拳：從那隻手打出貫穿的大砲彈，沿路掃掉敵彈。side：-1 左手、1 右手
+      palm(side) {
+        if (this.palmIn > 0) return false;
+        this.palmIn = 0.5;
+        this.bullets.push({ kind: 'palm', x: this.p.x + side * 6, y: this.p.y - 8, vx: 0, vy: -150, r: 6, dmg: 18 * this.firepower, seen: new Set() });
+        this.emit('palm', side);
+        return true;
       }
 
       fireRound(dmg) {
@@ -2560,6 +2582,7 @@
         const aim = moving ? Combat.effortOf(spm) : 0, p = this.p, H = this.H;
         this.effort += (aim - this.effort) * Math.min(1, dt * 3);
         for (const e of this.enemies) e.flash = Math.max(0, e.flash - dt * 8);
+        this.palmIn = Math.max(0, this.palmIn - dt);
 
         // 我方火力：停下來也會把射出去的打完
         for (const b of this.bursts) { b.in -= dt; if (b.in <= 0) this.fireRound(b.dmg); }
@@ -2573,7 +2596,7 @@
           if (this.thinkIn <= 0) { this.thinkIn = 0.08; this.think(); }
           const w = steer ? steer.w : 0;
           const goal = this.autoX * (1 - w) + (w ? steer.x * w : 0);
-          const top = 48 + this.effort * 62;
+          const top = steer && steer.direct ? 170 : 48 + this.effort * 62;   // 身體操控要跟手
           const want = clamp((clamp(goal, 7, 93) - p.x) * 9, -top, top);
           p.vx += (want - p.vx) * Math.min(1, dt * 12);
           p.x = clamp(p.x + p.vx * dt, 7, 93);
@@ -2650,6 +2673,7 @@
           }
           b.x += b.vx * dt; b.y += b.vy * dt;
           if (b.y < -8 || b.x < -6 || b.x > 106) b.dead = true;
+          if (b.kind === 'palm') this.ebullets = this.ebullets.filter(o => Math.hypot(o.x - b.x, o.y - b.y) > b.r + o.r + 2);
           for (const e of this.enemies) {
             if (b.dead) break;
             if (e.dead || e.y < -e.r * 0.6 || (b.seen && b.seen.has(e))) continue;
@@ -2703,34 +2727,95 @@
     }
 
     // =========================================================================
-    // 2d. 身體操控：舉左手往左、舉右手往右；沒舉手就自動駕駛
+    // 2d. 身體操控：人在鏡頭前往哪邊移，主角就飛到哪邊；出拳發射掌心砲
     // =========================================================================
+    // 以肩寬為單位，量「離中間多遠」。起跑時站的位置就是中間；停超過 3 秒再起跑會重新抓
     class BodySteer {
       constructor() { this.reset(); }
-      reset() { this.width = 0; this.up = [false, false]; this.hold = [0, 0]; this.rest = 0; }
+      reset() { this.width = 0; this.recent = []; this.center = null; this.pos = 0; this.seenT = -1e9; this.movedT = -1e9; }
 
-      get busy() { return this.up[0] || this.up[1] || this.rest > 0; }
-      get dir() { return (this.up[1] ? 1 : 0) - (this.up[0] ? 1 : 0); }   // -1 往左、1 往右，兩手都舉是 0
-
-      // 手腕高過肩膀約半個肩寬（差不多到臉）並維持一下才算舉手，跑步擺臂不會誤觸。
-      // 編號 13～16 是使用者自己的左右手，跟畫面有沒有鏡像無關
-      hands(lm, dt, aspect) {
-        [[11, 13, 15], [12, 14, 16]].forEach(([s, e, w], i) => {
-          const lift = (p) => (lm[s].y - lm[p].y) / (this.width * aspect);
-          const on = this.up[i], wrist = lm[w].visibility > 0.5 && lift(w) > (on ? 0.25 : 0.5);
-          // 手舉出畫面上緣時看不到手腕，改看手肘有沒有高過肩膀
-          const elbow = lm[w].y < 0.05 && lm[e].visibility > 0.5 && lift(e) > (on ? 0 : 0.12);
-          this.hold[i] = (wrist || elbow) === on ? 0 : this.hold[i] + dt;
-          if (this.hold[i] > 0.12) { this.up[i] = !on; this.hold[i] = 0; }
-        });
+      // lm 是沒有鏡像的原始座標：往自己的右邊走，x 會變小
+      add(lm, t, moving) {
+        const x = (lm[11].x + lm[12].x) / 2, wide = Math.abs(lm[11].x - lm[12].x);
+        const dt = clamp((t - this.seenT) / 1000, 0, 0.2);
+        this.seenT = t;
+        // 肩寬變窄多半是轉身（出拳也會），所以變寬跟得快、變窄跟得慢
+        if (wide >= 0.02) this.width = this.width ? this.width + (wide - this.width) * Math.min(1, dt * (wide > this.width ? 2 : 0.3)) : wide;
+        this.recent.push({ t, x });
+        while (this.recent[0].t < t - 1200) this.recent.shift();
+        if (moving) {
+          if (this.center === null || t - this.movedT > 3000) {
+            const s = this.recent.map(r => r.x).sort((a, b) => a - b);
+            this.center = s[s.length >> 1];
+            this.pos = 0;
+          }
+          this.movedT = t;
+        }
+        if (this.center === null || !this.width) return;
+        const raw = (this.center - x) / this.reach(this.center > x);
+        this.pos += (clamp(raw, -1, 1) - this.pos) * (1 - Math.exp(-dt / 0.08));
       }
 
-      update(lm, dt, aspect = 4 / 3) {
-        if (!lm) { this.up = [false, false]; this.hold = [0, 0]; return; }
-        const wide = Math.abs(lm[11].x - lm[12].x);
-        if (wide >= 0.02 && !this.busy) this.width = this.width ? this.width + (wide - this.width) * Math.min(1, dt) : wide;
-        if (this.width) this.hands(lm, dt, aspect);
-        this.rest = this.up[0] || this.up[1] ? 0.5 : Math.max(0, this.rest - dt);   // 放下後半秒內不算擺臂
+      // 飛到最邊邊要移動多遠：約 0.8 個肩寬（33 公分）；鏡頭畫面不夠寬時自動縮短，肩膀不會出鏡
+      reach(right) {
+        const room = (right ? this.center : 1 - this.center) - this.width * 0.6;
+        return clamp(room, this.width * 0.35, this.width * 0.8);
+      }
+
+      // 暫時看不到人時先停在原處，超過 1.5 秒才交給自動駕駛
+      steer(now) {
+        if (this.center === null || now - this.seenT > 1500) return null;
+        return { x: 50 + this.pos * 43, w: 1, direct: true };
+      }
+    }
+
+    // 出拳：手肘在 0.4 秒內抬到接近肩膀高，手腕也在肩膀附近或更高。
+    // 鏡頭擺得低時，擺臂看起來也會很高，所以先學這個人平常擺多高，明顯超過才算。編號 11～16 是使用者自己的左右手
+    class PunchDetector {
+      constructor() { this.onPunch = null; this.reset(); }
+      reset() {
+        // top：跑步擺臂時手肘最高到哪；learn：開跑後已經觀察了幾秒
+        this.arm = [0, 1].map(() => ({ log: [], n: 0, armed: false, top: -0.6, learn: 0, hi: -9, lo: 9 }));
+        this.lastT = -1e9;
+      }
+      get busy() { return this.arm.some(a => a.n > 0); }
+
+      // 每擺一次手就更新一次高度。比平常高很多的多半是出拳，只微調，才不會越打越難觸發
+      swing(a, el) {
+        a.hi = Math.max(a.hi, el);
+        if (a.hi - el > 0.06) {
+          if (a.lo < a.hi - 0.06) {
+            const d = a.hi - a.top;
+            a.top = Math.min(0, a.top + (d > 0.15 ? 0.008 : d > 0 ? d * 0.5 : d * 0.1));
+          }
+          a.hi = a.lo = el;
+        }
+        a.lo = Math.min(a.lo, el);
+      }
+
+      // unit = 肩寬（像素），H = 畫面高（像素）
+      add(lm, t, unit, H, moving) {
+        const dt = (t - this.lastT) / 1000, gap = dt > 0.4;
+        this.lastT = t;
+        [[11, 13, 15, -1], [12, 14, 16, 1]].forEach(([s, e, w, side], i) => {
+          const a = this.arm[i];
+          if (gap) { a.log = []; a.n = 0; a.armed = false; a.hi = -9; a.lo = 9; }
+          if (lm[e].visibility < 0.5) { a.n = 0; return; }
+          const lift = (p) => (lm[s].y - lm[p].y) * H / unit, el = lift(e);
+          a.log.push({ t, el });
+          while (a.log[0].t < t - 400) a.log.shift();
+          if (a.learn < 2) {                      // 開跑頭 2 秒先認識擺臂，還不算出拳
+            if (moving) { a.learn += gap ? 0 : dt; a.top = Math.min(0, Math.max(a.top, el)); }
+            return;
+          }
+          if (moving) this.swing(a, el);
+          const line = clamp(a.top + 0.17, -0.24, 0.15);
+          if (el < line - 0.12) { a.armed = true; a.n = 0; return; }   // 收手了，才能打下一拳
+          const rose = el - Math.min(...a.log.map(o => o.el)) >= 0.25;
+          const up = el > line && lm[w].visibility > 0.25 && lift(w) > -0.25;
+          a.n = up && (rose || a.n) ? a.n + 1 : 0;
+          if (a.armed && a.n >= 2) { a.armed = false; if (this.onPunch) this.onPunch(side, t); }
+        });
       }
     }
 
@@ -2943,6 +3028,7 @@
       }
       enter(phase) {
         this.phase = phase;
+        this.wait = 0;          // 反擊蓄滿後，等那一拳等了幾秒
         this.t = 0; this.hold = 0; this.hot = 0; this.charge = 0;
         this.peak = 0; this.coolT = 0; this.drop = 0; this.coolSec = null;
         return phase;
@@ -2957,6 +3043,7 @@
         if (this.phase === 'strike') return Math.min(1, Math.max(this.charge / 5, this.t / 15));
         return 1;
       }
+      get ready() { return this.phase === 'strike' && this.part >= 1; }
       get cap() { return this.live ? 90 : 60; }
       get progress() {
         if (this.phase === 'done') return 1;
@@ -2973,7 +3060,7 @@
       }
 
       // ratio = 心率 / 最大心率；bpm = 0 代表沒有可靠心率。換段時回傳新段名稱
-      update(dt, bpm, ratio, moving, effort) {
+      update(dt, bpm, ratio, moving, effort, punched) {
         this.live = bpm > 0;
         if (this.phase === 'done') return null;
         // 跑步的段落停下來就暫停；散熱和換場照走，站著喘也算
@@ -3001,7 +3088,9 @@
         }
         if (this.phase === 'strike') {
           if (moving && effort >= 0.35) this.charge += dt;
-          return this.part >= 1 ? this.enter('gap') : null;
+          if (!this.ready) return null;
+          this.wait += dt;       // 8 秒沒看到出拳就自動發射，不會卡關
+          return punched || this.wait >= 8 ? this.enter('gap') : null;
         }
         if (this.t < 3.5) return null;
         if (this.round >= this.rounds) return this.enter('done');
@@ -3043,9 +3132,11 @@
     }
 
     // 心率回合：把導演的決定變成戰場上的事
+    let finisher = 0;           // 蓄滿後打出的那一拳
     function updateDirector(dt, now, moving) {
       const bpm = heart.fresh(now) ? heart.bpm : 0;
-      const ev = director.update(dt, bpm, reactor.ratio, moving, combat.effort);
+      const ev = director.update(dt, bpm, reactor.ratio, moving, combat.effort, finisher);
+      finisher = 0;
       combat.script = { pace: director.pace(reactor.ratio) };
       if (director.phase === 'cool' && moving && Math.random() < dt * 0.9) combat.drop('gem', 12 + Math.random() * 76, -3);
       if (ev === 'rush') {
@@ -3060,10 +3151,11 @@
       } else if (ev === 'strike') {
         audio.boss = true;
         audio.playOrb(true);
-        spawnFloatingText('⚡ 充能完成！起跑反擊', '#bfe9de', 50, 36);
+        spawnFloatingText('⚡ 充能完成！起跑蓄力', '#bfe9de', 50, 36);
       } else if (ev === 'gap') {
         audio.playBomb();
         combat.blast();
+        spawnFloatingText('👊 掌心砲全開！', '#ffd45e', 50, 50);
         reactor.waves++;
         fx.bombFlash = 1;
         state.score += 1000 * director.round;
@@ -3083,6 +3175,7 @@
         : left > 0 ? `心率再加 ${left} 下` : reactor.ratio >= 0.85 ? '夠了，放輕鬆一點' : '就是這個強度，撐住');
       if (d.phase === 'cool') return `${n} 散熱：` + (!bpm ? `慢慢走，${Math.max(1, Math.ceil(30 - d.t))} 秒後反擊`
         : d.drop >= COOL_DROP ? '快好了，再喘一下' : `慢慢走，再降 ${COOL_DROP - d.drop} 下`);
+      if (d.ready) return `${n} 👊 出拳！轟掉首領（${Math.max(1, Math.ceil(8 - d.wait))}）`;
       if (d.phase === 'strike') return `${n} 反擊：跑起來蓄力 ${Math.round(d.part * 100)}%`;
       return d.round >= d.rounds ? '全部回合突破！' : `${n} 突破！下一個首領接近中`;
     }
@@ -3168,8 +3261,13 @@
     // =========================================================================
     // 3.2 直向捲軸場景：美式漫畫戰場、鋼甲小英雄主角、機械軍團、彈幕（原創造型，全部用向量畫）
     // =========================================================================
-    const fx = { phase: 0, kick: { '-1': 0, '1': 0 }, muzzle: 0, rings: [], sparks: [], levelFlash: 0, hurtFlash: 0, bombFlash: 0, bank: 0, scroll: 0, speed: 0, side: 1 };
-    const bodySteer = new BodySteer();
+    const fx = { phase: 0, kick: { '-1': 0, '1': 0 }, punch: { '-1': 0, '1': 0 }, muzzle: 0, rings: [], sparks: [], levelFlash: 0, hurtFlash: 0, bombFlash: 0, bank: 0, scroll: 0, speed: 0, side: 1 };
+    const bodySteer = new BodySteer(), punches = new PunchDetector();
+    punches.onPunch = (side) => {
+      if (!state.running) return;
+      if (state.goalType === 'heart' && director.ready) { finisher = side; fx.punch[side] = 1; return; }
+      if (tracker.moving) combat.palm(side);      // 停下來時戰場暫停，邊跑邊打才算
+    };
     const keySteer = { left: false, right: false };
 
     // 戰場在畫面中央，左右留給儀表板；S = 戰場單位換算成像素
@@ -3200,6 +3298,10 @@
         fx.side = -fx.side;
         fx.kick[fx.side] = 1;
         fx.muzzle = 1;
+      } else if (type === 'palm') {
+        fx.punch[data] = 1;
+        state.shake = Math.max(state.shake, 6);
+        audio.playPalm();
       } else if (type === 'spark') {
         if (fx.sparks.length < 40) fx.sparks.push({ x: data.x, y: data.y, t: 0 });
       } else if (type === 'kill') {
@@ -3689,6 +3791,15 @@
       const S = field.S;
       gCtx.lineCap = 'round';
       for (const b of combat.bullets) {
+        if (b.kind === 'palm') {             // 掌心砲：湖水綠能量球拖著三道震波
+          const x = X(b.x), y = Y(b.y), r = b.r * S;
+          for (let i = 3; i; i--) for (const [c, w] of [[NAVY, 1.5], ['#7fe0d0', 0.8]]) {
+            gCtx.strokeStyle = c; gCtx.lineWidth = S * w;
+            gCtx.beginPath(); gCtx.arc(x, y + r * i * 0.75, r * (1.05 - i * 0.2), Math.PI * 1.1, Math.PI * 1.9); gCtx.stroke();
+          }
+          burst(x, y, r * 1.25, '#2a9d8f', Math.floor(b.y / 6), 12); ball(x, y, r * 0.85, '#7fe0d0', false); oval(gCtx, x, y, r * 0.45, r * 0.45, '#fff8e7');
+          continue;
+        }
         const x = X(b.x), y = Y(b.y), sp = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / sp, uy = b.vy / sp;
         const laser = b.kind === 'laser', missile = b.kind === 'missile', drone = b.kind === 'drone';
         if (missile) puff(x - ux * S * 3, y - uy * S * 3, S * 1.3, ['#fff8e7', '#e6d8bc'], 5, b.life * 9);
@@ -3850,8 +3961,9 @@
 
       stamp(heroBody(q, lv, A.main, A.trim, A.glow));
       for (const s of [-1, 1]) {   // 踏步時那一側出拳
-        const y = q * (0.42 - fx.kick[s] * 0.6), x = s * q * 1.02;
+        const y = q * (0.42 - Math.max(fx.kick[s] * 0.6, fx.punch[s] * 1.5)), x = s * q * 1.02;
         stamp(heroArm(q, lv, A.main, A.trim, s), x, y);
+        if (fx.punch[s] > 0.15) burst(x + s * q * 0.5, y - q * 1.95, u * 0.26 * fx.punch[s], '#7fe0d0', 3, 12, u * 0.02);
         if (s === fx.side && fx.muzzle > 0.15) burst(x + s * q * 0.5, y - q * 1.95, u * (0.07 + fx.muzzle * 0.08), '#ffd45e', combat.kills + s, 8, u * 0.016);
       }
       stamp(heroHead(q, lv, A.main, A.trim, A.glow), 0, -q * (0.55 + (fx.kick[1] + fx.kick[-1]) * 0.06));
@@ -3903,9 +4015,7 @@
         const d = (keySteer.right ? 1 : 0) - (keySteer.left ? 1 : 0);
         return fly(d);
       }
-      const v = tracker.video;
-      bodySteer.update(tracker.latestLandmarks, dt, v.videoHeight ? v.videoWidth / v.videoHeight : undefined);
-      return fly(bodySteer.dir);
+      return bodySteer.steer(performance.now());
     }
 
     function updateFx(dt) {
@@ -3921,7 +4031,7 @@
       fx.hurtFlash *= Math.pow(0.02, dt);
       fx.bombFlash *= Math.pow(0.03, dt);
       fx.muzzle *= Math.pow(0.0005, dt);
-      for (const s of [-1, 1]) fx.kick[s] *= Math.pow(0.004, dt);
+      for (const s of [-1, 1]) { fx.kick[s] *= Math.pow(0.004, dt); fx.punch[s] *= Math.pow(0.02, dt); }
       fx.sparks = fx.sparks.filter(k => (k.t += dt * 6) < 1);
       fx.rings = fx.rings.filter(k => (k.t += dt * 2) < 1);
     }
@@ -4465,6 +4575,9 @@
       audio.boss = false;
       audio.stopMusic();
       bodySteer.reset();
+      punches.reset();
+      finisher = 0;
+      fx.punch[-1] = fx.punch[1] = 0;
       keySteer.left = keySteer.right = false;
       fx.rings = [];
       fx.sparks = [];
@@ -4745,6 +4858,10 @@
         keySteer[k] = type === 'keydown';
       });
     }
+    // F 左拳、J 右拳
+    window.addEventListener('keydown', (e) => {
+      if ((e.code === 'KeyF' || e.code === 'KeyJ') && state.running && !e.repeat) punches.onPunch(e.code === 'KeyF' ? -1 : 1);
+    });
     window.addEventListener('blur', () => { keySteer.left = keySteer.right = false; });
 
     // 鍵盤模擬模式（按空白鍵模擬原地跑步）
